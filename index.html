@@ -243,7 +243,7 @@ function openForm(id){
 }
 function formHtml(){
   const d=draft;
-  const lk=s=>`<label>Procédure liée</label><select data-c="${ci}" data-s="${si}" data-k="lien" onchange="inp(this)"><option value="">—</option>${fiches.filter(f=>ty(f)==="procedure"&&f.id!==d.id).map(f=>`<option value="${f.id}"${f.id===s.lien?" selected":""}>${esc(f.titre)}${f.automate?" ("+esc(f.automate)+")":""}</option>`).join("")}</select>`;
+  const lk=(s,ci,si)=>`<label>Procédure liée</label><select data-c="${ci}" data-s="${si}" data-k="lien" onchange="inp(this)"><option value="">—</option>${fiches.filter(f=>ty(f)==="procedure"&&f.id!==d.id).map(f=>`<option value="${f.id}"${f.id===s.lien?" selected":""}>${esc(f.titre)}${f.automate?" ("+esc(f.automate)+")":""}</option>`).join("")}</select>`;
   const sel=(k,l)=>`<label>${l}</label><div class="row"><select data-k="${k}" onchange="inp(this)"><option value="">—</option><option${d[k]==="Tous"?" selected":""}>Tous</option>${listes[k].filter(o=>norm(o)!=="tous").map(o=>`<option${o===d[k]?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
   $("#fbody").innerHTML=`<label>Type</label><select data-k="type" onchange="inp(this)">${TABS.map(([k,l])=>`<option value="${k}"${k===d.type?" selected":""}>${l}</option>`).join("")}</select>
   <label>Titre *</label><input spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-k="titre" value="${esc(d.titre)}" oninput="inp(this)" onfocus="lastF=this" placeholder="Ex : manque préchauffage">
@@ -251,7 +251,7 @@ function formHtml(){
   ${d.cas.map((c,ci)=>`<div class="cb"><div class="row"><input spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-c="${ci}" data-k="nom" value="${esc(c.nom)}" oninput="inp(this)" onfocus="lastF=this" placeholder="Cas ou symptôme (ex : moteur froid)"><button class="d" onclick="delCas(${ci})">×</button></div>
   ${c.etapes.map((s,si)=>`<div class="sb"><div class="row"><b class="grow">Étape ${si+1}</b><button onclick="mv(${ci},${si},-1)">↑</button><button onclick="mv(${ci},${si},1)">↓</button><button class="d" onclick="delStep(${ci},${si})">×</button></div>
   ${[["verif","Je vérifie"],["resultat","Si je constate"],["action","Alors (cause, solution)"]].map(([k,l])=>`<label>${l}</label><textarea spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-c="${ci}" data-s="${si}" data-k="${k}" oninput="inp(this)" onfocus="lastF=this">${esc(s[k])}</textarea>`).join("")}
-  ${lk(s)}
+  ${lk(s,ci,si)}
   <div class="thumbs">${s.photos.map((p,pi)=>`<div><img src="${p}" alt="Photo ${pi+1}"><b onclick="delPh(${ci},${si},${pi})">×</b><i onclick="annOpen(${ci},${si},${pi})" aria-label="Annoter">✎</i></div>`).join("")}</div>
   <div class="acts"><button onclick="pick(${ci},${si})">+ Photo</button></div></div>`).join("")}
   <div class="acts"><button onclick="addStep(${ci})">+ Étape</button></div></div>`).join("")}
