@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Carnet dépannage</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-title" content="Dépannage">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%9B%A0%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--bg:#f2f1ee;--card:#fff;--ink:#1d2227;--mut:#66707a;--acc:#c2410c;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#fb923c;--accink:#1a1008;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#fb923c;--accink:#1a1008;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center}
+h1{margin:0 0 8px;font-size:1.25rem;flex:1}
+input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
+textarea{min-height:84px;resize:vertical}
+main{max-width:620px;margin:auto;padding:12px 14px}
+.card{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--acc);border-radius:10px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 6px;font-size:1.1rem}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:.8rem;color:var(--mut);margin-bottom:6px}
+.k{font-weight:700;font-size:.85rem;color:var(--mut);margin:10px 0 2px}
+.v{white-space:pre-wrap;word-break:break-word}
+.sol{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px}
+.ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.ph img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+button{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:10px 14px;cursor:pointer}
+button.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button.d{color:var(--bad)}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1}
+.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;padding:15px 22px;border-radius:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.ov{display:none;position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
+.ov.on{display:block}
+.box{background:var(--bg);border-radius:12px;padding:16px;max-width:560px;margin:10px auto}
+.box h2{margin:0 0 4px}
+label{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:14px 0 5px;font-size:.95rem}
+label button{padding:4px 10px;font-size:.85rem}
+label button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs div{position:relative}
+.thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+.thumbs b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:50%;width:24px;height:24px;text-align:center;line-height:24px;cursor:pointer}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:50;display:none;max-width:90%}
+#big{display:none;position:fixed;inset:0;z-index:40;background:#000;align-items:center;justify-content:center}
+#big img{max-width:100%;max-height:100%}
+.empty{text-align:center;color:var(--mut);padding:30px 10px}
+.mut{color:var(--mut);font-size:.9rem}
+details{margin:6px 0}
+summary{cursor:pointer;padding:8px 0;list-style-position:inside}
+.cas{border-top:1px solid var(--line);margin-top:8px}
+.cas>summary{font-weight:700;color:var(--acc)}
+.et{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
+.cb{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:10px;margin-top:14px;background:var(--card)}
+.sb{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:10px}
+.sb label{margin:8px 0 4px;font-size:.88rem}
+.grow{flex:1}
+#ann{z-index:35}
+#cv{width:100%;height:auto;touch-action:none;border-radius:8px;background:#000;display:block}
+.thumbs i{position:absolute;bottom:-4px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
+.tabs{display:flex;gap:6px;margin:8px 0}
+.tb{flex:1;padding:8px 4px;font-size:.9rem}
+.tb.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.nb{display:none;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.nb span{flex:1;min-width:180px}
+.fh{position:sticky;top:0;background:var(--bg);padding:6px 0;display:flex;gap:8px;align-items:center;z-index:2}
+.fh h2{flex:1;font-size:1.1rem}
+</style>
+</head>
+<body>
+<header>
+  <div class="row"><h1>Carnet dépannage</h1><button onclick="openBk()">Sauvegarde</button></div>
+  <div class="tabs" id="tabs"></div>
+  <input id="q" type="search" placeholder="Rechercher une panne, une cause, un mot…" oninput="render()">
+  <div class="row" style="margin-top:8px"><select id="fa" onchange="render()" aria-label="Filtrer par automate"></select><select id="fm" onchange="render()" aria-label="Filtrer par moteur"></select></div>
+</header>
+<main><div id="nb" class="nb"><span>Pense à sauvegarder tes fiches dans Fichiers pour ne rien perdre.</span><button class="p" onclick="exportShare()">Sauvegarder</button><button onclick="snooze=true;banner()">Plus tard</button></div><div id="list"></div></main>
+<button class="fab p" onclick="openForm()">+ Nouveau</button>
+
+<div id="form" class="ov"><div class="box">
+  <div class="fh"><h2 id="ftitle">Nouveau défaut</h2><button onclick="dictate(this)">Dicter</button></div>
+  <div id="fbody"></div>
+  <input id="pick" type="file" accept="image/*" multiple style="display:none" onchange="addPhotos(event)">
+  <div class="acts"><button onclick="closeOv('form')">Annuler</button><button class="p" onclick="save()">Enregistrer</button></div>
+</div></div>
+
+<div id="ann" class="ov"><div class="box">
+  <h2>Annoter la photo</h2>
+  <p class="mut">Glisse le doigt sur la photo pour tracer une flèche, puis écris un mot si besoin.</p>
+  <canvas id="cv"></canvas>
+  <div id="cm" class="row" style="margin-top:8px;display:none"><input id="ct" placeholder="Commentaire (ex : borne 12)" onkeydown="if(event.key==='Enter')annOk()"><button class="p" onclick="annOk()">OK</button></div>
+  <div class="acts"><button onclick="annUndo()">Annuler la dernière</button></div>
+  <div class="acts"><button onclick="annClose(false)">Ignorer</button><button class="p" onclick="annClose(true)">Terminer</button></div>
+</div></div>
+
+<div id="bk" class="ov"><div class="box">
+  <h2>Sauvegarde</h2>
+  <p class="mut">Tes fiches restent sur ce téléphone, dans ce navigateur. Exporte-les régulièrement vers Fichiers ou iCloud.</p>
+  <div class="acts"><button class="p" onclick="exportShare()">Partager le fichier</button><button onclick="exportCopy()">Copier le texte</button></div>
+  <label for="paste">Restaurer</label>
+  <div class="acts" style="margin-top:0"><button onclick="document.getElementById('imp').click()">Choisir un fichier</button></div>
+  <input id="imp" type="file" accept=".json,application/json" style="display:none" onchange="importFile(event)">
+  <textarea id="paste" placeholder="Ou colle ici le texte copié, puis touche Restaurer le texte"></textarea>
+  <div class="acts"><button onclick="importText()">Restaurer le texte</button><button onclick="closeOv('bk')">Fermer</button></div>
+  <div class="acts"><button onclick="loadEx()">Ajouter 4 exemples</button></div>
+</div></div>
+
+<div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
+<div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+let tab="depannage",view=null,dirty=false,snooze=false,listes={automate:[],moteur:[]},adding=null,db=null,fiches=[],draft=null,pickT=null,lastF=null,armed=null;
+const mk=()=>({verif:"",resultat:"",action:"",lien:0,photos:[]});
+function up(o){if(o.cas)return o;return{id:o.id||Date.now(),date:o.date||Date.now(),titre:String(o.titre||""),equip:o.equip||o.equipement||"Autre",cas:[{nom:"Cas général",etapes:[{verif:o.trouve||o.tests||"",resultat:o.cause||"",action:o.solution||o.actions||"",photos:o.photos||(o.photo?[o.photo]:[])}]}]}}
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
+const req=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+const store=m=>db.transaction("fiches",m).objectStore("fiches");
+const lst=m=>db.transaction("listes",m).objectStore("listes");
+const has=(a,v)=>a.some(x=>norm(x)===norm(v));
+const eq=f=>{const a=[f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur : "+f.moteur].filter(Boolean);if(!a.length&&f.equip)a.push(f.equip);return a};
+function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("carnet-depannage",2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains("fiches"))d.createObjectStore("fiches",{keyPath:"id"});if(!d.objectStoreNames.contains("listes"))d.createObjectStore("listes",{keyPath:"k"})};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function load(){
+  fiches=(await req(store("readonly").getAll())).map(up).sort((a,b)=>b.date-a.date);
+  listes={automate:[],moteur:[]};
+  (await req(lst("readonly").getAll())).forEach(r=>{if(r.k==="meta")dirty=!!(r.v&&r.v.dirty);else if(listes[r.k])listes[r.k]=(r.v||[]).slice()});
+  fiches.forEach(f=>["automate","moteur"].forEach(k=>{if(f[k]&&!has(listes[k],f[k]))listes[k].push(f[k])}));
+  ["automate","moteur"].forEach(k=>listes[k].sort((a,b)=>a.localeCompare(b,"fr")));
+}
+const flat=f=>[f.titre,f.equip,f.automate,f.moteur].concat(...f.cas.map(c=>[c.nom].concat(...c.etapes.map(s=>[s.verif,s.resultat,s.action])))).join(" ");
+
+function render(){
+  banner();tabsHtml();
+  const words=norm($("#q").value).split(/\s+/).filter(Boolean),el=$("#list");
+  if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
+  fillF();const fa=$("#fa").value,fm=$("#fm").value,ok=(f,k,v)=>!v||f[k]===v||f[k]==="Tous";
+  const list=view?fiches.filter(f=>f.id===view.id):fiches.filter(f=>{if(ty(f)!==tab)return false;const t=norm(flat(f));return words.every(w=>t.includes(w))&&ok(f,"automate",fa)&&ok(f,"moteur",fm)});
+  if(!list.length){el.innerHTML='<div class="empty">'+(tab==="depannage"&&!fiches.some(f=>ty(f)===tab)?"Aucun défaut pour l’instant. Touche « + Nouveau ». Exemple : défaut « manque préchauffage », cas « moteur froid », cas « moteur chaud », avec leurs étapes.<br><br><button class='p' onclick='loadEx()'>Voir 4 exemples</button>":fiches.some(f=>ty(f)===tab)?"Aucune fiche ne correspond.":"Aucune fiche ici pour l’instant. Touche « + Nouveau ».")+"</div>";return}
+  const row=(l,v)=>v?`<div class="k">${l}</div><div class="v">${esc(v)}</div>`:"";
+  const open=(words.length||view)?" open":"";
+  el.innerHTML=(view?'<div class="acts" style="margin:0 0 10px"><button onclick="back()">← Retour</button></div>':"")+list.map(f=>`<div class="card"><details${open}><summary><b>${esc(f.titre)}</b> ${eq(f).map(t=>`<span class="tag">${esc(t)}</span>`).join(" ")} <span class="mut">${f.cas.length} cas</span></summary>
+    ${f.cas.map((c,ci)=>`<details class="cas"${open||f.cas.length===1?" open":""}><summary>${esc(c.nom||"Cas "+(ci+1))}</summary>
+      ${c.etapes.map((s,si)=>`<div class="et"><div class="k" style="margin-top:0">Étape ${si+1}</div>${row("Je vérifie",s.verif)}${row("Si je constate",s.resultat)}${row("Alors",s.action)}${s.lien?linkBtn(s.lien):""}
+      ${(s.photos||[]).length?`<div class="ph">${s.photos.map((p,i)=>`<img src="${p}" alt="Photo ${i+1}" onclick="zoom(this.src)">`).join("")}</div>`:""}</div>`).join("")}</details>`).join("")}
+    <div class="acts"><button onclick="toWord(${f.id})">Word</button><button onclick="toPdf(${f.id})">PDF</button></div>
+    <div class="acts"><button onclick="openForm(${f.id})">Modifier</button><button class="d" onclick="del(${f.id},this)">Supprimer</button></div>
+  </details></div>`).join("");
+}
+function fillF(){[["fa","automate","Tous les automates"],["fm","moteur","Tous les moteurs"]].forEach(([id,k,l])=>{const e=$("#"+id),cur=e.value;e.innerHTML=`<option value="">${l}</option>`+listes[k].filter(o=>norm(o)!=="tous").map(o=>`<option>${esc(o)}</option>`).join("");e.value=cur})}
+async function loadEx(){
+  const st=(v,r,a)=>({verif:v,resultat:r,action:a,photos:[]});
+  const ex=[
+    {id:9004,type:"procedure",titre:"Tester une entrée (exemple)",automate:"802",moteur:"Tous",cas:[{nom:"Entrée numérique",etapes:[
+      st("Le numéro de l’entrée dans le schéma","Entrée identifiée","Repérer la borne correspondante"),
+      st("L’état de l’entrée à l’écran, puis la tension à la borne","Tension présente mais entrée à 0 à l’écran","Entrée ou câblage en défaut : contrôler la borne, puis changer l’entrée si besoin")]}]},
+    {id:9001,titre:"Manque préchauffage (exemple)",automate:"Tous",moteur:"Tous",cas:[
+      {nom:"Moteur froid",etapes:[
+        st("La température du moteur affichée","Moteur froid, sous le seuil de préchauffage","Le préchauffage doit être demandé : passer à l’étape suivante"),
+        st("La tension aux bornes du réchauffeur pendant la demande","0 V aux bornes","Remonter la chaîne : relais, contacteur, sortie de l’automate"),
+        st("La même mesure, relais collé","Tension présente mais le réchauffeur ne chauffe pas","Réchauffeur HS : le remplacer")]},
+      {nom:"Moteur chaud",etapes:[
+        st("Le seuil de température paramétré pour le préchauffage","Seuil trop haut ou sonde de température fausse","Corriger le paramètre ou contrôler la sonde")]}]},
+    {id:9002,titre:"Manque préchauffage (exemple)",automate:"802",moteur:"Tous",cas:[
+      {nom:"Entrée préchauffage",etapes:[
+        {...st("L’état de l’entrée préchauffage sur l’écran de l’automate","Entrée à 0 alors que le relais est collé","Contrôler le câblage entre le contact du relais et l’entrée"),lien:9004}]}]},
+    {id:9003,titre:"Manque préchauffage (exemple)",automate:"403",moteur:"Tous",cas:[
+      {nom:"Sortie préchauffage",etapes:[
+        st("L’état de la sortie préchauffage sur l’écran de l’automate","Sortie active mais pas de tension au relais","Contrôler le fusible et le câblage de la sortie"),
+        st("Le relais de préchauffage","Bobine alimentée mais contact ouvert","Relais HS : le remplacer")]}]}
+  ];
+  try{
+    for(let i=0;i<ex.length;i++)await req(store("readwrite").put({...ex[i],date:Date.now()-i}));
+    await load();render();closeOv("bk");toast("4 exemples ajoutés. Supprime-les quand tu veux.");
+  }catch(e){toast("Exemples non ajoutés.")}
+}
+async function setDirty(v){
+  dirty=v;if(v)snooze=false;
+  try{await req(lst("readwrite").put({k:"meta",v:{dirty:v}}))}catch(e){}
+  banner();
+}
+function banner(){const e=$("#nb");if(e)e.style.display=(dirty&&!snooze&&fiches.length)?"flex":"none"}
+const TABS=[["depannage","Dépannage"],["mise","Mise en service"],["procedure","Procédures"]];
+const ty=f=>f.type||"depannage";
+function tabsHtml(){$("#tabs").innerHTML=TABS.map(([k,l])=>`<button class="tb${k===tab&&!view?" on":""}" onclick="setTab('${k}')">${l}</button>`).join("")}
+function setTab(k){tab=k;view=null;render()}
+function linkBtn(id){const p=fiches.find(x=>x.id===id);return p?`<div class="acts" style="margin-top:8px"><button onclick="goProc(${id})">Voir la procédure : ${esc(p.titre)}</button></div>`:""}
+function goProc(id){view={id,back:{tab,y:window.scrollY}};render();window.scrollTo(0,0)}
+function back(){const y=view.back.y;tab=view.back.tab;view=null;render();window.scrollTo(0,y)}
+let A=null;
+function annOpen(c,s,pi){
+  const im=new Image();
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={im,c,s,pi,arrows:[],cur:null,pend:null};$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.src=draft.cas[c].etapes[s].photos[pi];
+}
+function drawArrow(ctx,a,lw,fs){
+  ctx.strokeStyle="#ef4444";ctx.fillStyle="#ef4444";ctx.lineWidth=lw;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(a.x1,a.y1);ctx.lineTo(a.x2,a.y2);ctx.stroke();
+  const g=Math.atan2(a.y2-a.y1,a.x2-a.x1),h=lw*4;
+  ctx.beginPath();ctx.moveTo(a.x2,a.y2);ctx.lineTo(a.x2-h*Math.cos(g-.45),a.y2-h*Math.sin(g-.45));ctx.lineTo(a.x2-h*Math.cos(g+.45),a.y2-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
+  if(a.t){
+    ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textBaseline="bottom";
+    const w=ctx.measureText(a.t).width,x=Math.max(4,Math.min(a.x1,ctx.canvas.width-w-4)),y=Math.max(fs+4,a.y1-lw);
+    ctx.lineWidth=fs/5;ctx.lineJoin="round";ctx.strokeStyle="#fff";ctx.strokeText(a.t,x,y);ctx.fillStyle="#ef4444";ctx.fillText(a.t,x,y);
+  }
+}
+function annDraw(){
+  const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);
+  const lw=Math.max(3,cv.width/150),fs=Math.round(cv.width/22);
+  A.arrows.forEach(a=>drawArrow(ctx,a,lw,fs));if(A.cur)drawArrow(ctx,A.cur,lw,fs);
+}
+function annPt(e){const cv=$("#cv"),r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}}
+function annOk(){if(!A)return;if(A.pend){A.pend.t=$("#ct").value.trim();A.pend=null}$("#cm").style.display="none";annDraw()}
+function annUndo(){if(!A)return;A.arrows.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
+function annClose(save){
+  if(A&&save){annOk();if(A.arrows.length){draft.cas[A.c].etapes[A.s].photos[A.pi]=$("#cv").toDataURL("image/jpeg",.6);formHtml()}}
+  A=null;closeOv("ann");
+}
+(()=>{const cv=$("#cv");
+  cv.addEventListener("pointerdown",e=>{if(!A)return;e.preventDefault();annOk();cv.setPointerCapture(e.pointerId);const p=annPt(e);A.cur={x1:p.x,y1:p.y,x2:p.x,y2:p.y,t:""}});
+  cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=annPt(e);A.cur.x2=p.x;A.cur.y2=p.y;annDraw()});
+  const end=e=>{if(!A||!A.cur)return;const a=A.cur;A.cur=null;
+    if(Math.hypot(a.x2-a.x1,a.y2-a.y1)<cv.width/25){annDraw();return}
+    A.arrows.push(a);A.pend=a;annDraw();$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus()};
+  cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+})();
+function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
+function openOv(id){$("#"+id).classList.add("on")}
+function closeOv(id){$("#"+id).classList.remove("on")}
+function openBk(){$("#paste").value="";openOv("bk")}
+
+function openForm(id){
+  const f=fiches.find(x=>x.id===id);
+  draft=f?JSON.parse(JSON.stringify(f)):{id:null,type:tab,titre:"",automate:"",moteur:"",cas:[{nom:"",etapes:[mk()]}]};
+  $("#ftitle").textContent=f?"Modifier le défaut":"Nouveau défaut";draft.type=draft.type||"depannage";lastF=null;adding=null;formHtml();openOv("form");
+}
+function formHtml(){
+  const d=draft;
+  const lk=s=>`<label>Procédure liée</label><select data-c="${ci}" data-s="${si}" data-k="lien" onchange="inp(this)"><option value="">—</option>${fiches.filter(f=>ty(f)==="procedure"&&f.id!==d.id).map(f=>`<option value="${f.id}"${f.id===s.lien?" selected":""}>${esc(f.titre)}${f.automate?" ("+esc(f.automate)+")":""}</option>`).join("")}</select>`;
+  const sel=(k,l)=>`<label>${l}</label><div class="row"><select data-k="${k}" onchange="inp(this)"><option value="">—</option><option${d[k]==="Tous"?" selected":""}>Tous</option>${listes[k].filter(o=>norm(o)!=="tous").map(o=>`<option${o===d[k]?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
+  $("#fbody").innerHTML=`<label>Type</label><select data-k="type" onchange="inp(this)">${TABS.map(([k,l])=>`<option value="${k}"${k===d.type?" selected":""}>${l}</option>`).join("")}</select>
+  <label>Titre *</label><input spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-k="titre" value="${esc(d.titre)}" oninput="inp(this)" onfocus="lastF=this" placeholder="Ex : manque préchauffage">
+  ${sel("automate","Type d’automate")}${sel("moteur","Type de moteur")}
+  ${d.cas.map((c,ci)=>`<div class="cb"><div class="row"><input spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-c="${ci}" data-k="nom" value="${esc(c.nom)}" oninput="inp(this)" onfocus="lastF=this" placeholder="Cas ou symptôme (ex : moteur froid)"><button class="d" onclick="delCas(${ci})">×</button></div>
+  ${c.etapes.map((s,si)=>`<div class="sb"><div class="row"><b class="grow">Étape ${si+1}</b><button onclick="mv(${ci},${si},-1)">↑</button><button onclick="mv(${ci},${si},1)">↓</button><button class="d" onclick="delStep(${ci},${si})">×</button></div>
+  ${[["verif","Je vérifie"],["resultat","Si je constate"],["action","Alors (cause, solution)"]].map(([k,l])=>`<label>${l}</label><textarea spellcheck="true" autocorrect="on" autocapitalize="sentences" lang="fr" data-c="${ci}" data-s="${si}" data-k="${k}" oninput="inp(this)" onfocus="lastF=this">${esc(s[k])}</textarea>`).join("")}
+  ${lk(s)}
+  <div class="thumbs">${s.photos.map((p,pi)=>`<div><img src="${p}" alt="Photo ${pi+1}"><b onclick="delPh(${ci},${si},${pi})">×</b><i onclick="annOpen(${ci},${si},${pi})" aria-label="Annoter">✎</i></div>`).join("")}</div>
+  <div class="acts"><button onclick="pick(${ci},${si})">+ Photo</button></div></div>`).join("")}
+  <div class="acts"><button onclick="addStep(${ci})">+ Étape</button></div></div>`).join("")}
+  <div class="acts"><button class="p" onclick="addCas()">+ Autre cas (autre hypothèse)</button></div>`;
+}
+function showAdd(k){adding=adding===k?null:k;formHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
+async function addList(k){
+  const v=($("#newv").value||"").trim();if(!v)return;
+  if(norm(v)!=="tous"&&!has(listes[k],v)){listes[k].push(v);listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
+    try{await req(lst("readwrite").put({k,v:listes[k]}))}catch(e){toast("Liste non enregistrée.")}}
+  draft[k]=norm(v)==="tous"?"Tous":listes[k].find(x=>norm(x)===norm(v));adding=null;formHtml();toast("Ajouté à la liste.");
+}
+function inp(el){const k=el.dataset.k,c=el.dataset.c,s=el.dataset.s;if(c==null)draft[k]=el.value;else if(s==null)draft.cas[c][k]=el.value;else draft.cas[c].etapes[s][k]=k==="lien"?(el.value?Number(el.value):0):el.value}
+const addCas=()=>{draft.cas.push({nom:"",etapes:[mk()]});formHtml()};
+const delCas=c=>{if(draft.cas.length>1)draft.cas.splice(c,1);formHtml()};
+const addStep=c=>{draft.cas[c].etapes.push(mk());formHtml()};
+const delStep=(c,s)=>{const e=draft.cas[c].etapes;if(e.length>1)e.splice(s,1);formHtml()};
+const mv=(c,s,d)=>{const e=draft.cas[c].etapes,t=s+d;if(t<0||t>=e.length)return;[e[s],e[t]]=[e[t],e[s]];formHtml()};
+const delPh=(c,s,p)=>{draft.cas[c].etapes[s].photos.splice(p,1);formHtml()};
+const pick=(c,s)=>{pickT=[c,s];$("#pick").click()};
+function addPhotos(e){
+  const t=pickT,files=[...e.target.files];if(!t||!files.length)return;let n=files.length;
+  files.forEach(file=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+    const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext("2d").drawImage(im,0,0,c.width,c.height);draft.cas[t[0]].etapes[t[1]].photos.push(c.toDataURL("image/jpeg",.55));
+    if(--n===0)formHtml()};im.src=r.result};r.readAsDataURL(file)});
+  e.target.value="";
+}
+async function save(){
+  if(!draft.titre.trim()){toast("Indique le défaut.");return}
+  const f={...draft,id:draft.id||Date.now(),date:Date.now(),titre:draft.titre.trim()};
+  try{await req(store("readwrite").put(f));await load();await setDirty(true);closeOv("form");render();toast("Défaut enregistré. Pense à le sauvegarder.")}
+  catch(err){toast("Échec de l’enregistrement : "+(err&&err.name||"erreur"))}
+}
+async function del(id,btn){
+  if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
+  armed=null;await req(store("readwrite").delete(id));await load();await setDirty(true);render();toast("Défaut supprimé.");
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function dictate(btn){
+  if(!lastF){toast("Touche d’abord le champ à remplir, puis Dicter.");return}
+  if(!SR){toast("Dictée indisponible ici : utilise le micro du clavier.");return}
+  const el=lastF,r=new SR();r.lang="fr-FR";r.interimResults=false;
+  r.onresult=e=>{const t=e.results[0][0].transcript;el.value+=(el.value&&!/\s$/.test(el.value)?" ":"")+t;inp(el)};
+  r.onend=()=>btn.classList.remove("on");r.onerror=()=>{btn.classList.remove("on");toast("Dictée interrompue.")};
+  btn.classList.add("on");try{r.start()}catch(x){btn.classList.remove("on")}
+}
+
+const dump=()=>JSON.stringify({app:"carnet-depannage",v:3,fiches,listes});
+async function exportShare(){
+  const name="carnet-depannage-"+new Date().toISOString().slice(0,10)+".json";
+  try{
+    const file=new File([dump()],name,{type:"application/json"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});await setDirty(false);toast("Sauvegarde envoyée.");return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  exportCopy();
+}
+async function exportCopy(){
+  try{await navigator.clipboard.writeText(dump());toast("Sauvegarde copiée. Colle-la dans Notes ou un mail.");await setDirty(false)}
+  catch(e){$("#paste").value=dump();$("#paste").select();toast("Copie manuelle : sélectionne le texte et copie-le.")}
+}
+async function restore(txt){
+  try{
+    const d=JSON.parse(txt),arr=Array.isArray(d)?d:d.fiches;
+    if(!Array.isArray(arr))throw 0;
+    let n=0;
+    for(const o0 of arr){
+      if(!o0||!o0.titre)continue;const o=up(o0);
+      await req(store("readwrite").put({...o,id:o.id||Date.now()+n,date:o.date||Date.now()-n}));n++;
+    }
+    if(d.listes&&!Array.isArray(d)){for(const k of ["automate","moteur"]){const cur=listes[k].slice();(d.listes[k]||[]).forEach(v=>{if(!has(cur,v))cur.push(v)});await req(lst("readwrite").put({k,v:cur}))}}
+    await load();await setDirty(false);render();closeOv("bk");toast(n+" fiche(s) restaurée(s).");
+  }catch(e){toast("Fichier ou texte non reconnu.")}
+}
+function importFile(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>restore(r.result);r.readAsText(f);e.target.value=""}
+function importText(){restore($("#paste").value)}
+
+/* ---------- Export Word / PDF ---------- */
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"fiche";
+async function dl(name,data){
+  const type=name.endsWith(".pdf")?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  const file=new File([data],name,{type});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}
+  }catch(e){if(e&&e.name==="AbortError")return}
+  try{
+    const u=URL.createObjectURL(file),a=document.createElement("a");
+    a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u),30000);
+  }catch(e){toast("Échec du téléchargement.")}
+}
+const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3});i.src=p});
+function blocks(f){
+  const b=[["h1",f.titre],["m",eq(f).join("   |   ")||"—"]];
+  f.cas.forEach((c,ci)=>{b.push(["h2","Cas "+(ci+1)+(c.nom?" : "+c.nom:"")]);
+    c.etapes.forEach((s,si)=>{b.push(["h3","Étape "+(si+1)]);
+      [["Je vérifie",s.verif],["Si je constate",s.resultat],["Alors",s.action]].forEach(([l,v])=>{if(v)b.push(["p",l+" : "+v])});
+      if(s.lien){const q=fiches.find(x=>x.id===s.lien);if(q)b.push(["p","Voir la procédure : "+q.titre])}
+      (s.photos||[]).forEach(p=>b.push(["img",p]))})});
+  return b;
+}
+async function toPdf(id){
+  const f=fiches.find(x=>x.id===id);if(!f)return;
+  if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion et recharge.");return}
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=16,TW=178,SZ={h1:18,m:10,h2:14,h3:12,p:11};let y=M;
+  const need=h=>{if(y+h>284){doc.addPage();y=M}};
+  for(const [k,v] of blocks(f)){
+    if(k==="img"){const d=await imgSize(v),w=Math.min(TW,110),h=w*d.h/d.w;need(h+4);doc.addImage(v,"JPEG",M,y,w,h);y+=h+5;continue}
+    const sz=SZ[k],lh=sz*0.43;if(k==="h2")y+=5;if(k==="h3")y+=2;
+    doc.setFont("helvetica",k[0]==="h"?"bold":"normal");doc.setFontSize(sz);
+    doc.splitTextToSize(String(v),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=2;
+  }
+  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+}
+
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zip(files){
+  const enc=new TextEncoder();let off=0;const loc=[],cen=[];
+  files.forEach(f=>{
+    const n=enc.encode(f.n),c=crc(f.d),L=f.d.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,L,true);h.setUint32(22,L,true);h.setUint16(26,n.length,true);
+    loc.push(new Uint8Array(h.buffer),n,f.d);
+    const g=new DataView(new ArrayBuffer(46));g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x0800,true);g.setUint16(14,0x21,true);g.setUint32(16,c,true);g.setUint32(20,L,true);g.setUint32(24,L,true);g.setUint16(28,n.length,true);g.setUint32(42,off,true);
+    cen.push(new Uint8Array(g.buffer),n);off+=30+n.length+L;
+  });
+  const cl=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...loc,...cen,new Uint8Array(e.buffer)]);
+}
+async function toWord(id){
+  const f=fiches.find(x=>x.id===id);if(!f)return;
+  const enc=new TextEncoder(),X='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const P=(t,rp,pp)=>`<w:p><w:pPr>${pp||""}</w:pPr>${String(t).split("\n").map((l,i)=>(i?"<w:r><w:br/></w:r>":"")+`<w:r><w:rPr>${rp||""}</w:rPr><w:t xml:space="preserve">${esc(l)}</w:t></w:r>`).join("")}</w:p>`;
+  const ST={h1:['<w:b/><w:sz w:val="36"/>','<w:spacing w:after="80"/>'],m:['<w:color w:val="666666"/>','<w:spacing w:after="160"/>'],h2:['<w:b/><w:color w:val="C2410C"/><w:sz w:val="28"/>','<w:spacing w:before="320" w:after="80"/>'],h3:['<w:b/><w:sz w:val="24"/>','<w:spacing w:before="160" w:after="40"/>'],p:['<w:sz w:val="22"/>','<w:spacing w:after="60"/>']};
+  let body="",n=0;const media=[],rels=[];
+  for(const [k,v] of blocks(f)){
+    if(k!=="img"){body+=P(v,ST[k][0],ST[k][1]);continue}
+    n++;const d=await imgSize(v),w=Math.min(420,d.w),h=Math.round(w*d.h/d.w),cx=w*9525,cy=h*9525;
+    media.push({n:"word/media/p"+n+".jpg",d:Uint8Array.from(atob(v.split(",")[1]),c=>c.charCodeAt(0))});
+    rels.push(`<Relationship Id="rId${n+10}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/p${n}.jpg"/>`);
+    body+=`<w:p><w:pPr><w:spacing w:before="120"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${n}" name="Photo ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${n}" name="p${n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId${n+10}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  }
+  const docx=X+'<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+body+'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  const files=[
+    {n:"[Content_Types].xml",d:enc.encode(X+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>')},
+    {n:"_rels/.rels",d:enc.encode(X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>')},
+    {n:"word/document.xml",d:enc.encode(docx)},
+    {n:"word/_rels/document.xml.rels",d:enc.encode(X+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+rels.join("")+'</Relationships>')},
+    ...media
+  ];
+  await dl(slug(f.titre)+".docx",zip(files));
+}
+
+(async()=>{
+  try{db=await openDb();await load()}catch(e){db=null}
+  render();
+  if(db&&navigator.storage&&navigator.storage.persist){try{navigator.storage.persist()}catch(e){}}
+})();
+</script>
+</body>
+</html>
