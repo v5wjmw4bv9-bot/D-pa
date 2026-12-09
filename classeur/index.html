@@ -242,7 +242,7 @@ const FORMS={
 const PALCOLS=[["temps","Temps (min)","nk"],["charge","Charge (%)","n"],["kw","Puissance active (kW)","n"],["u","Tension (V)","n"],["i","Courant (A)","n"],["hz","Fréq. (Hz)","n"],["teau","Temp. Eau (°C)","n"],["poil","Pression d’huile (bar)","n"]];
 const IMPCOLS=[["ech","Échelon testé",""],["ui","Tension initiale (V)","n"],["umin","Tension min (V)","n"],["umax","Tension max (V)","n"],["fi","Fréq. initiale (Hz)","n"],["fmin","Fréq. min (Hz)","n"],["fmax","Fréq. max (Hz)","n"]];
 const PVR=[["sans","Sans réserve"],["nb","Avec des réserves non bloquantes"],["b","Avec des réserves bloquantes"]];
-const STAGCOLS=[["nom","Nom et Prénom du stagiaire",""],["fonc","Fonction / Société",""],["sig","Signature","sig"]];
+const STAGCOLS=[["nom","Nom",""],["prenom","Prénom",""],["soc","Société",""],["fonc","Fonction",""],["sig","Signature","sig"]];
 const ISOCOLS=[["circ","Circuit testé",""],["ut","Tension d’essai (V DC)","n"],["val","Valeur mesurée (MΩ)","n"],["seuil","Seuil min. Leroy-Somer",""],["res","Résultat","ok"]];
 const ISOROWS=[["Stator principal : Phase U / Masse (V+W à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Stator principal : Phase V / Masse (U+W à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Stator principal : Phase W / Masse (U+V à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Rotor principal (roue polaire) / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Stator d’excitation / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Rotor d’excitation / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["PMG (si équipé) / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Résistance de réchauffage / Masse","> 1 MΩ"]];
 const ISOOBS="Contrôle d’isolement réalisé hors tension à 500 V DC selon préconisations Leroy-Somer (AVR débranché et diodes court-circuitées). Les valeurs relevées sont conformes et autorisent la mise en service.";
@@ -414,8 +414,8 @@ function secEditor(s,i){
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
     return `<div class="g">${fl.join("")}</div>`;
   }
-  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc(r.nom||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
-    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g"><div class="fl w"><span>Nom et Prénom</span>${inpH(`data-s="${i}" data-r="${n}" data-k="nom"`,"",r.nom)}</div><div class="fl w"><span>Fonction / Société</span>${inpH(`data-s="${i}" data-r="${n}" data-k="fonc"`,"",r.fonc)}</div>${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
+  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
+    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"],["soc","Société"],["fonc","Fonction"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
   if(s.type==="paliers")return (s.form==="essai"?`<div class="pal"><b>Créer les lignes automatiquement</b><div class="g"><div class="fl"><span>Durée de l’essai (h)</span>${inpH(`data-s="${i}" data-d="1" data-k="dur" placeholder="2"`,"n",s.data.dur)}</div><div class="fl"><span>Relevé toutes les (min)</span>${inpH(`data-s="${i}" data-d="1" data-k="intv" placeholder="20"`,"n",s.data.intv)}</div></div><div class="acts"><button class="p" onclick="genRows(${i})">Créer les lignes</button></div><p class="mut">Remplace les lignes du tableau. Les mesures déjà saisies aux mêmes temps sont gardées.</p></div>`:"")+s.rows.map((r,n)=>`<div class="pal"><div class="row"><b class="grow">${s.form==="essai"?"Relevé "+(n+1):s.form==="impact"?esc(r.ech||"Essai "+(n+1)):s.form==="iso"?esc(r.circ||"Circuit "+(n+1)):"Palier "+(n+1)}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${colsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,kd,r[k])}</div>`).join("")}</div><div class="alm" id="alm-${i}-${n}"></div></div>`).join("")+`<div class="acts"><button onclick="addRow(${i})">${s.form==="essai"?"+ Relevé":s.form==="impact"?"+ Essai":s.form==="iso"?"+ Circuit":"+ Palier"}</button></div>`;
   if(s.type==="texte")return `<textarea ${fld(i,"texte")} spellcheck="true" autocorrect="on" lang="fr">${esc(s.texte)}</textarea><div class="thumbs">${s.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k})">×</b><i onclick="annOpen(${i},${k})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">+ Photo</button></div>`;
   if(s.type==="etapes")return s.items.map((it,j)=>`<div class="stp"><div class="row"><b>${j+1}.</b><textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea><button class="d" onclick="delItem(${i},${j})">×</button></div>${procSel(i,j,it)}<div class="thumbs">${it.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i},${j})">+ Photo</button></div></div>`).join("")+`<div class="acts"><button onclick="addItem(${i})">+ Étape</button></div>`;
@@ -742,28 +742,40 @@ async function isoPdf(f){
   await dl(pdfName(f),doc.output("blob"));
 }
 async function presPdf(f){
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=20,TW=170,FOOT=266;let y;
-  const D=Object.assign({},...f.sections.map(s=>s.data||{})),st=f.sections.find(s=>s.form==="stag"),T=t=>String(t||"").replace(/’/g,"'");
-  const R=st?st.rows.filter(r=>r.nom||r.fonc||r.sig):[];while(R.length<10)R.push({});
-  const txt=(t,x,yy,sz,b,o)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0);doc.text(T(t),x,yy,o||{})};
-  const CW=[62,58,50],RH=13,HH=10;
-  const head=()=>{let x=M;doc.setDrawColor(0);doc.setLineWidth(.3);
-    ["Nom et Prénom du stagiaire","Fonction / Société","Signature"].forEach((t,c)=>{doc.setDrawColor(0);doc.setFillColor(229,231,235);doc.rect(x,y,CW[c],HH,"FD");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(0,0,0);doc.splitTextToSize(t,CW[c]-3).forEach((l,k,a)=>doc.text(l,x+CW[c]/2,y+HH/2+1.2-(a.length-1)*1.8+k*3.6,{align:"center"}));x+=CW[c]});y+=HH};
-  // logo texte + en-tête
-  doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(37,99,235);doc.text("REHLKO",M,24);
-  y=40;const L=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Rr=[["Formation",D.formation],["Date",fval("d",D.date||"")]];
-  for(let n=0;n<L.length;n++){[[L[n],M],[Rr[n],M+TW/2+5]].filter(z=>z[0]).forEach(([[l,v],x])=>{if(!l)return;txt(l,x,y,11,true);txt(":",x+22,y,11,true);doc.setFont("helvetica","normal");doc.setFontSize(11);const t=doc.splitTextToSize(T(v),TW/2-32)[0]||"";txt(t,x+26,y,11)});y+=7.5}
-  y+=10;txt("FEUILLE DE PRÉSENCE",105,y,20,true,{align:"center"});y+=8;
-  head();
-  for(const r of R){if(y+RH>FOOT-4){doc.addPage();y=20;head()}
-    let x=M;doc.setDrawColor(0);doc.setLineWidth(.3);
-    [r.nom,r.fonc,r.sig].forEach((v,c)=>{doc.rect(x,y,CW[c],RH);
-      if(c<2&&v){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(0,0,0);doc.splitTextToSize(T(v),CW[c]-4).slice(0,2).forEach((l,k,a)=>doc.text(l,x+2,y+RH/2+1.3-(a.length-1)*2+k*4))}
-      if(c>=2&&v){const w=CW[c]-3,h=Math.min(RH-2,w*300/800),ww=h*800/300;doc.addImage(v,"PNG",x+(CW[c]-ww)/2,y+(RH-h)/2,ww,h)}
-      x+=CW[c]});y+=RH}
-  // signature formateur (bloc indivisible)
-  if(y+40>FOOT){doc.addPage();y=20}
-  y+=10;txt("Signature du formateur"+(D.formateur?" : "+D.formateur:""),M,y,12,true);doc.setDrawColor(150);doc.setLineWidth(.25);doc.rect(M,y+3,80,26);if(D.sigF)doc.addImage(D.sigF,"PNG",M+8,y+4,64,24);
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=12,TW=186,FOOT=268;let y=12;
+  const D=Object.assign({},...f.sections.map(s=>s.data||{})),st=f.sections.find(s=>s.form==="stag"),T=t=>String(t==null?"":t).replace(/[’‘]/g,"'");
+  const R=st?st.rows.filter(r=>r.nom||r.prenom||r.soc||r.fonc||r.sig):[];while(R.length<12)R.push({});
+  const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0)};
+  const txt=(t,x,yy,sz,b,o)=>{font(b,sz);doc.text(T(t),x,yy,o||{})};
+  const cut=(t,w,sz,b)=>{font(b,sz);return doc.splitTextToSize(T(t),w)[0]||""};
+  doc.setDrawColor(60);doc.setLineWidth(.3);
+  // 1. bandeau (même style que l'essai sur banc de charge)
+  const HC=[44,TW-88,44],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
+  font(true,16);doc.setTextColor(37,99,235);doc.text("REHLKO",M+5,y+HH/2+2);
+  txt("FEUILLE D'ÉMARGEMENT",M+HC[0]+HC[1]/2,y+HH/2+2,14,true,{align:"center"});
+  txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,10.5,true,{align:"center"});
+  y+=HH+4;
+  // 2. blocs Client / Formation
+  const half=TW/2,lh=5.2,bh=3*lh+5,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]];
+  doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(M,y,half,8,"FD");doc.rect(M+half,y,half,8,"FD");
+  txt("Client",M+3,y+5.5,11,true);txt("Formation",M+half+3,y+5.5,11,true);y+=8;
+  doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
+  Lb.forEach(([l,v],k)=>{const yy=y+5.5+k*lh,lb=l+" : ";txt(lb,M+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+3+lw,yy,10)});
+  font(false,10);doc.splitTextToSize(T(D.formation),half-6).slice(0,3).forEach((l,k)=>txt(l,M+half+3,y+5.5+k*lh,10));
+  y+=bh;
+  // 3. liste des stagiaires
+  const COLS=["Nom","Prénom","Société","Fonction","Signature"],CW=[36,32,40,36,42],RH=12,TH=8;
+  const head=()=>{let xx=M;COLS.forEach((t,c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,CW[c],TH,"FD");txt(t,xx+CW[c]/2,y+5.4,9.5,true,{align:"center"});xx+=CW[c]});y+=TH};
+  y+=7;txt("Liste des stagiaires",M,y,11,true);y+=2.2;head();
+  for(const r of R){if(y+RH>FOOT){doc.addPage();y=12;head()}
+    let xx=M;[r.nom,r.prenom,r.soc,r.fonc,r.sig].forEach((v,c)=>{doc.setDrawColor(60);doc.rect(xx,y,CW[c],RH);
+      if(c<4&&v){font(false,9.5);const a=doc.splitTextToSize(T(v),CW[c]-3).slice(0,2);a.forEach((l,k)=>txt(l,xx+1.8,y+RH/2+1.2-(a.length-1)*1.9+k*3.8,9.5))}
+      if(c===4&&v){const h=RH-2,ww=Math.min(CW[c]-3,h*800/300);doc.addImage(v,"PNG",xx+(CW[c]-ww)/2,y+1,ww,h)}
+      xx+=CW[c]});y+=RH}
+  // 4. signature du formateur (bloc indivisible)
+  const SW=TW*.46,SH=22;if(y+9+SH+4>FOOT){doc.addPage();y=12}
+  y+=9;txt("Signature du formateur :"+(D.formateur?" "+D.formateur:""),M,y,10,true);doc.setDrawColor(60);doc.rect(M,y+2.5,SW,SH);
+  if(D.sigF){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(D.sigF,"PNG",M+(SW-iw)/2,y+3.5,iw,ih)}
   // pied de page légal + numéros
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);const fy=274;
