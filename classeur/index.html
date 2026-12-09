@@ -107,6 +107,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+#pv{z-index:45}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 </style>
 </head>
@@ -162,6 +163,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
 <div id="toast"></div>
+<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div id="pvpages"></div></div></div>
 
 <script>
 "use strict";
@@ -206,7 +208,7 @@ async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)
 function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{im.src=await furl(im.dataset.f)})}
 async function load(){
   S.fiches=(await DB.all("fiches")).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
-  S.fiches.forEach(f=>f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]})}));
+  S.fiches.forEach(f=>{f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
   const m=await DB.get("meta","listes"),L=(m&&m.v)||{};
   for(const k of ["nature","automate","moteur"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
@@ -233,14 +235,14 @@ const FORMS={
   isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["hm","Heures moteur","n",0,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
   isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["avr","AVR débranché","cb",0],["diod","Diodes court-circuitées","cb",0],["cabl","Câbles puissance déconnectés","cb",0]],
   pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
-  pres:[["affaire","Affaire"],["formation","Formation"],["client","Client"],["repere","Nom du GE (si besoin)"],["date","Date","d"],["site","Site"],["formateur","Formateur"]],
-  fsig:[],
+  pres:[["client","Client"],["site","Site"],["affaire","Affaire"],["formation","Formation"],["date","Date","d"]],
+  fsig:[["formateur","Nom et prénom du formateur"]],
   sign:[["tnom","Technicien – Nom"],["tpre","Technicien – Prénom"],["cnom","Client – Nom"],["cpre","Client – Prénom"],["date","Date","d"]]
 };
 const PALCOLS=[["temps","Temps (min)","nk"],["charge","Charge (%)","n"],["kw","Puissance active (kW)","n"],["u","Tension (V)","n"],["i","Courant (A)","n"],["hz","Fréq. (Hz)","n"],["teau","Temp. Eau (°C)","n"],["poil","Pression d’huile (bar)","n"]];
 const IMPCOLS=[["ech","Échelon testé",""],["ui","Tension initiale (V)","n"],["umin","Tension min (V)","n"],["umax","Tension max (V)","n"],["fi","Fréq. initiale (Hz)","n"],["fmin","Fréq. min (Hz)","n"],["fmax","Fréq. max (Hz)","n"]];
 const PVR=[["sans","Sans réserve"],["nb","Avec des réserves non bloquantes"],["b","Avec des réserves bloquantes"]];
-const STAGCOLS=[["nom","Nom et Prénom du stagiaire",""],["fonc","Fonction / Société",""],["sigM","Signature Matin","sig"],["sigA","Signature Après-midi","sig"]];
+const STAGCOLS=[["nom","Nom et Prénom du stagiaire",""],["fonc","Fonction / Société",""],["sig","Signature","sig"]];
 const ISOCOLS=[["circ","Circuit testé",""],["ut","Tension d’essai (V DC)","n"],["val","Valeur mesurée (MΩ)","n"],["seuil","Seuil min. Leroy-Somer",""],["res","Résultat","ok"]];
 const ISOROWS=[["Stator principal : Phase U / Masse (V+W à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Stator principal : Phase V / Masse (U+W à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Stator principal : Phase W / Masse (U+V à la masse)","> 1 MΩ (normal > 10 MΩ)"],["Rotor principal (roue polaire) / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Stator d’excitation / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Rotor d’excitation / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["PMG (si équipé) / Masse","> 0,1 MΩ (normal > 10 MΩ)"],["Résistance de réchauffage / Masse","> 1 MΩ"]];
 const ISOOBS="Contrôle d’isolement réalisé hors tension à 500 V DC selon préconisations Leroy-Somer (AVR débranché et diodes court-circuitées). Les valeurs relevées sont conformes et autorisent la mise en service.";
@@ -331,7 +333,8 @@ function renderSheet(){
   $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="closeSheet()">${S.back.length?"← Retour à la fiche":"← Retour"}</button></div>
   <div class="sheet"><h1>${esc(f.titre)}</h1>${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
-  <div class="acts"><button onclick="toPdf()">PDF</button><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
+  <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="toPdf()">Enregistrer le PDF</button></div>
+  <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
   hydrate($("#sheet"));
 }
 function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
@@ -401,7 +404,7 @@ function genRows(i){
 const addRow=i=>{E.sections[i].rows.push({});edHtml()};
 const delRow=(i,r)=>{E.sections[i].rows.splice(r,1);edHtml()};
 function secEditor(s,i){
-  if(s.form==="fsig"){const D=s.data;return D.sigF?`<img class="sg" src="${D.sigF}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`}
+  if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${D.sigF}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
   if(s.type==="form"){
     const D=s.data,fl=fieldsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,kd,D[k])}</div>`);
     if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
@@ -411,8 +414,8 @@ function secEditor(s,i){
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
     return `<div class="g">${fl.join("")}</div>`;
   }
-  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc(r.nom||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
-    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g"><div class="fl w"><span>Nom et Prénom</span>${inpH(`data-s="${i}" data-r="${n}" data-k="nom"`,"",r.nom)}</div><div class="fl w"><span>Fonction / Société</span>${inpH(`data-s="${i}" data-r="${n}" data-k="fonc"`,"",r.fonc)}</div>${sb("sigM","Matin")}${sb("sigA","Après-midi")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
+  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc(r.nom||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
+    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g"><div class="fl w"><span>Nom et Prénom</span>${inpH(`data-s="${i}" data-r="${n}" data-k="nom"`,"",r.nom)}</div><div class="fl w"><span>Fonction / Société</span>${inpH(`data-s="${i}" data-r="${n}" data-k="fonc"`,"",r.fonc)}</div>${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
   if(s.type==="paliers")return (s.form==="essai"?`<div class="pal"><b>Créer les lignes automatiquement</b><div class="g"><div class="fl"><span>Durée de l’essai (h)</span>${inpH(`data-s="${i}" data-d="1" data-k="dur" placeholder="2"`,"n",s.data.dur)}</div><div class="fl"><span>Relevé toutes les (min)</span>${inpH(`data-s="${i}" data-d="1" data-k="intv" placeholder="20"`,"n",s.data.intv)}</div></div><div class="acts"><button class="p" onclick="genRows(${i})">Créer les lignes</button></div><p class="mut">Remplace les lignes du tableau. Les mesures déjà saisies aux mêmes temps sont gardées.</p></div>`:"")+s.rows.map((r,n)=>`<div class="pal"><div class="row"><b class="grow">${s.form==="essai"?"Relevé "+(n+1):s.form==="impact"?esc(r.ech||"Essai "+(n+1)):s.form==="iso"?esc(r.circ||"Circuit "+(n+1)):"Palier "+(n+1)}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${colsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,kd,r[k])}</div>`).join("")}</div><div class="alm" id="alm-${i}-${n}"></div></div>`).join("")+`<div class="acts"><button onclick="addRow(${i})">${s.form==="essai"?"+ Relevé":s.form==="impact"?"+ Essai":s.form==="iso"?"+ Circuit":"+ Palier"}</button></div>`;
   if(s.type==="texte")return `<textarea ${fld(i,"texte")} spellcheck="true" autocorrect="on" lang="fr">${esc(s.texte)}</textarea><div class="thumbs">${s.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k})">×</b><i onclick="annOpen(${i},${k})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">+ Photo</button></div>`;
   if(s.type==="etapes")return s.items.map((it,j)=>`<div class="stp"><div class="row"><b>${j+1}.</b><textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea><button class="d" onclick="delItem(${i},${j})">×</button></div>${procSel(i,j,it)}<div class="thumbs">${it.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i},${j})">+ Photo</button></div></div>`).join("")+`<div class="acts"><button onclick="addItem(${i})">+ Étape</button></div>`;
@@ -573,6 +576,7 @@ function unzip(u8){
 }
 const MIME={pdf:"application/pdf",zip:"application/zip",json:"application/json",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
 async function dl(name,data){
+  if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;return showPdf(data,name)}
   const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
   try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return}}
   catch(e){if(e&&e.code==="declined")return}
@@ -740,26 +744,26 @@ async function isoPdf(f){
 async function presPdf(f){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=20,TW=170,FOOT=266;let y;
   const D=Object.assign({},...f.sections.map(s=>s.data||{})),st=f.sections.find(s=>s.form==="stag"),T=t=>String(t||"").replace(/’/g,"'");
-  const R=st?st.rows.filter(r=>r.nom||r.fonc||r.sigM||r.sigA):[];while(R.length<10)R.push({});
+  const R=st?st.rows.filter(r=>r.nom||r.fonc||r.sig):[];while(R.length<10)R.push({});
   const txt=(t,x,yy,sz,b,o)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0);doc.text(T(t),x,yy,o||{})};
-  const CW=[56,50,32,32],RH=13,HH=10;
+  const CW=[62,58,50],RH=13,HH=10;
   const head=()=>{let x=M;doc.setDrawColor(0);doc.setLineWidth(.3);
-    ["Nom et Prénom du stagiaire","Fonction / Société","Signature Matin","Signature Après-midi"].forEach((t,c)=>{doc.setDrawColor(0);doc.setFillColor(229,231,235);doc.rect(x,y,CW[c],HH,"FD");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(0,0,0);doc.splitTextToSize(t,CW[c]-3).forEach((l,k,a)=>doc.text(l,x+CW[c]/2,y+HH/2+1.2-(a.length-1)*1.8+k*3.6,{align:"center"}));x+=CW[c]});y+=HH};
+    ["Nom et Prénom du stagiaire","Fonction / Société","Signature"].forEach((t,c)=>{doc.setDrawColor(0);doc.setFillColor(229,231,235);doc.rect(x,y,CW[c],HH,"FD");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(0,0,0);doc.splitTextToSize(t,CW[c]-3).forEach((l,k,a)=>doc.text(l,x+CW[c]/2,y+HH/2+1.2-(a.length-1)*1.8+k*3.6,{align:"center"}));x+=CW[c]});y+=HH};
   // logo texte + en-tête
   doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(37,99,235);doc.text("REHLKO",M,24);
-  y=40;const L=[["Affaire",D.affaire],["Client",D.client],["Site",D.site]],Rr=[["Formation",D.formation],["Date",fval("d",D.date||"")],["Formateur",D.formateur]];if(String(D.repere||"").trim()){L.push(["GE",D.repere]);Rr.push(["",""])}
-  for(let n=0;n<L.length;n++){[[L[n],M],[Rr[n],M+TW/2+5]].forEach(([[l,v],x])=>{if(!l)return;txt(l,x,y,11,true);txt(":",x+22,y,11,true);doc.setFont("helvetica","normal");doc.setFontSize(11);const t=doc.splitTextToSize(T(v),TW/2-32)[0]||"";txt(t,x+26,y,11)});y+=7.5}
+  y=40;const L=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Rr=[["Formation",D.formation],["Date",fval("d",D.date||"")]];
+  for(let n=0;n<L.length;n++){[[L[n],M],[Rr[n],M+TW/2+5]].filter(z=>z[0]).forEach(([[l,v],x])=>{if(!l)return;txt(l,x,y,11,true);txt(":",x+22,y,11,true);doc.setFont("helvetica","normal");doc.setFontSize(11);const t=doc.splitTextToSize(T(v),TW/2-32)[0]||"";txt(t,x+26,y,11)});y+=7.5}
   y+=10;txt("FEUILLE DE PRÉSENCE",105,y,20,true,{align:"center"});y+=8;
   head();
   for(const r of R){if(y+RH>FOOT-4){doc.addPage();y=20;head()}
     let x=M;doc.setDrawColor(0);doc.setLineWidth(.3);
-    [r.nom,r.fonc,r.sigM,r.sigA].forEach((v,c)=>{doc.rect(x,y,CW[c],RH);
+    [r.nom,r.fonc,r.sig].forEach((v,c)=>{doc.rect(x,y,CW[c],RH);
       if(c<2&&v){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(0,0,0);doc.splitTextToSize(T(v),CW[c]-4).slice(0,2).forEach((l,k,a)=>doc.text(l,x+2,y+RH/2+1.3-(a.length-1)*2+k*4))}
       if(c>=2&&v){const w=CW[c]-3,h=Math.min(RH-2,w*300/800),ww=h*800/300;doc.addImage(v,"PNG",x+(CW[c]-ww)/2,y+(RH-h)/2,ww,h)}
       x+=CW[c]});y+=RH}
   // signature formateur (bloc indivisible)
-  if(y+33>FOOT){doc.addPage();y=20}
-  y+=8;txt("Signature du formateur :",M,y,12);doc.setDrawColor(150);doc.setLineWidth(.25);doc.rect(M+52,y-6,70,24);if(D.sigF)doc.addImage(D.sigF,"PNG",M+53,y-5,68,22);
+  if(y+40>FOOT){doc.addPage();y=20}
+  y+=10;txt("Signature du formateur"+(D.formateur?" : "+D.formateur:""),M,y,12,true);doc.setDrawColor(150);doc.setLineWidth(.25);doc.rect(M,y+3,80,26);if(D.sigF)doc.addImage(D.sigF,"PNG",M+8,y+4,64,24);
   // pied de page légal + numéros
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);const fy=274;
@@ -880,6 +884,31 @@ async function demo(){
   await DB.put("fiches",f);await load();await setDirty(true);closeOv("menu");renderHome();toast("Exemple fictif ajouté.");
 }
 function openMenu(){openOv("menu")}
+
+/* Aperçu PDF : affiché dans la page, sans rien enregistrer dans Fichiers */
+let PDFV=false,PV=null;
+async function viewPdf(){PDFV=true;try{await toPdf()}finally{PDFV=false}}
+const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+const PJ="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+async function showPdf(blob,name){
+  const me=PV={blob,name};const box=$("#pvpages");box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");
+  try{
+    if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
+    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    if(PV!==me)return;box.innerHTML="";
+    for(let n=1;n<=pdf.numPages;n++){
+      const p=await pdf.getPage(n),vp=p.getViewport({scale:2}),cv=document.createElement("canvas");
+      cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;box.appendChild(cv);
+      await p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+    }
+  }catch(e){
+    if(PV!==me)return;me.url=URL.createObjectURL(blob);
+    box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;
+  }
+}
+function pdfClose(){closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
+async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
+
 
 /* ---------- Démarrage ---------- */
 (async()=>{
