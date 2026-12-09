@@ -232,8 +232,8 @@ const FORMS={
   concl:[["obs","Observations","t",1]],
   isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["hm","Heures moteur","n",0,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
   isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["avr","AVR débranché","cb",0],["diod","Diodes court-circuitées","cb",0],["cabl","Câbles puissance déconnectés","cb",0]],
-  pv:[["indice","Indice"],["client","Client","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
-  pres:[["affaire","Affaire"],["formation","Formation"],["client","Client"],["date","Date","d"],["site","Site"],["formateur","Formateur"]],
+  pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
+  pres:[["affaire","Affaire"],["formation","Formation"],["client","Client"],["repere","Nom du GE (si besoin)"],["date","Date","d"],["site","Site"],["formateur","Formateur"]],
   fsig:[],
   sign:[["tnom","Technicien – Nom"],["tpre","Technicien – Prénom"],["cnom","Client – Nom"],["cpre","Client – Prénom"],["date","Date","d"]]
 };
@@ -747,8 +747,8 @@ async function presPdf(f){
     ["Nom et Prénom du stagiaire","Fonction / Société","Signature Matin","Signature Après-midi"].forEach((t,c)=>{doc.setDrawColor(0);doc.setFillColor(229,231,235);doc.rect(x,y,CW[c],HH,"FD");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(0,0,0);doc.splitTextToSize(t,CW[c]-3).forEach((l,k,a)=>doc.text(l,x+CW[c]/2,y+HH/2+1.2-(a.length-1)*1.8+k*3.6,{align:"center"}));x+=CW[c]});y+=HH};
   // logo texte + en-tête
   doc.setFont("helvetica","bold");doc.setFontSize(20);doc.setTextColor(37,99,235);doc.text("REHLKO",M,24);
-  y=40;const L=[["Affaire",D.affaire],["Client",D.client],["Site",D.site]],Rr=[["Formation",D.formation],["Date",fval("d",D.date||"")],["Formateur",D.formateur]];
-  for(let n=0;n<3;n++){[[L[n],M],[Rr[n],M+TW/2+5]].forEach(([[l,v],x])=>{txt(l,x,y,11,true);txt(":",x+22,y,11,true);doc.setFont("helvetica","normal");doc.setFontSize(11);const t=doc.splitTextToSize(T(v),TW/2-32)[0]||"";txt(t,x+26,y,11)});y+=7.5}
+  y=40;const L=[["Affaire",D.affaire],["Client",D.client],["Site",D.site]],Rr=[["Formation",D.formation],["Date",fval("d",D.date||"")],["Formateur",D.formateur]];if(String(D.repere||"").trim()){L.push(["GE",D.repere]);Rr.push(["",""])}
+  for(let n=0;n<L.length;n++){[[L[n],M],[Rr[n],M+TW/2+5]].forEach(([[l,v],x])=>{if(!l)return;txt(l,x,y,11,true);txt(":",x+22,y,11,true);doc.setFont("helvetica","normal");doc.setFontSize(11);const t=doc.splitTextToSize(T(v),TW/2-32)[0]||"";txt(t,x+26,y,11)});y+=7.5}
   y+=10;txt("FEUILLE DE PRÉSENCE",105,y,20,true,{align:"center"});y+=8;
   head();
   for(const r of R){if(y+RH>FOOT-4){doc.addPage();y=20;head()}
@@ -790,7 +790,7 @@ async function pvPdf(f){
   txt("Indice"+(D.indice?" "+D.indice:""),FX+HC[0]+HC[1]+HC[2]/2,FT+14,10,false,{align:"center"});
   y=FT+HH+15;
   txt("GROUPE ELECTROGENE INSTALLE",FX+FW/2,y,15,true,{align:"center"});y+=15;
-  [["Client :",D.client],["Affaire :",D.affaire],["OM",D.om]].forEach(([l,v])=>{txt(l,IX,y,13,true);doc.setFont("helvetica","bold");doc.setFontSize(13);const lw=doc.getTextWidth(l)+3;
+  [["Client :",D.client]].concat(String(D.repere||"").trim()?[["GE :",D.repere]]:[],[["Affaire :",D.affaire],["OM",D.om]]).forEach(([l,v])=>{txt(l,IX,y,13,true);doc.setFont("helvetica","bold");doc.setFontSize(13);const lw=doc.getTextWidth(l)+3;
     const L=lines(v,IW-lw,12);L.forEach((t,k)=>txt(t,IX+lw,y+k*5.2,12));y+=Math.max(12,L.length*5.2+7)});
   txt("Descriptif:",IX,y-2,11,true);y+=4;
   const DL=lines(D.descr,IW,11);DL.forEach(t=>{need(5);txt(t,IX,y,11);y+=4.8});y=Math.max(y+8,FT+HH+105);
