@@ -75,6 +75,9 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .chip{white-space:nowrap;padding:6px 14px;border-radius:20px;font-size:.9rem}
 .chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .card{cursor:pointer}
+.fold{border-left-color:var(--mut)}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
+.dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}.dh h2{flex:1;margin:0;font-size:1.15rem}
+.sub{font-size:.85rem;color:var(--mut);margin:-2px 0 6px}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
 .sheet h1{font-size:1.3rem;margin:0 0 6px;flex:none}
 .sec{margin-top:16px}
@@ -196,7 +199,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",cat:"",dir:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[]}};
+const S={fiches:[],q:"",cat:"",dir:null,client:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[]}};
 let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -273,9 +276,16 @@ function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 function match(f,words){
-  const t=norm([f.titre,f.categorie,f.nature,f.automate,f.moteur].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>x.t),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>x.t),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w));
 }
+/* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
+const fget=(f,k)=>{for(const s of f.sections){const v=String((s.data||{})[k]||"").trim();if(v)return v}return ""};
+const geOf=f=>fget(f,"repere");
+const clientOf=f=>fget(f,"client");
+const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
+const openClient=k=>{S.client=k;renderHome();window.scrollTo(0,0)};
+const cardHtml=f=>{const ge=geOf(f);return `<div class="card" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 function renderHome(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
@@ -289,7 +299,14 @@ function renderHome(){
   $("#dirs").innerHTML=DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"";
   const list=S.fiches.filter(f=>(!S.cat||f.categorie===S.cat)&&(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
   if(!list.length){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
-  el.innerHTML=list.map(f=>`<div class="card" onclick="openFromList('${esc(f.id)}')"><h2>${esc(f.titre)}</h2>${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`).join("");
+  /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
+  if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
+  const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
+  if(S.client&&!G[S.client])S.client=null;
+  if(S.client){const g=G[S.client];el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Dossiers</button><h2>📁 ${esc(g.nom)}</h2></div>`+g.f.map(cardHtml).join("");return}
+  const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
+  el.innerHTML=keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("")
+    +(keys.length&&list.some(f=>!clientOf(f))?'<div class="k">Sans client</div>':"")+list.filter(f=>!clientOf(f)).map(cardHtml).join("");
 }
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
@@ -663,7 +680,7 @@ async function bancPdf(f){
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+  await dl(pdfName(f),doc.output("blob"));
 }
 async function isoPdf(f){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=12,TW=186,PB=286;let y=12;
@@ -718,7 +735,7 @@ async function isoPdf(f){
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+  await dl(pdfName(f),doc.output("blob"));
 }
 async function presPdf(f){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=20,TW=170,FOOT=266;let y;
@@ -754,7 +771,7 @@ async function presPdf(f){
      "SDMO Industries CS 40047 – 29801 Brest Cedex 9 – France - SAS au capital de 17 066 520 € - R.C.S. Brest 548 202 985 – N° TVA Intracommunautaire : FR60548202985"].forEach((l,k)=>doc.text(l,105,fy+4+k*3,{align:"center"}));
     doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,292,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+  await dl(pdfName(f),doc.output("blob"));
 }
 async function pvPdf(f){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),FX=20,FW=170,FT=18,FB=280,IX=FX+11,IW=FW-22;let y;
@@ -791,7 +808,7 @@ async function pvPdf(f){
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setDrawColor(0);doc.setLineWidth(.35);doc.rect(FX,FT,FW,FB-FT);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+  await dl(pdfName(f),doc.output("blob"));
 }
 async function toPdf(){
   const f=cur();if(!f)return;
@@ -854,7 +871,7 @@ async function toPdf(){
   const NP=doc.internal.getNumberOfPages(),PH=land?210:297,PW=land?297:210;
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,PW/2,PH-6,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(slug(f.titre)+".pdf",doc.output("blob"));
+  await dl(pdfName(f),doc.output("blob"));
 }
 async function demo(){
   const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
