@@ -166,7 +166,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
 <div id="toast"></div>
-<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div id="pvpages"></div></div></div>
+<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px"><button onclick="pvFiche()">Voir la fiche</button><button onclick="pvEdit()">Modifier</button></div><div id="pvpages"></div></div></div>
 
 <script>
 // Symbole Rehlko placé à gauche du mot REHLKO dans les en-têtes PDF
@@ -278,7 +278,13 @@ function useModel(k){const m=MODELES[k];E={id:uid(),titre:m.titre||"",categorie:
 const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
 /* Dossiers automatiques : un dossier par automate (📁) et par moteur (⚙️), d'après les menus de la fiche */
 const setDir=i=>{S.dir=i?DIRS[i-1]:null;renderHome()};
-function openFromList(id){S.back=[];openSheet(id)}
+function openFromList(id){S.back=[];openSheet(id);const f=cur();if(f&&signedOf(f))quickPdf()}
+/* Fiche signée (verte) : on ouvre directement l'aperçu PDF, recréé à la volée (rien n'est stocké) */
+let QUICK=false;
+async function quickPdf(){QUICK=true;$("#pvq").style.display="flex";await viewPdf();if(!$("#pv").classList.contains("on"))quickEnd()}
+function quickEnd(){QUICK=false;$("#pvq").style.display="none"}
+function pvFiche(){quickEnd();pdfClose()}
+function pvEdit(){quickEnd();pdfClose();editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
 function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
@@ -928,7 +934,7 @@ async function showPdf(blob,name){
     box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;
   }
 }
-function pdfClose(){closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
+function pdfClose(){if(QUICK){quickEnd();closeOv("pv");closeSheet()}closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
 async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
 
 
