@@ -317,6 +317,7 @@ const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"
 const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
 const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
+const ALLC="__clients__";
 const openClient=k=>{S.client=k;renderHome();window.scrollTo(0,0)};
 const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
@@ -349,7 +350,8 @@ async function dirDel(i,btn){
 function renderHome(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
-  CATS=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+  /* Catégories : seulement celles des fiches sans client (les autres sont rangées dans Clients) */
+  CATS=[...new Set(S.fiches.filter(f=>!clientOf(f)).map(f=>f.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   if(S.cat&&!CATS.includes(S.cat))S.cat="";
   $("#chips").innerHTML=(CATS.length?["Toutes"].concat(CATS):[]).map((c,i)=>`<button class="chip${(i?CATS[i-1]:"")===S.cat?" on":""}" onclick="setCat(${i})">${esc(c)}</button>`).join("");
   const words=norm(S.q).split(/\s+/).filter(Boolean);
@@ -357,16 +359,24 @@ function renderHome(){
   if(S.dir&&!DIRS.some(d=>d.k===S.dir.k&&d.v===S.dir.v))S.dir=null;
   const isDir=d=>S.dir&&S.dir.k===d.k&&S.dir.v===d.v;
   $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"")+`<button class="chip" onclick="dirsOpen()">+ Dossier</button>`;
-  const list=S.fiches.filter(f=>(!S.cat||f.categorie===S.cat)&&(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
+  const base=S.fiches.filter(f=>(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
+  /* Le filtre de catégorie ne touche que les fiches sans client */
+  const list=base.filter(f=>!S.cat||f.categorie===S.cat||(clientOf(f)&&!words.length));
   if(!list.length){el.innerHTML='<div class="empty">'+(S.dir&&S.dir.k==="dossier"&&!words.length?"Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».":S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
   /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
   if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
   const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
-  if(S.client&&!G[S.client])S.client=null;
-  if(S.client){const g=G[S.client];el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Dossiers</button><h2>📁 ${esc(g.nom)}</h2></div>`+g.f.map(cardHtml).join("");return}
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
-  el.innerHTML=keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("")
-    +(keys.length&&list.some(f=>!clientOf(f))?'<div class="k">Sans client</div>':"")+list.filter(f=>!clientOf(f)).map(cardHtml).join("");
+  /* Navigation : Accueil → 📁 Clients → 📁 nom du client → fiches rangées par type */
+  if(S.client&&S.client!==ALLC&&!G[S.client])S.client=keys.length?ALLC:null;
+  if(S.client===ALLC&&!keys.length)S.client=null;
+  if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
+    el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
+  const loose=list.filter(f=>!clientOf(f));
+  if(S.client!==ALLC){
+    el.innerHTML=(keys.length?`<div class="card fold" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`:"")
+      +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
+  el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Accueil</button><h2>📁 Clients</h2></div>`+keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
 }
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
