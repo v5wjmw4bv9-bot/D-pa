@@ -654,6 +654,7 @@ function unzip(u8){
 }
 const MIME={pdf:"application/pdf",zip:"application/zip",json:"application/json",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
 async function dl(name,data){
+  if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return}
   if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;return showPdf(data,name)}
   const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
   try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return}}
@@ -664,6 +665,25 @@ async function dl(name,data){
   try{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
   catch(e){toast("Échec du téléchargement.")}
 }
+/* Export : un PDF de chaque fiche, rangé comme dans le classeur (PDF/Clients/<client>/, PDF/<dossier>/, PDF/Autres fiches/) */
+let CAP=null;
+const safeDir=t=>String(t||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,60)||"Sans nom";
+async function allPdfs(){
+  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
+  try{
+    for(const f of S.fiches){
+      CAP=[];S.cur=f.id;
+      try{await toPdf()}catch(e){}
+      const b=CAP[0];CAP=null;if(!b)continue;
+      const d=new Uint8Array(await b.arrayBuffer()),base=slug([geOf(f),f.titre].filter(Boolean).join(" ")),dirs=[];
+      const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(c.charAt(0).toUpperCase()+c.slice(1)));
+      if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
+      if(!dirs.length)dirs.push("PDF/Autres fiches");
+      for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+"-"+(k++)+".pdf";used.add(n.toLowerCase());out.push({n,d})}
+    }
+  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  return out;
+}
 async function exportAll(){
   try{
     const files=await DB.all("fichiers"),enc=new TextEncoder(),zf=[],manifest=[];
@@ -671,6 +691,8 @@ async function exportAll(){
       const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
       manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push({n:path,d:new Uint8Array(await r.blob.arrayBuffer())});
     }
+    if(window.jspdf){toast("Préparation des PDF…");for(const x of await allPdfs())zf.push(x)}
+    else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
     await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf));await setDirty(false);
