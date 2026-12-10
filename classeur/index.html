@@ -162,6 +162,14 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
   <div class="acts"><button onclick="closeOv('menu')">Fermer</button></div>
 </div></div>
 
+<div id="dirsov" class="ov"><div class="box">
+  <h2>Mes dossiers</h2>
+  <p class="mut">Crée tes propres dossiers, puis range une fiche dedans avec le menu « Dossier » de la fiche. Supprimer un dossier ne supprime pas ses fiches.</p>
+  <div class="row"><input id="dnew" placeholder="Nom du nouveau dossier" onkeydown="if(event.key==='Enter')dirAdd()"><button class="p" onclick="dirAdd()">Créer</button></div>
+  <div id="dirsl"></div>
+  <div class="acts"><button onclick="closeOv('dirsov')">Fermer</button></div>
+</div></div>
+
 <div id="restore" class="ov"><div class="box">
   <h2>Classeur vide</h2>
   <p class="mut">Aucune fiche n’est enregistrée sur ce téléphone. Tu peux récupérer ta dernière sauvegarde ZIP depuis Fichiers ou iCloud.</p>
@@ -214,7 +222,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",cat:"",dir:null,client:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[]}};
+const S={fiches:[],q:"",cat:"",dir:null,client:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
 let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -223,14 +231,14 @@ async function load(){
   S.fiches=(await DB.all("fiches")).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
   const m=await DB.get("meta","listes"),L=(m&&m.v)||{};
-  for(const k of ["nature","automate","moteur"]){
+  for(const k of ["nature","automate","moteur","dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
     S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
     if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
   }
 }
 const eqTags=f=>[f.nature,f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur : "+f.moteur].filter(Boolean);
-const tagsHtml=f=>eqTags(f).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
+const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 async function cleanup(){
   const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&d.v}catch(e){}
   S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files)).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
@@ -297,7 +305,7 @@ function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 function match(f,words){
-  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>x.t),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur,f.dossier].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>x.t),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w));
 }
 /* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
@@ -311,6 +319,33 @@ const clientOf=f=>fget(f,"client");
 const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
 const openClient=k=>{S.client=k;renderHome();window.scrollTo(0,0)};
 const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+/* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
+function dirsOpen(){$("#dnew").value="";dirsList();openOv("dirsov")}
+function dirsList(){const L=S.listes.dossier;$("#dirsl").innerHTML=L.length?L.map((v,i)=>{const n=S.fiches.filter(f=>f.dossier===v).length;return `<div class="edsec"><div class="row"><input id="dr${i}" value="${esc(v)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button></div><div class="row" style="margin-top:6px"><span class="mut grow">${n} fiche${n>1?"s":""}</span><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div></div>`}).join(""):'<p class="mut" style="margin-top:12px">Aucun dossier pour l’instant.</p>'}
+async function dirsSave(){await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);dirsList();renderHome()}
+async function dirAdd(){
+  const v=($("#dnew").value||"").trim();if(!v)return;
+  if(S.listes.dossier.some(x=>norm(x)===norm(v))){toast("Ce dossier existe déjà.");return}
+  try{S.listes.dossier.push(v);S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));$("#dnew").value="";await dirsSave();toast("Dossier créé.")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
+async function dirRen(i){
+  const old=S.listes.dossier[i],v=(($("#dr"+i)||{}).value||"").trim();if(old==null||!v||v===old)return;
+  if(S.listes.dossier.some((x,j)=>j!==i&&norm(x)===norm(v))){toast("Ce nom est déjà pris.");return}
+  try{for(const f of S.fiches)if(f.dossier===old){f.dossier=v;await DB.put("fiches",f)}
+    S.listes.dossier[i]=v;S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));if(S.dir&&S.dir.k==="dossier"&&S.dir.v===old)S.dir={k:"dossier",v};
+    await dirsSave();toast("Dossier renommé.")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
+let dArm=-1;
+async function dirDel(i,btn){
+  if(dArm!==i){dArm=i;btn.textContent="Confirmer ?";setTimeout(()=>{if(dArm===i){dArm=-1;btn.textContent="Supprimer"}},3000);return}
+  dArm=-1;const old=S.listes.dossier[i];if(old==null)return;
+  try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;await DB.put("fiches",f)}
+    S.listes.dossier.splice(i,1);if(S.dir&&S.dir.k==="dossier"&&S.dir.v===old)S.dir=null;
+    await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
 function renderHome(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
@@ -318,12 +353,12 @@ function renderHome(){
   if(S.cat&&!CATS.includes(S.cat))S.cat="";
   $("#chips").innerHTML=(CATS.length?["Toutes"].concat(CATS):[]).map((c,i)=>`<button class="chip${(i?CATS[i-1]:"")===S.cat?" on":""}" onclick="setCat(${i})">${esc(c)}</button>`).join("");
   const words=norm(S.q).split(/\s+/).filter(Boolean);
-  DIRS=[];["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
+  DIRS=S.listes.dossier.map(v=>({k:"dossier",v}));["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
   if(S.dir&&!DIRS.some(d=>d.k===S.dir.k&&d.v===S.dir.v))S.dir=null;
   const isDir=d=>S.dir&&S.dir.k===d.k&&S.dir.v===d.v;
-  $("#dirs").innerHTML=DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"";
+  $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"")+`<button class="chip" onclick="dirsOpen()">+ Dossier</button>`;
   const list=S.fiches.filter(f=>(!S.cat||f.categorie===S.cat)&&(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
-  if(!list.length){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
+  if(!list.length){el.innerHTML='<div class="empty">'+(S.dir&&S.dir.k==="dossier"&&!words.length?"Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».":S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
   /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
   if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
   const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
@@ -387,13 +422,13 @@ setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
 window.addEventListener("pagehide",saveDraft);
 function selHtml(k,l){
-  const v=E[k]||"",opts=(k==="nature"?[]:["Tous"]).concat(S.listes[k]);
+  const v=E[k]||"",opts=(k==="nature"||k==="dossier"?[]:["Tous"]).concat(S.listes[k]);if(v&&!opts.includes(v))opts.push(v);
   return `<label>${l}</label><div class="row"><select data-k="${k}" onchange="ein(this)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
 }
 function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
-  if(norm(v)==="tous"&&k!=="nature")E[k]="Tous";
+  if(norm(v)==="tous"&&(k==="automate"||k==="moteur"))E[k]="Tous";
   else{
     const f=S.listes[k].find(x=>norm(x)===norm(v));
     if(f)E[k]=f;
@@ -447,7 +482,7 @@ function secEditor(s,i){
 }
 function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
+  $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="Titre de la fiche" spellcheck="true" autocorrect="on" lang="fr">
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
