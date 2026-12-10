@@ -162,6 +162,13 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
   <div class="acts"><button onclick="closeOv('menu')">Fermer</button></div>
 </div></div>
 
+<div id="restore" class="ov"><div class="box">
+  <h2>Classeur vide</h2>
+  <p class="mut">Aucune fiche n’est enregistrée sur ce téléphone. Tu peux récupérer ta dernière sauvegarde ZIP depuis Fichiers ou iCloud.</p>
+  <div class="acts"><button class="p" onclick="$('#imp').click()">Récupérer mon fichier</button></div>
+  <div class="acts"><button onclick="closeOv('restore')">Ignorer</button></div>
+</div></div>
+
 <input id="file" type="file" style="display:none" onchange="onFiles(event)">
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
@@ -641,7 +648,7 @@ async function importFile(e){
       const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.fiches;
       for(const o of arr)await DB.put("fiches",o.sections?o:await fromOld(o));
     }
-    await load();await setDirty(false);closeOv("menu");renderHome();toast("Classeur restauré.");
+    await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");
   }catch(err){toast("Fichier non reconnu.")}
 }
 async function bancPdf(f){
@@ -943,7 +950,8 @@ async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
   try{db=await openDb();await load();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);await cleanup();
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null}
   renderHome();
-  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen();toast("Fiche en cours récupérée : pense à l’enregistrer.")}}catch(e){}
+  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen();toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
+  if(db&&!(S.fiches&&S.fiches.length))openOv("restore");
 })();
 
 </script>
