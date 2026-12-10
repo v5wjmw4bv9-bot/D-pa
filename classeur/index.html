@@ -254,7 +254,7 @@ const FORMS={
   ident:[["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"],["repere","Information du : (texte libre, ex : GE 1)","",1,"r"],["type","Type","",1,"e"],["pkva","Puissance (kVA)","n",0,"e"],["pnom","Puissance (kW) – base des calculs","n",0,"e"],["groupe","Numéro de série","",1,"e"],["hd","Heures moteur - début","n",0,"e"],["hf","Heures moteur - fin","n",0,"e"]],
   concl:[["obs","Observations","t",1]],
   isoconcl:[["verdict","Conclusion","ok",0],["obs","Observations","t",1]],
-  isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["hm","Heures moteur","n",0,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
+  isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["gemod","Marque / modèle du groupe","",1,"g"],["geserie","N° de série du groupe","",1,"g"],["moteur","Moteur (marque / type)","",1,"g"],["hm","Heures moteur","n",0,"g"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
   isoprep:[["p1","Groupe consigné (démarrage verrouillé, disjoncteur ouvert)","cb",1],["p2","Absence de tension vérifiée","cb",1],["p3","Câbles de puissance déconnectés","cb",1],["p4","AVR et électronique débranchés","cb",1],["p5","Diodes, excitatrice, PMG : procédure de la notice respectée","cb",1],["p6","Sondes et résistance de réchauffage débranchées","cb",1],["p7","Bobinages propres et secs","cb",1],["p8","Température et humidité relevées","cb",1],["p9","Mesures à 1 min et à 10 min notées","cb",1],["p10","Bobinages déchargés après chaque essai","cb",1],["p11","Tout reconnecté et resserré","cb",1],["p12","Essai de fonctionnement fait","cb",1]],
   isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["hum","Humidité relative (%)","n",0]],
   pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
@@ -492,7 +492,7 @@ function secEditor(s,i){
     if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
     if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
     if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
-    if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");return `<div class="pal"><b>${s.form==="isoident"?"Information de l’alternateur :":"Information du :"}</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
+    if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident")return `<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div><div class="pal"><b>Alternateur</b><div class="g">${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`;return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
     if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="sigOpen(${i},'${k}')">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'${k}')">✍ Signer (${t})</button></div>`;
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
     return `<div class="g">${fl.join("")}</div>`;
@@ -821,14 +821,15 @@ async function isoPdf(f){
     y+=8;doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
     [[L,M+3],[R,M+half+3]].forEach(([arr,xx])=>arr.forEach(([l,v],k)=>{const yy=y+5.5+k*lh;if(l==null){v(xx,yy);return}const lb=l+" : ";rt(lb,xx,yy,true,10);const lw=rw(lb,true,10);rt(wrap(v,half-8-lw,false,10)[0]||"",xx+lw,yy,false,10)}));
     y+=bh};
-  box2("Information de l'alternateur : "+String(ID.repere||"").trim(),"Client",[["Marque / Type",ID.type],["Numéro de série",ID.serie],["Puissance / Tension",ID.pt],["Heures moteur",hh(ID.hm)]],[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]]);
+  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
+
   // 3. appareil de mesure & sécurité
   const cb=(on,lbl)=>[null,(xx,yy)=>{doc.setDrawColor(60);doc.rect(xx,yy-3.3,3.8,3.8);if(on){doc.setLineWidth(.45);doc.line(xx+.7,yy-2.6,xx+3.1,yy-.2);doc.line(xx+3.1,yy-2.6,xx+.7,yy-.2);doc.setLineWidth(.3)}rt(lbl,xx+6,yy,false,10)}];
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
-  box2("Appareil de mesure & conditions",null,[["Mégohmmètre",MS.meg],["Température ambiante",tamb?tamb+" °C":""]],[["Humidité relative",hum?hum+" %":""]]);
+  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]]);
   // 4. tableau des relevés
   const s=sec("iso"),rows=s&&s.rows?s.rows:[];
-  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["seuil","Seuil min."],["res","Résultat"]],W=[56,15,20,20,16,36,23];
+  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26];
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
   y+=5.5;need(30);rt(s?s.titre:"Relevés d'isolement à 500 V DC (mesures à 1 et 10 minutes)",M,y,true,11);y+=2.2;hdr();
