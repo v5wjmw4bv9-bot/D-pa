@@ -828,16 +828,20 @@ async function isoPdf(f){
   box2("Appareil de mesure & conditions",null,[["Mégohmmètre",MS.meg],["Température ambiante",tamb?tamb+" °C":""]],[["Humidité relative",hum?hum+" %":""]]);
   // 4. tableau des relevés
   const s=sec("iso"),rows=s&&s.rows?s.rows:[];
-  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["seuil","Seuil min."],["res","Résultat"]],W=[50,17,22,22,19,33,23];
-  const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,9)),h=Math.max(...HL.map(a=>a.length))*3.6+2.6;let xx=M;
-    HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.2-(a.length-1)*1.8+n*3.6,true,9,"center"));xx+=W[i]});y+=h};
+  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["seuil","Seuil min."],["res","Résultat"]],W=[56,15,20,20,16,36,23];
+  const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
+    HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
   y+=5.5;need(30);rt(s?s.titre:"Relevés d'isolement à 500 V DC (mesures à 1 et 10 minutes)",M,y,true,11);y+=2.2;hdr();
-  for(const r of rows){const L=COLS.map(([k],i)=>wrap(r[k],W[i]-3,k==="res",9.5)),RH=Math.max(6.4,Math.max(...L.map(a=>a.length))*3.9+2.6);if(need(RH))hdr();let xx=M;
+  for(const r of rows){const L=COLS.map(([k],i)=>wrap(r[k],W[i]-3,k==="res",8.5)),RH=Math.max(5.8,Math.max(...L.map(a=>a.length))*3.5+2.2);if(need(RH))hdr();let xx=M;
     COLS.forEach(([k],i)=>{doc.setDrawColor(60);doc.rect(xx,y,W[i],RH);const a=L[i],col=k==="res"?(r.res==="Non conforme"?[185,28,28]:r.res==="Conforme"?[21,128,61]:r.res==="À surveiller"?[194,120,3]:null):null;
-      a.forEach((l,n)=>{const yy=y+RH/2+1.3-(a.length-1)*1.95+n*3.9;if(i===0)rt(l,xx+2,yy,false,9.5);else rt(l,xx+W[i]/2,yy,k==="res",9.5,"center",col)});xx+=W[i]});y+=RH}
-  {need(12);const G=[90,90,90];y+=4.2;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,8,null,G);
-   y+=3.6;rt("Seuils : minimum constructeur (en dessous : non conforme) / valeur recommandée IEEE 43, stator BT 5 MΩ à 40 °C (en dessous : à surveiller).",M,y,false,8,null,G);
-   y+=3.6;rt("IP = R 10 min / R 1 min : < 1 non conforme · 1 à 2 à surveiller · 2 et plus correct. Peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,8,null,G)}
+      a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,8.5);else rt(l,xx+W[i]/2,yy,k==="res",8.5,"center",col)});xx+=W[i]});y+=RH}
+  {const G=[90,90,90],TW2=[34,50,56,46],RH2=4.6,HD=[["Qualité de l'isolement"],["Isolement stator (MΩ à 1 min)"],["Isolement rotor / excitatrice (MΩ)"],["IP (10 min / 1 min)"]];
+   const ROWS2=[["Non conforme",[185,28,28],"< 1","< 0,1","< 1"],["À surveiller",[194,120,3],"de 1 à 5","de 0,1 à 1","de 1 à 2"],["Conforme",[21,128,61],"> 5","> 1","2 et plus"]];
+   need(8+RH2*5+8);y+=5;rt("Rappel des valeurs",M,y,true,9.5);y+=1.8;let xx=M;
+   HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
+   ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});
+   y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ. Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
+   y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}
   // 5. observations
   const ot=String(OB.obs||"").trim(),OL=ot?wrap(ot,TW-8,false,10):[],oh=Math.max(12,OL.length*4.8+6);
   const VD=String(OB.verdict||"").trim();if(VD){y+=6;need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}
