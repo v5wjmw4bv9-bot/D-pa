@@ -222,7 +222,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",cat:"",dir:null,client:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
+const S={fiches:[],q:"",cat:"",dir:null,client:null,pd:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
 let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -318,7 +318,8 @@ const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
 const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
 const ALLC="__clients__";
-const openClient=k=>{S.client=k;renderHome();window.scrollTo(0,0)};
+const openPd=i=>{S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
+const openClient=k=>{S.client=k;S.pd=null;renderHome();window.scrollTo(0,0)};
 const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
 function dirsOpen(){$("#dnew").value="";dirsList();openOv("dirsov")}
@@ -334,7 +335,7 @@ async function dirRen(i){
   const old=S.listes.dossier[i],v=(($("#dr"+i)||{}).value||"").trim();if(old==null||!v||v===old)return;
   if(S.listes.dossier.some((x,j)=>j!==i&&norm(x)===norm(v))){toast("Ce nom est déjà pris.");return}
   try{for(const f of S.fiches)if(f.dossier===old){f.dossier=v;await DB.put("fiches",f)}
-    S.listes.dossier[i]=v;S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));if(S.dir&&S.dir.k==="dossier"&&S.dir.v===old)S.dir={k:"dossier",v};
+    S.listes.dossier[i]=v;S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));if(S.pd===old)S.pd=v;
     await dirsSave();toast("Dossier renommé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
@@ -343,7 +344,7 @@ async function dirDel(i,btn){
   if(dArm!==i){dArm=i;btn.textContent="Confirmer ?";setTimeout(()=>{if(dArm===i){dArm=-1;btn.textContent="Supprimer"}},3000);return}
   dArm=-1;const old=S.listes.dossier[i];if(old==null)return;
   try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;await DB.put("fiches",f)}
-    S.listes.dossier.splice(i,1);if(S.dir&&S.dir.k==="dossier"&&S.dir.v===old)S.dir=null;
+    S.listes.dossier.splice(i,1);if(S.pd===old)S.pd=null;
     await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
@@ -355,14 +356,21 @@ function renderHome(){
   if(S.cat&&!CATS.includes(S.cat))S.cat="";
   $("#chips").innerHTML=(CATS.length?["Toutes"].concat(CATS):[]).map((c,i)=>`<button class="chip${(i?CATS[i-1]:"")===S.cat?" on":""}" onclick="setCat(${i})">${esc(c)}</button>`).join("");
   const words=norm(S.q).split(/\s+/).filter(Boolean);
-  DIRS=S.listes.dossier.map(v=>({k:"dossier",v}));["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
+  DIRS=[];["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
   if(S.dir&&!DIRS.some(d=>d.k===S.dir.k&&d.v===S.dir.v))S.dir=null;
   const isDir=d=>S.dir&&S.dir.k===d.k&&S.dir.v===d.v;
-  $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"")+`<button class="chip" onclick="dirsOpen()">+ Dossier</button>`;
+  $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"");
   const base=S.fiches.filter(f=>(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
   /* Le filtre de catégorie ne touche que les fiches sans client */
   const list=base.filter(f=>!S.cat||f.categorie===S.cat||(clientOf(f)&&!words.length));
-  if(!list.length){el.innerHTML='<div class="empty">'+(S.dir&&S.dir.k==="dossier"&&!words.length?"Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».":S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
+  /* Dossier personnel ouvert : ses fiches, avec Renommer / Supprimer */
+  const PD=S.listes.dossier;if(S.pd!=null&&!PD.includes(S.pd))S.pd=null;
+  if(S.pd!=null&&!words.length){const i=PD.indexOf(S.pd),L=base.filter(f=>f.dossier===S.pd);
+    el.innerHTML=`<div class="dh"><button onclick="openPd(null)">← Accueil</button><h2>🗂️ ${esc(S.pd)}</h2></div>
+    <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
+    +(L.length?L.map(cardHtml).join(""):'<div class="empty">Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».</div>');return}
+  const home=!words.length&&!S.client;
+  if(!list.length&&!(home&&PD.length)){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
   /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
   if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
   const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
@@ -372,9 +380,11 @@ function renderHome(){
   if(S.client===ALLC&&!keys.length)S.client=null;
   if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
     el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
-  const loose=list.filter(f=>!clientOf(f));
+  const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier)));
   if(S.client!==ALLC){
     el.innerHTML=(keys.length?`<div class="card fold" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`:"")
+      +PD.map((v,i)=>{const n=base.filter(f=>f.dossier===v).length;return `<div class="card fold" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`}).join("")
+      +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
       +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
   el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Accueil</button><h2>📁 Clients</h2></div>`+keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
 }
