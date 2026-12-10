@@ -255,7 +255,8 @@ const FORMS={
   concl:[["obs","Observations","t",1]],
   isoconcl:[["verdict","Conclusion","ok",0],["obs","Observations","t",1]],
   isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["hm","Heures moteur","n",0,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
-  isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["hum","Humidité relative (%)","n",0],["avr","AVR débranché","cb",0],["diod","Diodes court-circuitées","cb",0],["cabl","Câbles puissance déconnectés","cb",0]],
+  isoprep:[["p1","Groupe consigné (démarrage verrouillé, disjoncteur ouvert)","cb",1],["p2","Absence de tension vérifiée","cb",1],["p3","Câbles de puissance déconnectés","cb",1],["p4","AVR et électronique débranchés","cb",1],["p5","Diodes, excitatrice, PMG : procédure de la notice respectée","cb",1],["p6","Sondes et résistance de réchauffage débranchées","cb",1],["p7","Bobinages propres et secs","cb",1],["p8","Température et humidité relevées","cb",1],["p9","Mesures à 1 min et à 10 min notées","cb",1],["p10","Bobinages déchargés après chaque essai","cb",1],["p11","Tout reconnecté et resserré","cb",1],["p12","Essai de fonctionnement fait","cb",1]],
+  isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["hum","Humidité relative (%)","n",0]],
   pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
   pres:[["client","Client"],["site","Site"],["affaire","Affaire"],["formation","Formation"],["date","Date","d"]],
   fsig:[["formateur","Nom et prénom du formateur"]],
@@ -285,7 +286,7 @@ const MODELES={
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
   essai:{nom:"Essai en charge sur banc de charge",titre:"Essai sur banc de charge",cat:"Essai en charge",noEquip:1,sections:[["form","Informations de l’intervention","ident"],["paliers","Montée en charge par paliers","montee"],["paliers","Relevés à 100 % pendant 2 heures (relevé toutes les 20 minutes)","essai"],["paliers","Essais d’impacts de charge et délestage","impact"],["form","Observations","concl"],["form","Signatures","sign"]]},
-  iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & Sécurité avant essai","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
+  iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
 };
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts"><button onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("")}
@@ -489,7 +490,8 @@ function secEditor(s,i){
   if(s.type==="form"){
     const D=s.data,fl=fieldsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,kd,D[k])}</div>`);
     if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
-    if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div><div class="pal"><b>Sécurité avant injection 500 V DC</b><div class="g">${fl[3]}${fl[4]}${fl[5]}</div></div>`;
+    if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
+    if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
     if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");return `<div class="pal"><b>${s.form==="isoident"?"Information de l’alternateur :":"Information du :"}</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
     if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="sigOpen(${i},'${k}')">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'${k}')">✍ Signer (${t})</button></div>`;
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
@@ -823,7 +825,7 @@ async function isoPdf(f){
   // 3. appareil de mesure & sécurité
   const cb=(on,lbl)=>[null,(xx,yy)=>{doc.setDrawColor(60);doc.rect(xx,yy-3.3,3.8,3.8);if(on){doc.setLineWidth(.45);doc.line(xx+.7,yy-2.6,xx+3.1,yy-.2);doc.line(xx+3.1,yy-2.6,xx+.7,yy-.2);doc.setLineWidth(.3)}rt(lbl,xx+6,yy,false,10)}];
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
-  box2("Appareil de mesure & Sécurité avant essai",null,[["Mégohmmètre",MS.meg],["Température ambiante",tamb?tamb+" °C":""],["Humidité relative",hum?hum+" %":""]],[[null,(xx,yy)=>rt("Sécurité avant injection 500 V DC :",xx,yy,true,10)],cb(MS.avr,"AVR débranché"),cb(MS.diod,"Diodes court-circuitées"),cb(MS.cabl,"Câbles puissance déconnectés")]);
+  box2("Appareil de mesure & conditions",null,[["Mégohmmètre",MS.meg],["Température ambiante",tamb?tamb+" °C":""]],[["Humidité relative",hum?hum+" %":""]]);
   // 4. tableau des relevés
   const s=sec("iso"),rows=s&&s.rows?s.rows:[];
   const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["seuil","Seuil min."],["res","Résultat"]],W=[50,17,22,22,19,33,23];
