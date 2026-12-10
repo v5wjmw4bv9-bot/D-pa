@@ -77,6 +77,9 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .card{cursor:pointer}
 .fold{border-left-color:var(--mut)}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
 .dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}.dh h2{flex:1;margin:0;font-size:1.15rem}
+.okb{display:inline-block;background:var(--ok);color:#fff;border-radius:6px;padding:1px 8px;font-size:.8rem;font-weight:700;margin:0 4px 6px 0}
+.card.done{border-left-color:var(--ok)}
+.fold .okd{color:var(--ok);margin-left:6px}
 .sub{font-size:.85rem;color:var(--mut);margin:-2px 0 6px}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
 .sheet h1{font-size:1.3rem;margin:0 0 6px;flex:none}
@@ -286,11 +289,15 @@ function match(f,words){
 }
 /* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
 const fget=(f,k)=>{for(const s of f.sections){const v=String((s.data||{})[k]||"").trim();if(v)return v}return ""};
+/* Fiche signée : toutes les sections « Signatures » ont la signature du technicien ET celle du client.
+   null = fiche sans signatures à faire (dépannage, procédure…) */
+const signedOf=f=>{const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&x.data.sigC):null};
+const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
 const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
 const openClient=k=>{S.client=k;renderHome();window.scrollTo(0,0)};
-const cardHtml=f=>{const ge=geOf(f);return `<div class="card" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 function renderHome(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
@@ -310,7 +317,7 @@ function renderHome(){
   if(S.client&&!G[S.client])S.client=null;
   if(S.client){const g=G[S.client];el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Dossiers</button><h2>📁 ${esc(g.nom)}</h2></div>`+g.f.map(cardHtml).join("");return}
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
-  el.innerHTML=keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("")
+  el.innerHTML=keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("")
     +(keys.length&&list.some(f=>!clientOf(f))?'<div class="k">Sans client</div>':"")+list.filter(f=>!clientOf(f)).map(cardHtml).join("");
 }
 
@@ -334,7 +341,7 @@ function secView(s){
 function renderSheet(){
   const f=cur();if(!f){closeSheet();return}
   $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="closeSheet()">${S.back.length?"← Retour à la fiche":"← Retour"}</button></div>
-  <div class="sheet"><h1>${esc(f.titre)}</h1>${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
+  <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
   <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="toPdf()">Enregistrer le PDF</button></div>
   <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
