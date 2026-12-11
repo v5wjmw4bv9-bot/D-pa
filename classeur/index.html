@@ -245,7 +245,7 @@ const eqTags=f=>[f.nature,f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 async function cleanup(){
   const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&d.v}catch(e){}
-  S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files)).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
+  S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
 async function setDirty(v){S.dirty=v;if(v)S.snooze=false;try{await DB.put("meta",{k:"dirty",v})}catch(e){}banner()}
@@ -339,12 +339,19 @@ const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`
 const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
 const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
-const isoProcLbl=r=>r.proc&&S.fiches.some(f=>same(f.id,r.proc))?"📘 Voir la procédure":"📘 Comment tester ?";
+const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
 let IP=null;
 function isoProcOpen(si,ri){IP=[si,ri];isoProcRender();openOv("isoproc");$("#isoproc").scrollTop=0}
 function isoProcRender(){const [si,ri]=IP,r=E.sections[si].rows[ri],L=procList(),p=r.proc&&S.fiches.find(f=>same(f.id,r.proc));
-  $("#isoprocbody").innerHTML=`<h2>Comment tester ?</h2><p class="mut">${esc(r.circ||"")}</p>`+(L.length?`<div class="fl"><span>Procédure liée</span><select onchange="isoProcSet(this.value)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,r.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>${p?`<div class="acts"><button onclick="isoProcAll()">Lier aussi aux autres circuits</button></div>`:""}`:`<p class="mut">Aucune fiche à lier pour l’instant. Crée d’abord ta procédure (modèle Procédure), puis reviens la choisir ici.</p>`)+(p?isoImgPick(p,r)+`<div class="sheet"><h1>${esc(p.titre)}</h1>${p.sections.map(secView).join("")}</div>`:"");
+  $("#isoprocbody").innerHTML=`<h2>Comment tester ?</h2><p class="mut">${esc(r.circ||"")}</p>`+isoRowPh(si,ri,r)+(L.length?`<div class="fl"><span>Procédure liée</span><select onchange="isoProcSet(this.value)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,r.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>${p?`<div class="acts"><button onclick="isoProcAll()">Lier aussi aux autres circuits</button></div>`:""}`:`<p class="mut">Aucune fiche à lier pour l’instant. Crée d’abord ta procédure (modèle Procédure), puis reviens la choisir ici.</p>`)+(p?isoImgPick(p,r)+`<div class="sheet"><h1>${esc(p.titre)}</h1>${p.sections.map(secView).join("")}</div>`:"");
   hydrate($("#isoprocbody"))}
+/* Photos jointes directement à un circuit (sans fiche procédure), annotables */
+function isoRowPh(si,ri,r){const F=r.files||[],st=/^stator principal/i.test(r.circ||"");
+  return `<div class="k" style="margin-top:6px">Photos de ce circuit</div>${F.map((x,k)=>`<div style="margin-top:8px"><img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)" style="width:100%;border-radius:8px;background:#fff"><div class="row" style="margin-top:4px"><button onclick="annOpen(${si},${k},'r${ri}')">✎ Annoter</button><button class="d" onclick="isoPhDel(${k})">× Retirer</button></div></div>`).join("")}
+  <div class="acts"><button onclick="PICK={i:${si},r:${ri}};const f=$('#file');f.accept='image/*';f.multiple=true;f.click()">+ Photo</button>${F.length&&st?`<button onclick="isoPhStator()">Copier sur les autres phases du stator</button>`:""}</div>
+  <p class="mut">Ou lie une fiche procédure complète :</p>`}
+function isoPhDel(k){const [si,ri]=IP,r=E.sections[si].rows[ri];r.files.splice(k,1);isoProcBtn(si,ri);isoProcRender()}
+function isoPhStator(){const [si,ri]=IP,s=E.sections[si],F=s.rows[ri].files||[];let n=0;s.rows.forEach((r,k)=>{if(k!==ri&&/^stator principal/i.test(r.circ||"")){r.files=F.map(x=>JSON.parse(JSON.stringify(x)));n++;isoProcBtn(si,k)}});toast(n?`Photos copiées sur ${n} autre(s) phase(s).`:"Aucune autre phase du stator.")}
 /* Photo propre à chaque circuit (ex : schéma avec le stator entouré), choisie parmi les photos de la procédure liée */
 const isoPhotos=p=>p.sections.filter(s=>s.type!=="docs").flatMap(s=>s.files.concat(...s.items.map(it=>it.files))).filter(x=>x&&x.rid);
 function isoImgPick(p,r){const P=isoPhotos(p);if(!P.length)return "";const c=P.find(x=>same(x.fid,r.pimg));
@@ -624,19 +631,19 @@ const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[
 const addItem=i=>{const s=E.sections[i],it={t:"",files:[]};if(s.diag)it.b=1;s.items.push(it);edHtml()};
 const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
 const delFile=(i,j,m)=>{(m==null?E.sections[i].files:E.sections[i].items[m].files).splice(j,1);edHtml()};
-const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:E.sections[i].items[m].files[j];
+const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:E.sections[i].items[m].files[j];
 function pickFile(i,j){PICK={i,j};const f=$("#file");f.accept=(j!=null||E.sections[i].type!=="docs")?"image/*":"*/*";f.multiple=true;f.click()}
 const shrink=file=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",.6)};
   im.onerror=()=>ok(file);im.src=u});
 async function onFiles(e){
-  const T=PICK,sec=E.sections[T.i],it=T.j!=null?sec.items[T.j]:null,list=it?it.files:sec.files,ph=!!it||sec.type!=="docs";
+  const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?sec.items[T.j]:null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
   for(const file of [...e.target.files]){
     const id=uid(),blob=ph?await shrink(file):file;
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     list.push(ph?{fid:id,rid:id,shapes:[]}:{fid:id,rid:id,name:file.name,size:file.size});
   }
-  e.target.value="";edHtml();
+  e.target.value="";edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
   if(!E.titre.trim()){toast("Indique un titre.");return}
@@ -704,7 +711,7 @@ async function annClose(save){
     }else ph.rid=ph.fid;
     ph.shapes=A.shapes;
   }
-  A=null;closeOv("ann");edHtml();
+  A=null;closeOv("ann");edHtml();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
 }
 (()=>{const cv=$("#cv");
   const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
