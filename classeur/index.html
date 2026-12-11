@@ -183,7 +183,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
 <div id="toast"></div>
-<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px"><button onclick="pvFiche()">Voir la fiche</button><button onclick="pvEdit()">Modifier</button></div><div id="pvpages"></div></div></div>
+<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px"><button onclick="pvFiche()">Voir la fiche</button><button onclick="pvEdit()">Modifier</button></div><div class="acts" id="pvs" style="display:none;margin:0 0 10px"><p class="mut" style="margin:0">Lisez le document en entier, puis appuyez sur « J’ai lu, je signe » en bas.</p></div><div id="pvpages"></div><div class="acts" id="pvs2" style="display:none"><button onclick="pdfClose()">Retour</button><button class="p" onclick="sigPvGo()">✍ J’ai lu, je signe</button></div></div></div>
 
 <script>
 // Symbole Rehlko placé à gauche du mot REHLKO dans les en-têtes PDF
@@ -421,7 +421,8 @@ function renderHome(){
 }
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
-const cur=()=>S.fiches.find(x=>same(x.id,S.cur));
+let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
+const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
 function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
@@ -520,7 +521,7 @@ function secEditor(s,i){
     if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
     if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
     if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident")return `<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div><div class="pal"><b>Alternateur</b><div class="g">${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`;return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
-    if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="sigOpen(${i},'${k}')">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'${k}')">✍ Signer (${t})</button></div>`;
+    if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],go=k=>k==="sigC"?`sigClient(${i})`:`sigOpen(${i},'${k}')`,box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="${go(k)}">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="${go(k)}">✍ ${k==="sigC"?"Lire puis signer":"Signer"} (${t})</button></div>`;
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
     return `<div class="g">${fl.join("")}</div>`;
   }
@@ -1112,7 +1113,17 @@ async function showPdf(blob,name){
     box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;
   }
 }
-function pdfClose(){if(QUICK){quickEnd();closeOv("pv");closeSheet()}closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
+/* Signature du client : il lit d'abord le document (aperçu PDF de la fiche en cours), puis il signe */
+let SIGPV=null;
+const sigPvShow=v=>{$("#pvs").style.display=$("#pvs2").style.display=v?"flex":"none"};
+async function sigClient(i){
+  if(!window.jspdf){sigOpen(i,"sigC");return}
+  SIGPV=i;sigPvShow(true);PREF=E;PDFV=true;
+  try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}
+  if(SIGPV===i&&!$("#pv").classList.contains("on")){SIGPV=null;sigPvShow(false);sigOpen(i,"sigC")}
+}
+function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigOpen(i,"sigC")}
+function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}if(QUICK){quickEnd();closeOv("pv");closeSheet()}closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
 async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
 
 
