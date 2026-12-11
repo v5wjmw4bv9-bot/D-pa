@@ -8,9 +8,9 @@
 <meta name="claude:search" content="Classeur numérique de fiches techniques sur téléphone : dépannages, procédures, mises en service et formulaires d'intervention. On crée des fiches à rubriques avec étapes, photos annotées et signatures, on les range par catégorie et par dossier automatique, on les relie entre elles et on les exporte en PDF ou en ZIP. Interface sobre pensée pour iPhone, proche d'un carnet de terrain.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-:root{--bg:#f2f1ee;--card:#fff;--ink:#1d2227;--mut:#66707a;--acc:#c2410c;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#fb923c;--accink:#1a1008;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#fb923c;--accink:#1a1008;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
+:root{--bg:#f2f1ee;--card:#fff;--ink:#1d2227;--mut:#66707a;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -112,7 +112,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
-.tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #f7923a;background:rgba(247,146,58,.18);color:#b45309;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
+.tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #2563eb;background:rgba(37,99,235,.15);color:#1d4ed8;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 </style>
 </head>
