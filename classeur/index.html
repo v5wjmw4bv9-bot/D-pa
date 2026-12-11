@@ -142,7 +142,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 
 <div id="ann" class="ov"><div class="box">
   <h2>Annoter la photo</h2>
-  <div id="tools" class="tools"><button data-t="a" onclick="annTool('a')">Flèche</button><button data-t="c" onclick="annTool('c')">Cercle</button><button data-t="n" onclick="annTool('n')">Numéro</button><button data-t="t" onclick="annTool('t')">Légende</button></div>
+  <div id="tools" class="tools"><button data-t="e" onclick="annTool('e')">Entourer</button><button data-t="a" onclick="annTool('a')">Flèche</button><button data-t="c" onclick="annTool('c')">Cercle</button><button data-t="n" onclick="annTool('n')">Numéro</button><button data-t="t" onclick="annTool('t')">Légende</button></div>
   <canvas id="cv"></canvas>
   <div id="cm" class="row" style="margin-top:8px;display:none"><input id="ct" placeholder="Légende (ex : repère 1)" onkeydown="if(event.key==='Enter')annOk()"><button class="p" onclick="annOk()">OK</button></div>
   <div class="acts"><button onclick="annUndo()">Annuler le dernier</button></div>
@@ -666,6 +666,9 @@ function drawShapes(ctx,shapes,w){
       const g=Math.atan2(s.y2-s.y1,s.x2-s.x1),h=lw*4;
       ctx.beginPath();ctx.moveTo(s.x2,s.y2);ctx.lineTo(s.x2-h*Math.cos(g-.45),s.y2-h*Math.sin(g-.45));ctx.lineTo(s.x2-h*Math.cos(g+.45),s.y2-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
     }else if(s.t==="c"){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke()}
+    else if(s.t==="e"){ctx.beginPath();ctx.ellipse(s.x,s.y,s.rx,s.ry,0,0,2*Math.PI);ctx.stroke()}
+    else if(s.t==="r"){ctx.strokeRect(s.x-s.rx,s.y-s.ry,2*s.rx,2*s.ry)}
+    else if(s.t==="f"&&s.pts.length>1){ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(s.pts[0].x,s.pts[0].y);s.pts.forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke();ctx.globalAlpha=1}
     else if(s.t==="n"){
       const r=fs*.8;ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.fill();
       ctx.fillStyle="#fff";ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s.n,s.x,s.y+1);ctx.textAlign="start";
@@ -676,12 +679,17 @@ function drawShapes(ctx,shapes,w){
     }
   }
 }
+/* « Entourer » : le tracé à main levée devient un rond ou un rectangle propre, selon sa forme */
+function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;let eE=0,eR=0;
+  P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
+  const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
 function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width)}
 function annTool(t){if(A)A.tool=t;document.querySelectorAll("#tools button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"a",cur:null,pend:null};URL.revokeObjectURL(u);annTool("a");$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){A.pend.s=$("#ct").value.trim();if(!A.pend.s)A.shapes.splice(A.shapes.indexOf(A.pend),1);A.pend=null}$("#cm").style.display="none";annDraw()}
@@ -704,11 +712,13 @@ async function annClose(save){
     if(!A)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
     if(A.tool==="n"){A.shapes.push({t:"n",x:p.x,y:p.y,n:A.shapes.filter(s=>s.t==="n").length+1});annDraw();return}
     if(A.tool==="t"){A.pend={t:"t",x:p.x,y:p.y,s:""};A.shapes.push(A.pend);$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus();return}
+    if(A.tool==="e"){A.cur={t:"f",pts:[p]};return}
     A.cur=A.tool==="a"?{t:"a",x1:p.x,y1:p.y,x2:p.x,y2:p.y}:{t:"c",x:p.x,y:p.y,r:0};
   });
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
-    if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
+    if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
+    if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60)A.shapes.push(c);annDraw();return}
     if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25)A.shapes.push(s);annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();
