@@ -112,7 +112,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
-#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #f7923a;background:rgba(247,146,58,.18);color:#b45309;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
+.tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #f7923a;background:rgba(247,146,58,.18);color:#b45309;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 </style>
 </head>
@@ -294,9 +294,31 @@ const MODELES={
   iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
 };
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts"><button onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("")}
+/* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
+const TICO={vierge:"📄",depannage:"🔧",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
+/* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
+const THUMB={};
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("");tplThumbs()}
+let THB=false;
+async function tplThumbs(){
+  if(THB||!window.jspdf)return;THB=true;
+  try{
+    if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
+    for(const k of Object.keys(MODELES)){
+      if(THUMB[k])continue;
+      let b=null;CAP=[];PREF=modelOf(k);
+      try{await toPdf();b=CAP[0]}catch(e){}finally{CAP=null;PREF=null}
+      if(!b)continue;
+      try{const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer())}).promise,pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:160/Math.max(v0.width,v0.height)}),cv=document.createElement("canvas");
+        cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;THUMB[k]=cv.toDataURL("image/png");
+        const el=$("#th-"+k);if(el)el.innerHTML=`<img src="${THUMB[k]}" alt="">`}catch(e){}
+    }
+  }catch(e){}finally{THB=false}
+}
+async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function useModel(k){const m=MODELES[k];E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});closeOv("tpl");edOpen()}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});return E}
+function useModel(k){E=modelOf(k);closeOv("tpl");edOpen()}
 
 /* ---------- 4. ACCUEIL : liste, recherche, catégories ---------- */
 const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
