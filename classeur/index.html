@@ -161,6 +161,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
   <p class="mut">Ton classeur reste sur ce téléphone, dans ce navigateur. Exporte-le régulièrement vers Fichiers ou iCloud.</p>
   <div class="acts"><button class="p" onclick="exportAll()">Exporter tout (ZIP)</button></div>
   <div class="acts"><button onclick="$('#imp').click()">Restaurer une sauvegarde (remplace le classeur actuel)</button></div>
+  <div class="acts"><button onclick="$('#imp').click()">Ajouter des fiches depuis un fichier .json (ne remplace rien)</button></div>
   <div class="acts"><button onclick="demo()">Ajouter une fiche d’exemple fictive</button></div>
   <div class="acts"><button onclick="closeOv('menu')">Fermer</button></div>
 </div></div>
@@ -805,7 +806,10 @@ async function importFile(e){
       if(j.listes)await DB.put("meta",{k:"listes",v:j.listes});
     }else{
       const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.fiches;
+      /* Fichier de fiches à ajouter : les photos/documents sont joints en base64 dans « fichiers » */
+      for(const m of (!Array.isArray(d)&&d.fichiers)||[]){const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
       for(const o of arr)await DB.put("fiches",o.sections?o:await fromOld(o));
+      await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(arr.length>1?arr.length+" fiches ajoutées.":"Fiche ajoutée.");return;
     }
     await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");
   }catch(err){toast("Fichier non reconnu.")}
