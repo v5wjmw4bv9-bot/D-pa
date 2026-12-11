@@ -107,6 +107,8 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .w-crit{color:#b91c1c!important;font-weight:700!important;background:#fee2e2!important;border-color:#f87171!important}
 .alm{font-size:.85rem;font-weight:700;margin-top:6px;padding:6px 8px;border-radius:6px}.alm:empty{display:none}
 .alm.esp{color:#9a3412;background:#ffedd5}.alm.crit{color:#b91c1c;background:#fee2e2}
+.wb{font-size:.9rem;padding:7px 9px;border-radius:8px;margin:4px 0 6px;white-space:pre-wrap}.wb b{font-weight:800}.wb.danger{color:#b91c1c;background:#fee2e2}.wb.attention{color:#9a3412;background:#ffedd5}.wb.note{color:#374151;background:#eef0f2}
+.okt{font-weight:800;color:var(--ok)}.nokt{font-weight:800;color:var(--bad)}.br{font-size:.9rem;margin-top:4px}.sbx{border:1px dashed var(--line);border-radius:8px;padding:8px;margin-top:6px}.sbx .row b{flex:1;font-size:.85rem}.mbx{border:1px solid var(--line);border-radius:8px;padding:2px 10px;margin:6px 0;background:var(--soft)}.mbx .kv:last-child{border-bottom:0}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
@@ -194,7 +196,7 @@ function brand(doc,x,yb,al){const fs=doc.getFontSize(),h=fs*.3528*.84,w=h*160/15
    7 Photos annotées · 8 Export / import / PDF
    Modèle de données (schema 6) :
    fiche = {id, titre, categorie, sections:[…], createdAt, updatedAt}
-   section = {id, type:"texte|etapes|photos|docs|form|paliers", titre, texte, items:[{t, files, proc (id de la fiche procédure liée)}], files:[…],
+   section = {id, type:"texte|etapes|photos|docs|form|paliers", titre, texte, items:[{t, files, proc (id de la fiche procédure liée), wl/wt (avertissement), m + mp/ma/mc/mv/mr/mo (mesure), b + sok/snok (si OK / si NOK)}], files:[…],
    form (clé du formulaire), data:{champ:valeur}, rows:[{palier}]}
    photo = {fid (original), rid (image affichée), shapes (annotations)}
    Les images et documents sont rangés à part (magasin « fichiers »).
@@ -253,6 +255,9 @@ const TYPES={texte:"Texte",etapes:"Étapes numérotées",photos:"Photos et sché
 const FORMS={
   ident:[["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"],["repere","Information du : (texte libre, ex : GE 1)","",1,"r"],["type","Type","",1,"e"],["pkva","Puissance (kVA)","n",0,"e"],["pnom","Puissance (kW) – base des calculs","n",0,"e"],["groupe","Numéro de série","",1,"e"],["hd","Heures moteur - début","n",0,"e"],["hf","Heures moteur - fin","n",0,"e"]],
   concl:[["obs","Observations","t",1]],
+  fhd:[["num","N° de fiche"],["ver","Version / date"]],
+  procav:[["outil","Outillage","",1],["app","Appareil de mesure","",1],["pieces","Pièces / consommables","",1],["secu","Sécurité / consignation","t",1],["avant","À faire avant (autre procédure)","",1]],
+  defaut:[["aff","Texte affiché sur l’automate","",1],["quand","Quand ça arrive (démarrage, en charge, moteur chaud…)","t",1],["symp","Ce qu’on constate","t",1]],
   isoconcl:[["verdict","Conclusion","ok",0],["obs","Observations","t",1]],
   isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["gemod","Marque / modèle du groupe","",1,"g"],["geserie","N° de série du groupe","",1,"g"],["moteur","Moteur (marque / type)","",1,"g"],["hm","Heures moteur","n",0,"g"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
   isoprep:[["p1","Groupe consigné (démarrage verrouillé, disjoncteur ouvert)","cb",1],["p2","Absence de tension vérifiée","cb",1],["p3","Câbles de puissance déconnectés","cb",1],["p4","AVR et électronique débranchés","cb",1],["p5","Diodes, excitatrice, PMG : procédure de la notice respectée","cb",1],["p6","Sondes et résistance de réchauffage débranchées","cb",1],["p7","Bobinages propres et secs","cb",1],["p8","Température et humidité relevées","cb",1],["p9","Mesures à 1 min et à 10 min notées","cb",1],["p10","Bobinages déchargés après chaque essai","cb",1],["p11","Tout reconnecté et resserré","cb",1],["p12","Essai de fonctionnement fait","cb",1]],
@@ -279,9 +284,9 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 
 const MODELES={
   vierge:{nom:"Feuille vierge",cat:"",sections:[]},
-  depannage:{nom:"Dépannage",cat:"Dépannage",sections:[["texte","Symptôme"],["etapes","Vérifications"],["texte","Cause"],["texte","Solution"],["photos","Photos"]]},
+  depannage:{nom:"Dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Parcours de diagnostic"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
   mise:{nom:"Mise en service",cat:"Mise en service",sections:[["texte","Matériel"],["etapes","Étapes"],["texte","Relevés"],["photos","Photos"]]},
-  procedure:{nom:"Procédure",cat:"Procédures",sections:[["texte","Objet"],["etapes","Étapes"],["photos","Photos"]]},
+  procedure:{nom:"Procédure",cat:"Procédures",sections:[["form","Référence","fhd"],["texte","Objet"],["form","Avant de commencer","procav"],["etapes","Étapes"],["texte","Remise en état et essai"],["photos","Photos"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag"],["form","Signature du formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -291,7 +296,7 @@ const MODELES={
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts"><button onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("")}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function useModel(k){const m=MODELES[k];E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}))});closeOv("tpl");edOpen()}
+function useModel(k){const m=MODELES[k];E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});closeOv("tpl");edOpen()}
 
 /* ---------- 4. ACCUEIL : liste, recherche, catégories ---------- */
 const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
@@ -308,8 +313,30 @@ function pvEdit(){quickEnd();pdfClose();editSheet()}
 function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
+/* Étapes : avertissement, mesure (valeur attendue / relevée / OK-NOK) et suite « si OK / si NOK » */
+const WARN={danger:["DANGER",[185,28,28],[254,226,226]],attention:["ATTENTION",[154,52,18],[255,237,213]],note:["NOTE",[55,65,81],[238,240,242]]};
+const MESF=[["mp","Point de mesure"],["ma","Appareil / calibre"],["mc","Conditions"],["mv","Valeur attendue"],["mr","Valeur relevée"]];
+const hasMes=x=>MESF.some(([k])=>String(x[k]||"").trim())||!!x.mo;
+const stepView=x=>{let h="";
+  if(x.wl&&String(x.wt||"").trim())h+=`<div class="wb ${esc(x.wl)}"><b>${WARN[x.wl]?WARN[x.wl][0]:""}</b> · ${esc(x.wt)}</div>`;
+  h+=`<div>${esc(x.t)}</div>`;
+  if(hasMes(x))h+=`<div class="mbx">${MESF.map(([k,l])=>String(x[k]||"").trim()?`<div class="kv"><span>${l}</span><b>${esc(x[k])}</b></div>`:"").join("")}${x.mo?`<div class="kv"><span>Résultat</span>${x.mo==="ok"?'<span class="okt">OK</span>':'<span class="nokt">NOK</span>'}</div>`:""}</div>`;
+  const so=String(x.sok||"").trim(),sn=String(x.snok||"").trim();
+  if(so||sn)h+=`<div class="br">${so?`<span class="okt">Si OK</span> → ${esc(so)}`:""}${so&&sn?" &nbsp;·&nbsp; ":""}${sn?`<span class="nokt">Si NOK</span> → ${esc(sn)}`:""}</div>`;
+  return h};
+const stepEd=(i,j,it)=>{const A=k=>`data-s="${i}" data-j="${j}" data-k="${k}"`;let h="";
+  if(it.wl)h+=`<div class="sbx"><div class="row"><b>Avertissement (affiché avant l’étape)</b><button class="d" onclick="stepOpt(${i},${j},'w',0)">×</button></div><select ${A("wl")} onchange="ein(this)">${Object.keys(WARN).map(o=>`<option value="${o}"${o===it.wl?" selected":""}>${WARN[o][0]}</option>`).join("")}</select>${inpH(A("wt"),"t",it.wt)}</div>`;
+  if(it.m)h+=`<div class="sbx"><div class="row"><b>Mesure / relevé</b><button class="d" onclick="stepOpt(${i},${j},'m',0)">×</button></div><div class="g">${MESF.map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(A(k),"",it[k])}</div>`).join("")}<div class="fl"><span>Résultat</span><select ${A("mo")} onchange="ein(this)">${[["","—"],["ok","OK"],["nok","NOK"]].map(([o,l])=>`<option value="${o}"${o===(it.mo||"")?" selected":""}>${l}</option>`).join("")}</select></div></div></div>`;
+  if(it.b)h+=`<div class="sbx"><div class="row"><b>Suite selon le résultat</b><button class="d" onclick="stepOpt(${i},${j},'b',0)">×</button></div><div class="g"><div class="fl w"><span>Si OK →</span>${inpH(A("sok")+' placeholder="Ex : étape 4"',"",it.sok)}</div><div class="fl w"><span>Si NOK →</span>${inpH(A("snok")+' placeholder="Ex : capteur HS, voir P-013"',"",it.snok)}</div></div></div>`;
+  const B=[];if(!it.wl)B.push(`<button onclick="stepOpt(${i},${j},'w',1)">+ Avertissement</button>`);if(!it.m)B.push(`<button onclick="stepOpt(${i},${j},'m',1)">+ Mesure</button>`);if(!it.b)B.push(`<button onclick="stepOpt(${i},${j},'b',1)">+ Si OK / Si NOK</button>`);
+  return h+(B.length?`<div class="acts">${B.join("")}</div>`:"")};
+function stepOpt(i,j,k,on){const it=E.sections[i].items[j];
+  if(k==="w"){if(on)it.wl="attention";else{delete it.wl;delete it.wt}}
+  else if(k==="m"){if(on)it.m=1;else{delete it.m;MESF.forEach(([f])=>delete it[f]);delete it.mo}}
+  else{if(on)it.b=1;else{delete it.b;delete it.sok;delete it.snok}}
+  edHtml()}
 function match(f,words){
-  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur,f.dossier].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>x.t),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur,f.dossier].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w));
 }
 /* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
@@ -406,7 +433,7 @@ function secView(s){
   if(s.data&&s.data.sigC)h+=`<div class="k">Signature du client</div><img class="sg" src="${s.data.sigC}" alt="">`;
   const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${r[k]}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
   if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
-  if(s.items.length)h+=`<ol class="steps">${s.items.map(x=>`<li>${esc(x.t)}${procBtn(x)}${x.files.length?`<div class="ph">${x.files.map(f=>`<img data-f="${esc(f.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:""}</li>`).join("")}</ol>`;
+  if(s.items.length)h+=`<ol class="steps">${s.items.map(x=>`<li>${stepView(x)}${procBtn(x)}${x.files.length?`<div class="ph">${x.files.map(f=>`<img data-f="${esc(f.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:""}</li>`).join("")}</ol>`;
   if(s.files.length)h+=s.type!=="docs"?`<div class="ph">${s.files.map(x=>`<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:s.files.map(x=>`<div class="acts"><button onclick="docDl('${esc(x.fid)}')">📄 ${esc(x.name)}</button></div>`).join("");
   return h+"</div>";
 }
@@ -503,7 +530,7 @@ function secEditor(s,i){
     return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"],["soc","Société"],["fonc","Fonction"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
   if(s.type==="paliers")return (s.form==="essai"?`<div class="pal"><b>Créer les lignes automatiquement</b><div class="g"><div class="fl"><span>Durée de l’essai (h)</span>${inpH(`data-s="${i}" data-d="1" data-k="dur" placeholder="2"`,"n",s.data.dur)}</div><div class="fl"><span>Relevé toutes les (min)</span>${inpH(`data-s="${i}" data-d="1" data-k="intv" placeholder="20"`,"n",s.data.intv)}</div></div><div class="acts"><button class="p" onclick="genRows(${i})">Créer les lignes</button></div><p class="mut">Remplace les lignes du tableau. Les mesures déjà saisies aux mêmes temps sont gardées.</p></div>`:"")+s.rows.map((r,n)=>`<div class="pal"><div class="row"><b class="grow">${s.form==="essai"?"Relevé "+(n+1):s.form==="impact"?esc(r.ech||"Essai "+(n+1)):s.form==="iso"?esc(r.circ||"Circuit "+(n+1)):"Palier "+(n+1)}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${colsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,kd,r[k])}</div>`).join("")}</div><div class="alm" id="alm-${i}-${n}"></div></div>`).join("")+`<div class="acts"><button onclick="addRow(${i})">${s.form==="essai"?"+ Relevé":s.form==="impact"?"+ Essai":s.form==="iso"?"+ Circuit":"+ Palier"}</button></div>`;
   if(s.type==="texte")return `<textarea ${fld(i,"texte")} spellcheck="true" autocorrect="on" lang="fr">${esc(s.texte)}</textarea><div class="thumbs">${s.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k})">×</b><i onclick="annOpen(${i},${k})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">+ Photo</button></div>`;
-  if(s.type==="etapes")return s.items.map((it,j)=>`<div class="stp"><div class="row"><b>${j+1}.</b><textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea><button class="d" onclick="delItem(${i},${j})">×</button></div>${procSel(i,j,it)}<div class="thumbs">${it.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i},${j})">+ Photo</button></div></div>`).join("")+`<div class="acts"><button onclick="addItem(${i})">+ Étape</button></div>`;
+  if(s.type==="etapes")return s.items.map((it,j)=>`<div class="stp"><div class="row"><b>${j+1}.</b><textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea><button class="d" onclick="delItem(${i},${j})">×</button></div>${stepEd(i,j,it)}${procSel(i,j,it)}<div class="thumbs">${it.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i},${j})">+ Photo</button></div></div>`).join("")+`<div class="acts"><button onclick="addItem(${i})">+ Étape</button></div>`;
   const ph=s.type==="photos";
   return `<div class="thumbs">${s.files.map((f,j)=>ph?`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${j})">×</b><i onclick="annOpen(${i},${j})">✎</i></div>`:`<div class="doc">📄 ${esc(f.name)}<b onclick="delFile(${i},${j})">×</b></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">${ph?"+ Photo ou schéma":"+ Document"}</button></div>`;
 }
@@ -539,7 +566,7 @@ function ein(el){const d=el.dataset,k=d.k;if(d.s==null)E[k]=el.value;else if(d.p
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{E.sections.splice(i,1);edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
-const addItem=i=>{E.sections[i].items.push({t:"",files:[]});edHtml()};
+const addItem=i=>{const s=E.sections[i],it={t:"",files:[]};if(s.diag)it.b=1;s.items.push(it);edHtml()};
 const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
 const delFile=(i,j,m)=>{(m==null?E.sections[i].files:E.sections[i].items[m].files).splice(j,1);edHtml()};
 const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:E.sections[i].items[m].files[j];
@@ -1040,7 +1067,12 @@ async function toPdf(){
     if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
       SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
     const R=frows(s);if(R.length){y+=1.8;HD=colsOf(s);W=s.form==="impact"?WI:WP;row(HD.map(c=>c[1]),true);R.forEach(r=>row(HD.map(([k])=>r[k]),false));y+=3}
-    if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));para((i+1)+". "+it.t+(pr?" (voir procédure : "+pr.titre+")":""),11);for(const x of it.files)await pic(x)}
+    if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));
+      if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
+      para((i+1)+". "+it.t+(pr?" (voir procédure : "+pr.titre+")":""),11);
+      if(hasMes(it)){const r=[.22,.18,.2,.16,.14];W=r.map(v=>TW*v);W.push(TW-W.reduce((a,b)=>a+b,0));HD=MESF.concat([["mo","Résultat"]]);row(HD.map(c=>c[1]),true);row(MESF.map(([k])=>it[k]||"").concat([it.mo==="ok"?"OK":it.mo==="nok"?"NOK":""]),false);y+=3}
+      const so=String(it.sok||"").trim(),sn=String(it.snok||"").trim();if(so||sn)para([so&&"Si OK -> "+so,sn&&"Si NOK -> "+sn].filter(Boolean).join("     |     "),10);
+      for(const x of it.files)await pic(x)}
     for(const x of s.files){
       if(s.type!=="docs")await pic(x);
       else para("Document joint : "+x.name,10);
