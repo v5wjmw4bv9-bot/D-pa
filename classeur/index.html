@@ -112,7 +112,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
-#pv{z-index:45}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
+#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #f7923a;background:rgba(247,146,58,.18);color:#b45309;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 </style>
 </head>
@@ -149,7 +149,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 </div></div>
 
 <div id="sig" class="ov"><div class="box">
-  <h2 id="sigt">Signature</h2><p class="mut">Signe avec le doigt dans le cadre blanc.</p>
+  <h2 id="sigt">Signature</h2><div id="sgn" class="g" style="display:none;margin-bottom:8px"><div class="fl"><span>Nom</span><input id="sgnom" autocomplete="family-name"></div><div class="fl"><span>Prénom</span><input id="sgpre" autocomplete="given-name"></div></div><p class="mut">Signe avec le doigt dans le cadre blanc.</p>
   <canvas id="sc"></canvas>
   <div class="acts"><button onclick="sigClr()">Effacer</button></div>
   <div class="acts"><button onclick="sigClose(false)">Annuler</button><button class="p" onclick="sigClose(true)">Valider</button></div>
@@ -495,7 +495,9 @@ let SG=null;
 function cbIn(el){const s=E.sections[el.dataset.s],v=el.checked?"1":"";if(el.dataset.r!=null)s.rows[el.dataset.r][el.dataset.k]=v;else s.data[el.dataset.k]=v}
 function sigOpen(i,k,r,t){SG={i,k,r,d:false};const cv=$("#sc"),c=cv.getContext("2d");cv.width=800;cv.height=300;c.fillStyle="#fff";c.fillRect(0,0,800,300);$("#sigt").textContent=t||({sigT:"Signature du technicien",sigC:"Signature du client",sigF:"Signature du formateur"}[k]||"Signature");openOv("sig")}
 function sigClr(){if(!SG)return;const c=$("#sc").getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,800,300);SG.d=false}
-function sigClose(ok){if(SG&&ok&&SG.d){const v=$("#sc").toDataURL("image/png");if(SG.r!=null)E.sections[SG.i].rows[SG.r][SG.k]=v;else E.sections[SG.i].data[SG.k]=v}SG=null;closeOv("sig");edHtml()}
+function sigClose(ok){if(SG&&SG.pv&&ok){if(!$("#sgnom").value.trim()){toast("Indiquez votre nom.");return}if(!SG.d){toast("Signez dans le cadre blanc.");return}const D=E.sections[SG.i].data;D.cnom=$("#sgnom").value.trim();D.cpre=$("#sgpre").value.trim()}
+  const back=SG&&SG.pv&&ok&&SG.d?SG.i:null;$("#sgn").style.display="none";
+  if(SG&&ok&&SG.d){const v=$("#sc").toDataURL("image/png");if(SG.r!=null)E.sections[SG.i].rows[SG.r][SG.k]=v;else E.sections[SG.i].data[SG.k]=v}SG=null;closeOv("sig");edHtml();if(back!=null)sigClient(back,true)}
 const sigDel=(i,k,r)=>{if(r!=null)delete E.sections[i].rows[r][k];else delete E.sections[i].data[k];edHtml()};
 (()=>{const cv=$("#sc");let dr=false;
   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
@@ -814,7 +816,7 @@ async function bancPdf(f){
   // signatures (bloc indivisible)
   const SW=TW*.46,SH=22;y+=7;need(SH+4);
   [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
-    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
+    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
   y+=SH+3;
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
@@ -878,7 +880,7 @@ async function isoPdf(f){
   // signatures (bloc indivisible)
   const SW=TW*.46,SH=22;y+=7;need(SH+4);
   [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
-    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
+    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
   y+=SH+3;
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
@@ -1006,7 +1008,7 @@ async function pvPdf(f){
     let n=0;L.forEach(l=>lines(l,IW-27,10).forEach(t=>{txt(t,IX+27,y+n*4.4,10);n++}));y+=n*4.4+3.5});
   // signatures (bloc indivisible)
   y+=1;need(46);const BW=(IW-10)/2;
-  [["Pour le client",[D.cpre,D.cnom],D.sigC],["Pour REHLKO",[D.tpre,D.tnom],D.sigT]].forEach(([t,nm,sg],c)=>{const bx=IX+c*(BW+10);doc.rect(bx,y,BW,40);
+  [["Pour le client",[D.cpre,D.cnom],D.sigC],["Pour REHLKO",[D.tpre,D.tnom],D.sigT]].forEach(([t,nm,sg],c)=>{const bx=IX+c*(BW+10);doc.rect(bx,y,BW,40);if(!c)sbox(doc,bx,y,BW,40);
     const who=nm.filter(Boolean).join(" ");txt(t+(who?" : "+who:""),bx+6,y+7,10);txt("Signature:",bx+6,y+22,10);if(sg)doc.addImage(sg,"PNG",bx+26,y+12,BW-30,24)});
   y+=48;need(10);txt("DATE :",IX,y,11,true);if(D.date)txt(fval("d",D.date),IX+16,y,11);y+=10;
   need(8);txt("Commentaires:",IX,y,11,true);y+=6;lines(D.comm,IW,11).forEach(t=>{need(5);txt(t,IX,y,11);y+=4.8});
@@ -1057,7 +1059,7 @@ async function toPdf(){
       const D=s.data||{},BH=(cp?0:7)+36+2;y+=cp?3:4;need(BH);if(cp)y=Math.max(y,PB-BH);if(!cp)para(s.titre,13,true,2);
       [["sigT","Signature du technicien",D.tpre,D.tnom],["sigC","Signature du client",D.cpre,D.cnom]].forEach(([k,t,pr,nm],n)=>{
         const SW=cp?TW*.46:80,x=cp?(n?M+TW-SW:M):M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
-        doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
+        doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
       y+=36;continue}
     y+=cp?2:4;need(20);para(s.titre,cp?12:13,true,cp?1:2);
     if(cp&&s.form==="ident"){const it=fdata(s),half=Math.ceil(it.length/2);doc.setFont("helvetica","normal");doc.setFontSize(10);
@@ -1105,7 +1107,9 @@ async function showPdf(blob,name){
     if(PV!==me)return;box.innerHTML="";
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),vp=p.getViewport({scale:2}),cv=document.createElement("canvas");
-      cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;box.appendChild(cv);
+      cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
+      if(SIGPV!=null&&SBOX&&SBOX.p===n){const w=document.createElement("div"),z=document.createElement("button"),B=SBOX;w.className="pvw";w.appendChild(cv);
+        z.className="sgz";z.textContent="✍ Signer ici";z.style.cssText=`left:${B.x/B.W*100}%;top:${B.y/B.H*100}%;width:${B.w/B.W*100}%;height:${B.h/B.H*100}%`;z.onclick=sigPvGo;w.appendChild(z);box.appendChild(w)}else box.appendChild(cv);
       await p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
     }
   }catch(e){
@@ -1116,13 +1120,21 @@ async function showPdf(blob,name){
 /* Signature du client : il lit d'abord le document (aperçu PDF de la fiche en cours), puis il signe */
 let SIGPV=null;
 const sigPvShow=v=>{$("#pvs").style.display=$("#pvs2").style.display=v?"flex":"none"};
-async function sigClient(i){
-  if(!window.jspdf){sigOpen(i,"sigC");return}
-  SIGPV=i;sigPvShow(true);PREF=E;PDFV=true;
+let SBOX=null;
+/* position du cadre « Signature du client » dans le PDF (en mm), pour le rendre touchable dans l'aperçu */
+function sbox(doc,x,y,w,h){if(SIGPV!=null)SBOX={p:doc.internal.getCurrentPageInfo().pageNumber,x,y,w,h,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()}}
+async function sigClient(i,done){
+  if(!window.jspdf){sigPvOpen(i);return}
+  SIGPV=i;SBOX=null;sigPvShow(true);
+  $("#pvs p").textContent=done?"✔ Document signé. Touchez le cadre du client pour refaire la signature.":"Lisez le document, puis touchez le cadre « Signature du client » pour indiquer votre nom et signer.";
+  $("#pvs2 .p").textContent=done?"Terminer":"✍ J’ai lu, je signe";$("#pvs2 .p").onclick=done?pdfClose:sigPvGo;
+  PREF=E;PDFV=true;
   try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}
-  if(SIGPV===i&&!$("#pv").classList.contains("on")){SIGPV=null;sigPvShow(false);sigOpen(i,"sigC")}
+  if(SIGPV===i&&!$("#pv").classList.contains("on")){SIGPV=null;sigPvShow(false);sigPvOpen(i)}
 }
-function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigOpen(i,"sigC")}
+/* ouvre le cadre de signature du client avec ses champs Nom / Prénom */
+function sigPvOpen(i){const D=E.sections[i].data||(E.sections[i].data={});sigOpen(i,"sigC");SG.pv=true;$("#sgnom").value=D.cnom||"";$("#sgpre").value=D.cpre||"";$("#sgn").style.display=""}
+function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigPvOpen(i)}
 function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}if(QUICK){quickEnd();closeOv("pv");closeSheet()}closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
 async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
 
