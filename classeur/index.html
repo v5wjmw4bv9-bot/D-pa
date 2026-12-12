@@ -76,7 +76,9 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .card{cursor:pointer}
 .fold{border-left-color:var(--mut)}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
-.dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}.dh h2{flex:1;margin:0;font-size:1.15rem}
+.dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+[data-cl]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 .okb{display:inline-block;background:var(--ok);color:#fff;border-radius:6px;padding:1px 8px;font-size:.8rem;font-weight:700;margin:0 4px 6px 0}
 .card.done{border-left-color:var(--ok)}
 .fold .okd{color:var(--ok);margin-left:6px}
@@ -185,6 +187,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
 <div id="toast"></div>
+<div id="clsave" class="ov" onclick="if(event.target===this)clSaveClose()"><div class="box"><h2 id="clst"></h2><p class="mut" id="clsm"></p><div class="acts"><button class="p" id="clsb" onclick="clSaveGo()" disabled>Enregistrer</button><button onclick="clSaveClose()">Annuler</button></div></div></div>
 <div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px"><button onclick="pvFiche()">Voir la fiche</button><button onclick="pvEdit()">Modifier</button></div><div class="acts" id="pvs" style="display:none;margin:0 0 10px"><p class="mut" style="margin:0">Lisez le document en entier, puis appuyez sur « J’ai lu, je signe » en bas.</p></div><div id="pvpages"></div><div class="acts" id="pvs2" style="display:none"><button onclick="pdfClose()">Retour</button><button class="p" onclick="sigPvGo()">✍ J’ai lu, je signe</button></div></div></div>
 
 <script>
@@ -478,14 +481,14 @@ function renderHome(){
   if(S.client&&S.client!==ALLC&&!G[S.client])S.client=keys.length?ALLC:null;
   if(S.client===ALLC&&!keys.length)S.client=null;
   if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
-    el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
+    el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
   const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier)));
   if(S.client!==ALLC){
     el.innerHTML=(keys.length?`<div class="card fold" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`:"")
       +PD.map((v,i)=>{const n=base.filter(f=>f.dossier===v).length;return `<div class="card fold" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`}).join("")
       +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
       +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
-  el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Accueil</button><h2>📁 Clients</h2></div>`+keys.map(k=>`<div class="card fold" onclick="openClient('${esc(k)}')"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
+  el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Accueil</button><h2>📁 Clients</h2></div>`+keys.map(k=>`<div class="card fold" data-cl="${esc(k)}" onclick="openClient(this.dataset.cl)"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
 }
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
@@ -814,6 +817,66 @@ async function exportAll(){
     await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf));await setDirty(false);
   }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
 }
+/* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
+   envoyés au menu de partage de l'iPhone → « Enregistrer dans Fichiers » → choix du dossier.
+   Les PDF sont préparés dès l'ouverture du menu : le toucher sur « Enregistrer » ouvre ainsi directement le partage
+   (Safari n'autorise le partage que juste après un toucher). */
+let CLS=null;
+const clientFiches=k=>S.fiches.filter(f=>{const c=clientOf(f);return c&&norm(c)===k});
+async function clientPdfFiles(k){
+  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
+  try{
+    for(const f of clientFiches(k)){
+      CAP=[];S.cur=f.id;
+      try{await toPdf()}catch(e){}
+      const b=CAP[0];CAP=null;if(!b)continue;
+      const base=slug([geOf(f),f.titre].filter(Boolean).join(" "));let n=base+".pdf",i=2;
+      while(used.has(n))n=base+"-"+(i++)+".pdf";used.add(n);
+      out.push(new File([b],n,{type:"application/pdf"}));
+    }
+  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  return out;
+}
+async function clSaveOpen(k){
+  if(!k)return;
+  if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
+  const L=clientFiches(k);if(!L.length){toast("Aucune fiche pour ce client.");return}
+  const nom=clientOf(L[0]),me={k,files:null};CLS=me;
+  $("#clst").textContent="📁 "+nom.charAt(0).toUpperCase()+nom.slice(1);
+  $("#clsm").textContent="Préparation des PDF…";
+  const b=$("#clsb");b.disabled=true;b.textContent="Enregistrer";
+  openOv("clsave");
+  let files=[];try{files=await clientPdfFiles(k)}catch(e){}
+  if(CLS!==me)return;
+  me.files=files;
+  if(!files.length){$("#clsm").textContent="Aucun PDF n’a pu être créé pour ce client.";return}
+  $("#clsm").textContent=files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.";
+  b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false;
+}
+function clSaveClose(){CLS=null;closeOv("clsave")}
+async function clSaveGo(){
+  const files=CLS&&CLS.files;if(!files||!files.length)return;
+  try{
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});clSaveClose();return}
+  }catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
+  /* Ordinateur ou navigateur sans partage de fichiers : téléchargement des PDF un par un */
+  for(const f of files){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
+  clSaveClose();
+}
+/* Appui long sur un dossier client (≈0,5 s) ; clic droit sur ordinateur */
+(function(){
+  let t=null,x=0,y=0,fired=false;
+  const pt=e=>e.touches?e.touches[0]:e;
+  document.addEventListener("touchstart",e=>{fired=false;const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;
+    const p=pt(e);x=p.clientX;y=p.clientY;clearTimeout(t);
+    t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);clSaveOpen(el.dataset.cl)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!t)return;const p=pt(e);if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10){clearTimeout(t);t=null}},{passive:true});
+  const end=()=>{clearTimeout(t);t=null};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* Le relâchement après l'appui long ne doit pas ouvrir le dossier ni fermer le menu */
+  document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;e.preventDefault();if(!fired)clSaveOpen(el.dataset.cl)});
+})();
 async function fromOld(o){
   const f={id:String(o.id||uid()),titre:String(o.titre||"Sans titre"),categorie:({procedure:"Procédures",mise:"Mise en service"})[o.type]||"Dépannage",automate:o.automate||"",moteur:o.moteur||"",sections:[],createdAt:o.createdAt||o.date||Date.now(),updatedAt:o.date||Date.now()};
   for(const c of o.cas||[]){
