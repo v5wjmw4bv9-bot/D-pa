@@ -290,10 +290,8 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 
 const MODELES={
   vierge:{nom:"Feuille vierge",cat:"",sections:[]},
-  depannage:{nom:"Dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Parcours de diagnostic"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
-  pas:{nom:"Dépannage pas à pas",cat:"Dépannage",pap:1,sections:[["form","Défaut","defaut"],["form","Avant de commencer","secu"],["etapes","Contrôles pas à pas"],["texte","Cause trouvée et solution"],["photos","Photos"]]},
-  mise:{nom:"Mise en service",cat:"Mise en service",sections:[["texte","Matériel"],["etapes","Étapes"],["texte","Relevés"],["photos","Photos"]]},
-  procedure:{nom:"Procédure",cat:"Procédures",sections:[["form","Référence","fhd"],["texte","Objet"],["form","Avant de commencer","procav"],["etapes","Étapes"],["texte","Remise en état et essai"],["photos","Photos"]]},
+  depannage:{nom:"Procédure de dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Déroulé du dépannage (lier les procédures de contrôle)"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
+  procedure:{nom:"Procédure de contrôle",cat:"Procédures",sections:[["form","Référence","fhd"],["texte","Ce qu’on contrôle (capteur, entrée d’automate…)"],["form","Avant de commencer","procav"],["etapes","Étapes du contrôle"],["texte","Ce qui est bon (valeurs normales)"],["texte","Remise en état et essai"],["photos","Photos"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag"],["form","Signature du formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -350,7 +348,7 @@ function pvEdit(){quickEnd();pdfClose();editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
 function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
-const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
+const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
 const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
 const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
@@ -1260,12 +1258,13 @@ function exOf(k){
     S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
   else if(k==="procedure"){f.titre=EXN+"Contrôle capteur contact sec";
     Object.assign(F("fhd").data,{num:"P-EX-01",ver:"V1"});
-    S_("Objet").texte="Contrôler un capteur de type contact sec (pressostat, thermocontact, flotteur).";
+    S_("Ce qu’on contrôle (capteur, entrée d’automate…)").texte="Contrôler un capteur de type contact sec (pressostat, thermocontact, flotteur).";
     Object.assign(F("procav").data,{outil:"Tournevis, clés",app:"Multimètre (position ohmmètre ou continuité)",pieces:"—",secu:"Groupe à l’arrêt, démarrage verrouillé",avant:"—"});
     f.sections.find(s=>s.type==="etapes").items=[
       st("Repérer le capteur et débrancher son fil (photo de l’emplacement)"),
       st("Mesurer entre la borne du capteur et la masse (ou entre ses deux bornes)",{m:1,mp:"Borne du capteur / masse",ma:"Ohmmètre",mc:"Moteur à l’arrêt",mv:"Fermé ou ouvert selon le type de contact (voir notice)"}),
       st("Si possible, faire changer l’état du capteur et vérifier que la mesure bascule")];
+    S_("Ce qui est bon (valeurs normales)").texte="Contact fermé : quelques ohms au plus. Contact ouvert : circuit ouvert (OL). La mesure doit basculer quand l’état du capteur change.";
     S_("Remise en état et essai").texte="Rebrancher, resserrer, faire un essai de démarrage."}
   else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";
     S_("Matériel").texte="Multimètre, pince ampèremétrique, ordinateur de paramétrage";
