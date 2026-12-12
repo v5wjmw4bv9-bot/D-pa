@@ -136,7 +136,7 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 <div id="addsec" class="ov"><div class="box"><h2>Ajouter une rubrique</h2><div id="secbtns"></div><div class="acts"><button onclick="closeOv('addsec')">Annuler</button></div></div></div>
 
 <div id="ed" class="ov"><div class="box">
-  <div class="fh"><h2>Fiche</h2><button onclick="dictate(this)">Dicter</button></div>
+  <div class="fh"><h2>Fiche</h2></div>
   <div id="edbody"></div>
   <div class="acts"><button onclick="edCancel(this)">Annuler</button><button class="p" onclick="edSave()">Enregistrer</button></div>
 </div></div>
@@ -671,15 +671,6 @@ async function edSave(){
   try{await DB.put("fiches",E);await dropDraft();await load();await setDirty(true);closeOv("ed");
     if(S.cur&&same(S.cur,E.id))renderSheet();else openSheet(E.id);toast("Fiche enregistrée.")}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
-}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function dictate(btn){
-  if(!lastF){toast("Touche d’abord le champ à remplir, puis Dicter.");return}
-  if(!SR){toast("Dictée indisponible ici : utilise le micro du clavier.");return}
-  const el=lastF,r=new SR();r.lang="fr-FR";r.interimResults=false;
-  r.onresult=e=>{const t=e.results[0][0].transcript;el.value+=(el.value&&!/\s$/.test(el.value)?" ":"")+t;ein(el)};
-  r.onend=()=>btn.classList.remove("on");r.onerror=()=>{btn.classList.remove("on");toast("Dictée interrompue.")};
-  btn.classList.add("on");try{r.start()}catch(x){btn.classList.remove("on")}
 }
 
 /* ---------- 7. PHOTOS ANNOTÉES : flèche, cercle, numéro, légende ---------- */
