@@ -229,7 +229,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",cat:"",dir:null,client:null,pd:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
+const S={fiches:[],q:"",cat:"",dir:null,client:null,pd:null,auto:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
 let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -432,8 +432,12 @@ const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
 const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
 const ALLC="__clients__";
-const openPd=i=>{S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
-const openClient=k=>{S.client=k;S.pd=null;renderHome();window.scrollTo(0,0)};
+/* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
+const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
+const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
+const openAuto=i=>{S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
+const openPd=i=>{S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
+const openClient=k=>{S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
 const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
 function dirsOpen(){$("#dnew").value="";dirsList();openOv("dirsov")}
@@ -483,6 +487,10 @@ function renderHome(){
     el.innerHTML=`<div class="dh"><button onclick="openPd(null)">← Accueil</button><h2>🗂️ ${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
     +(L.length?L.map(cardHtml).join(""):'<div class="empty">Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».</div>');return}
+  if(S.auto!=null&&!words.length){const a=AUTO.find(x=>x[0]===S.auto);if(a){const L=base.filter(f=>autoOf(f)===a),T={};
+    L.forEach(f=>{const k=f.automate||"Sans automate";(T[k]=T[k]||[]).push(f)});
+    el.innerHTML=`<div class="dh"><button onclick="openAuto(null)">← Accueil</button><h2>${a[1]} ${esc(a[2])}</h2></div>`
+      +(L.length?Object.keys(T).sort((x,y)=>x==="Sans automate"?1:y==="Sans automate"?-1:x.localeCompare(y,"fr")).map(k=>`<div class="k">${k==="Tous"?"Tous les automates":esc(k)}</div>`+T[k].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   const home=!words.length&&!S.client;
   if(!list.length&&!(home&&PD.length)){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
   /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
@@ -494,9 +502,10 @@ function renderHome(){
   if(S.client===ALLC&&!keys.length)S.client=null;
   if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
     el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
-  const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier)));
+  const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!(autoOf(f)&&!S.cat));
   if(S.client!==ALLC){
     el.innerHTML=(keys.length?`<div class="card fold" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`:"")
+      +AUTO.map((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;return n?`<div class="card fold" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`:""}).join("")
       +PD.map((v,i)=>{const n=base.filter(f=>f.dossier===v).length;return `<div class="card fold" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`}).join("")
       +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
       +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
