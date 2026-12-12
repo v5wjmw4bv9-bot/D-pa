@@ -112,7 +112,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .ph3{display:flex;gap:4px}.ph3 input{min-width:0;flex:1;padding-left:6px;padding-right:6px}.tw table{border-collapse:collapse;width:100%;font-size:.9rem}
 .tw th,.tw td{border:1px solid var(--line);padding:4px 6px;text-align:center}.tw th{background:var(--soft);font-size:.8rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
-.tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #2563eb;background:rgba(37,99,235,.15);color:#1d4ed8;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
+.tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}.tr button.nm{flex:1}.tr button.ex{flex:0 0 auto;font-size:.85rem;padding-left:10px;padding-right:10px}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #2563eb;background:rgba(37,99,235,.15);color:#1d4ed8;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 </style>
 </head>
@@ -130,7 +130,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <main id="sheet" style="display:none"></main>
 <button class="fab p" id="fab" onclick="openOv('tpl')">+ Nouvelle fiche</button>
 
-<div id="tpl" class="ov"><div class="box"><h2>Nouvelle fiche</h2><p class="mut">Choisis un modèle de départ. Tu pourras tout modifier.</p><div id="tplbtns"></div><div class="acts"><button onclick="closeOv('tpl')">Annuler</button></div></div></div>
+<div id="tpl" class="ov"><div class="box"><h2>Nouvelle fiche</h2><p class="mut">Choisis un modèle de départ. Tu pourras tout modifier. « 👁 Exemple » montre une fiche fictive déjà remplie.</p><div id="tplbtns"></div><div class="acts"><button onclick="closeOv('tpl')">Annuler</button></div></div></div>
 <div id="addsec" class="ov"><div class="box"><h2>Ajouter une rubrique</h2><div id="secbtns"></div><div class="acts"><button onclick="closeOv('addsec')">Annuler</button></div></div></div>
 
 <div id="ed" class="ov"><div class="box">
@@ -304,7 +304,7 @@ const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],file
 const TICO={vierge:"📄",depannage:"🔧",pas:"🔎",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("");tplThumbs()}
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button>${k==="vierge"?"":`<button class="ex" onclick="exView('${k}')" aria-label="Voir un exemple">👁 Exemple</button>`}</div>`).join("");tplThumbs()}
 let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
@@ -1170,6 +1170,79 @@ async function toPdf(){
   doc.setTextColor(0,0,0);
   await dl(pdfName(f),doc.output("blob"));
 }
+/* ---------- EXEMPLES FICTIFS (un par modèle, jamais enregistrés dans le classeur) ---------- */
+const EXN="EXEMPLE FICTIF – ";
+function exOf(k){
+  const f=modelOf(k),S_=t=>f.sections.find(s=>s.titre===t)||{},F=fo=>f.sections.find(s=>s.form===fo)||{data:{},rows:[]},T=ty=>f.sections.filter(s=>s.type===ty&&!s.form);
+  const st=(t,o)=>Object.assign({t,files:[]},o||{});
+  const ID={client:"Client Exemple",site:"Site Exemple",adresse:"1 rue de l’Exemple, 00000 Exemple-Ville"};
+  const today=new Date().toISOString().slice(0,10);
+  const signs=()=>Object.assign(F("sign").data,{tnom:"Exemple",tpre:"Technicien",cnom:"Exemple",cpre:"Client",date:today});
+  f.automate="Automate X";f.moteur="Moteur Y";
+  if(k==="pas"){f.titre=EXN+"Défaut pression d’huile";
+    Object.assign(F("defaut").data,{aff:"Défaut pression huile (texte d’exemple)",quand:"Au démarrage, après quelques secondes",symp:"Le groupe démarre puis s’arrête en défaut"});
+    Object.assign(F("secu").data,{secu:"Groupe à l’arrêt, démarrage verrouillé pour les contrôles hors tension",etat:"Étapes 1 à 3 à l’arrêt, étape 4 en marche",outil:"Multimètre, jauge"});
+    f.sections.find(s=>s.pap).items=[
+      st("Niveau d’huile",{c:1,b:1,ck:"Moteur à l’arrêt depuis quelques minutes, lire la jauge",cv:"Entre le mini et le maxi",sok:"Étape suivante",snok:"Compléter le niveau et chercher une fuite"}),
+      st("Capteur de pression d’huile (contact sec)",{c:1,b:1,ck:"Voir la procédure « Contrôle capteur contact sec »",cv:"Le contact change d’état comme prévu",sok:"Étape suivante",snok:"Remplacer le capteur"}),
+      st("Câblage capteur → automate",{c:1,b:1,ck:"Contrôler les cosses et la continuité du fil jusqu’à l’entrée de l’automate",cv:"Fil continu, cosses serrées",sok:"Étape suivante",snok:"Refaire la connexion ou remplacer le fil"}),
+      st("Essai de démarrage",{c:1,b:1,ck:"Démarrer le groupe et le laisser tourner",cv:"Plus de défaut",sok:"Dépannage terminé",snok:"Contrôler la pression d’huile avec un manomètre mécanique"})];
+    S_("Cause trouvée et solution").texte="Exemple : cosse du capteur desserrée, resserrée. Essai OK."}
+  else if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";
+    Object.assign(F("fhd").data,{num:"EX-001",ver:"V1"});
+    Object.assign(F("defaut").data,{aff:"Manque préchauffage (texte d’exemple)",quand:"Groupe à l’arrêt, en attente",symp:"La température moteur ne monte pas"});
+    S_("Causes probables (de la plus fréquente à la plus rare)").texte="1. Protection du préchauffage déclenchée\n2. Résistance coupée\n3. Thermostat défectueux";
+    f.sections.find(s=>s.type==="etapes").items=[
+      st("Vérifier la protection du préchauffage",{b:1,sok:"Étape 2",snok:"Réarmer, puis chercher la cause du déclenchement"}),
+      st("Mesurer la résistance de préchauffage",{m:1,b:1,mp:"Bornes de la résistance (débranchée)",ma:"Ohmmètre",mc:"Hors tension",mv:"Selon la plaque de la résistance",sok:"Étape 3",snok:"Remplacer la résistance"}),
+      st("Vérifier le thermostat",{b:1,sok:"Fin du parcours",snok:"Remplacer le thermostat"})];
+    S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
+  else if(k==="procedure"){f.titre=EXN+"Contrôle capteur contact sec";
+    Object.assign(F("fhd").data,{num:"P-EX-01",ver:"V1"});
+    S_("Objet").texte="Contrôler un capteur de type contact sec (pressostat, thermocontact, flotteur).";
+    Object.assign(F("procav").data,{outil:"Tournevis, clés",app:"Multimètre (position ohmmètre ou continuité)",pieces:"—",secu:"Groupe à l’arrêt, démarrage verrouillé",avant:"—"});
+    f.sections.find(s=>s.type==="etapes").items=[
+      st("Repérer le capteur et débrancher son fil (photo de l’emplacement)"),
+      st("Mesurer entre la borne du capteur et la masse (ou entre ses deux bornes)",{m:1,mp:"Borne du capteur / masse",ma:"Ohmmètre",mc:"Moteur à l’arrêt",mv:"Fermé ou ouvert selon le type de contact (voir notice)"}),
+      st("Si possible, faire changer l’état du capteur et vérifier que la mesure bascule")];
+    S_("Remise en état et essai").texte="Rebrancher, resserrer, faire un essai de démarrage."}
+  else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";
+    S_("Matériel").texte="Multimètre, pince ampèremétrique, ordinateur de paramétrage";
+    f.sections.find(s=>s.type==="etapes").items=[st("Contrôles visuels : niveaux, serrages, câblage"),st("Paramétrage de l’automate"),st("Démarrage à vide, contrôle tension et fréquence"),st("Essai en charge et essai de basculement")];
+    S_("Relevés").texte="Tension : … V\nFréquence : … Hz"}
+  else if(k==="presence"||k==="presence2"){
+    Object.assign(F("pres").data,{client:"Client Exemple",site:"Site Exemple",affaire:"AFF-EX-01",formation:"Formation exemple",date:today});
+    F("fsig").data.formateur="Formateur Exemple";
+    const p=f.sections.find(s=>s.form==="stag"||s.form==="stag2");
+    p.rows=[1,2,3].map(n=>p.form==="stag"?{nom:"Exemple",prenom:"Stagiaire "+n,soc:"Société Exemple",fonc:"Technicien"}:{nom:"Exemple",prenom:"Stagiaire "+n,mat:1,apm:n!==3})}
+  else if(k==="pv"){
+    Object.assign(F("pv").data,{indice:"A",client:"Client Exemple",repere:"GE 1",affaire:"AFF-EX-01",om:"OM-EX-01",descr:"Groupe électrogène exemple avec son armoire",recep:"nb",nbres:"1",comm:"Réserve d’exemple : étiquetage à compléter"});signs()}
+  else if(k==="essai"){
+    Object.assign(F("ident").data,ID,{repere:"GE 1",type:"Type exemple",pkva:"500",pnom:"400",groupe:"SN-EXEMPLE",hd:"120",hf:"123"});
+    const mo=F("montee");mo.rows=[[25,100],[50,200],[75,300],[100,400]].map(([c,kw],n)=>({temps:String((n+1)*10),charge:String(c),kw:String(kw),u:"400",i:String(Math.round(kw/0.692)),hz:"50",teau:String(70+n*3),poil:"4"}));
+    const es=F("essai");es.rows=[0,20,40,60,80,100,120].map(t=>({temps:String(t),charge:"100",kw:"400",u:"400",i:"578",hz:"50",teau:"85",poil:"4"}));
+    F("impact").rows.forEach(r=>Object.assign(r,{ui:"400",umin:"360",umax:"430",fi:"50",fmin:"47",fmax:"52"}));
+    F("concl").data.obs="Observations d’exemple : essai réalisé sans défaut.";signs()}
+  else if(k==="iso"){
+    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
+    Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});
+    F("iso").rows.forEach(r=>{r.val="500";r.val10="1200";r.ip="2,4";r.res="Conforme"});
+    Object.assign(F("isoconcl").data,{verdict:"Conforme",obs:"Valeurs d’exemple."});signs()}
+  if(!f.titre)f.titre=EXN+(MODELES[k].titre||MODELES[k].nom);
+  else if(!f.titre.startsWith(EXN))f.titre=EXN+f.titre;
+  return f}
+let EXK=null;
+function exView(k){EXK=k;PREF=exOf(k);closeOv("tpl");
+  $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="exClose()">← Retour aux modèles</button></div>
+  <div class="wb attention"><b>EXEMPLE FICTIF</b> · Pour voir à quoi ressemble ce modèle. Rien n’est enregistré dans ton classeur.</div>
+  <div class="sheet"><h1>${esc(PREF.titre)}</h1>${PREF.categorie?`<span class="tag">${esc(PREF.categorie)}</span> `:""}${MODELES[k].noEquip?"":tagsHtml(PREF)}${PREF.sections.map(secView).join("")}</div>
+  <div class="acts"><button class="p" onclick="exPdf()">Voir le PDF de l’exemple</button></div>
+  <div class="acts"><button onclick="exUse(0)">Nouvelle fiche vide</button><button onclick="exUse(1)">Partir de cet exemple</button></div>`;
+  $("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
+function exClose(){PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();openOv("tpl")}
+async function exPdf(){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}const k=EXK;PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PDFV=false;PREF=EXK?exOf(EXK):null}}
+function exUse(fromEx){const k=EXK;PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();
+  if(fromEx){E=exOf(k);E.titre=E.titre.replace(EXN,"");E.id=uid();E.createdAt=Date.now();E.sections.forEach(s=>s.id=uid())}else E=modelOf(k);edOpen()}
 async function demo(){
   const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
   f.sections[0].texte="Ceci est une fiche d’exemple, entièrement fictive. Elle ne contient aucune information technique.";
