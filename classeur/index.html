@@ -332,7 +332,14 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
-function useModel(k){E=modelOf(k);prefill(E);closeOv("tpl");edOpen()}
+/* Procédures de contrôle : rangées par organe. Les dossiers sont créés s'ils n'existent pas,
+   et la fiche prend le dossier ouvert à l'accueil. */
+const ORGANES=["Moteur","Carburant (gasoil)","Alternateur","Armoire / automate","Batteries et charge"];
+async function orgPrep(k){if(k!=="procedure"||!E)return;
+  const L=S.listes.dossier,add=ORGANES.filter(o=>!L.some(x=>norm(x)===norm(o)));
+  if(add.length){L.push(...add);L.sort((a,b)=>a.localeCompare(b,"fr"));try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){}}
+  if(!E.dossier&&S.pd)E.dossier=S.pd}
+async function useModel(k){E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl");edOpen()}
 
 /* ---------- 4. ACCUEIL : liste, recherche, catégories ---------- */
 const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
@@ -616,7 +623,7 @@ function secEditor(s,i){
 }
 function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
+  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, carburant…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="Titre de la fiche" spellcheck="true" autocorrect="on" lang="fr">
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
@@ -1304,7 +1311,7 @@ function exView(k){EXK=k;PREF=exOf(k);closeOv("tpl");
 function exClose(){PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();openOv("tpl")}
 async function exPdf(){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}const k=EXK;PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PDFV=false;PREF=EXK?exOf(EXK):null}}
 function exUse(fromEx){const k=EXK;PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();
-  if(fromEx){E=exOf(k);E.titre=E.titre.replace(EXN,"");E.id=uid();E.createdAt=Date.now();E.sections.forEach(s=>s.id=uid());prefill(E,1)}else{E=modelOf(k);prefill(E)}edOpen()}
+  if(fromEx){E=exOf(k);E.titre=E.titre.replace(EXN,"");E.id=uid();E.createdAt=Date.now();E.sections.forEach(s=>s.id=uid());prefill(E,1)}else{E=modelOf(k);prefill(E)}orgPrep(k).then(edOpen)}
 async function demo(){
   const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
   f.sections[0].texte="Ceci est une fiche d’exemple, entièrement fictive. Elle ne contient aucune information technique.";
