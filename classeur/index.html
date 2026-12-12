@@ -291,7 +291,7 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 const MODELES={
   vierge:{nom:"Feuille vierge",cat:"",sections:[]},
   depannage:{nom:"Procédure de dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Déroulé du dépannage (lier les procédures de contrôle)"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
-  procedure:{nom:"Procédure de contrôle",cat:"Procédures",sections:[["form","Référence","fhd"],["texte","Ce qu’on contrôle (capteur, entrée d’automate…)"],["form","Avant de commencer","procav"],["etapes","Étapes du contrôle"],["texte","Ce qui est bon (valeurs normales)"],["texte","Remise en état et essai"],["photos","Photos"]]},
+  procedure:{nom:"Procédure de contrôle",cat:"Procédures",sections:[["texte","Commentaire"],["photos","Photos"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag"],["form","Signature du formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -624,7 +624,7 @@ function secEditor(s,i){
 function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
   $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
-  <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="Titre de la fiche" spellcheck="true" autocorrect="on" lang="fr">
+  <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
   <div class="acts"><button onclick="openOv('addsec')">+ Ajouter une rubrique</button></div>`;
@@ -1210,7 +1210,7 @@ async function toPdf(){
         const SW=cp?TW*.46:80,x=cp?(n?M+TW-SW:M):M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
         doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
       y+=36;continue}
-    y+=cp?2:4;need(20);para(s.titre,cp?12:13,true,cp?1:2);
+    y+=cp?2:4;need(20);if(!(f.categorie==="Procédures"&&s.titre==="Commentaire"))para(s.titre,cp?12:13,true,cp?1:2);
     if(cp&&s.form==="ident"){const it=fdata(s),half=Math.ceil(it.length/2);doc.setFont("helvetica","normal");doc.setFontSize(10);
       for(let n=0;n<half;n++){const C=[it[n],it[n+half]].map(x=>x?doc.splitTextToSize((x[0]+" : "+x[1]).replace(/’/g,"'"),TW/2-4):[]),h=Math.max(C[0].length,C[1].length)*4.6+1.2;need(h);
         C.forEach((a,c)=>a.forEach((l,k)=>doc.text(l,M+c*TW/2,y+4+k*4.6)));y+=h}}
@@ -1263,16 +1263,8 @@ function exOf(k){
       st("Mesurer la résistance de préchauffage",{m:1,b:1,mp:"Bornes de la résistance (débranchée)",ma:"Ohmmètre",mc:"Hors tension",mv:"Selon la plaque de la résistance",sok:"Étape 3",snok:"Remplacer la résistance"}),
       st("Vérifier le thermostat",{b:1,sok:"Fin du parcours",snok:"Remplacer le thermostat"})];
     S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
-  else if(k==="procedure"){f.titre=EXN+"Contrôle capteur contact sec";
-    Object.assign(F("fhd").data,{num:"P-EX-01",ver:"V1"});
-    S_("Ce qu’on contrôle (capteur, entrée d’automate…)").texte="Contrôler un capteur de type contact sec (pressostat, thermocontact, flotteur).";
-    Object.assign(F("procav").data,{outil:"Tournevis, clés",app:"Multimètre (position ohmmètre ou continuité)",pieces:"—",secu:"Groupe à l’arrêt, démarrage verrouillé",avant:"—"});
-    f.sections.find(s=>s.type==="etapes").items=[
-      st("Repérer le capteur et débrancher son fil (photo de l’emplacement)"),
-      st("Mesurer entre la borne du capteur et la masse (ou entre ses deux bornes)",{m:1,mp:"Borne du capteur / masse",ma:"Ohmmètre",mc:"Moteur à l’arrêt",mv:"Fermé ou ouvert selon le type de contact (voir notice)"}),
-      st("Si possible, faire changer l’état du capteur et vérifier que la mesure bascule")];
-    S_("Ce qui est bon (valeurs normales)").texte="Contact fermé : quelques ohms au plus. Contact ouvert : circuit ouvert (OL). La mesure doit basculer quand l’état du capteur change.";
-    S_("Remise en état et essai").texte="Rebrancher, resserrer, faire un essai de démarrage."}
+  else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
+    S_("Commentaire").texte="Texte d’exemple : décrire ici le contrôle et le remplacement de l’entrée, puis ajouter les photos en dessous."}
   else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";
     S_("Matériel").texte="Multimètre, pince ampèremétrique, ordinateur de paramétrage";
     f.sections.find(s=>s.type==="etapes").items=[st("Contrôles visuels : niveaux, serrages, câblage"),st("Paramétrage de l’automate"),st("Démarrage à vide, contrôle tension et fréquence"),st("Essai en charge et essai de basculement")];
