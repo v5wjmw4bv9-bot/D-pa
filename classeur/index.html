@@ -130,7 +130,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 <main id="sheet" style="display:none"></main>
 <button class="fab p" id="fab" onclick="openOv('tpl')">+ Nouvelle fiche</button>
 
-<div id="tpl" class="ov"><div class="box"><h2>Nouvelle fiche</h2><p class="mut">Choisis un modèle de départ. Tu pourras tout modifier. « 👁 Exemple » montre une fiche fictive déjà remplie.</p><div id="tplbtns"></div><div class="acts"><button onclick="closeOv('tpl')">Annuler</button></div></div></div>
+<div id="tpl" class="ov"><div class="box"><h2>Nouvelle fiche</h2><p class="mut">Choisis un modèle de départ. Tu pourras tout modifier. « 👁 Exemple » montre le PDF d’une fiche fictive déjà remplie.</p><div id="tplbtns"></div><div class="acts"><button onclick="closeOv('tpl')">Annuler</button></div></div></div>
 <div id="addsec" class="ov"><div class="box"><h2>Ajouter une rubrique</h2><div id="secbtns"></div><div class="acts"><button onclick="closeOv('addsec')">Annuler</button></div></div></div>
 
 <div id="ed" class="ov"><div class="box">
@@ -304,7 +304,7 @@ const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],file
 const TICO={vierge:"📄",depannage:"🔧",pas:"🔎",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button>${k==="vierge"?"":`<button class="ex" onclick="exView('${k}')" aria-label="Voir un exemple">👁 Exemple</button>`}</div>`).join("");tplThumbs()}
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button>${k==="vierge"?"":`<button class="ex" onclick="exPdfK('${k}')" aria-label="Voir un exemple">👁 Exemple</button>`}</div>`).join("");tplThumbs()}
 let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
@@ -1231,6 +1231,8 @@ function exOf(k){
   if(!f.titre)f.titre=EXN+(MODELES[k].titre||MODELES[k].nom);
   else if(!f.titre.startsWith(EXN))f.titre=EXN+f.titre;
   return f}
+/* Bouton « Exemple » : ouvre directement le PDF de l'exemple (rien n'est enregistré) */
+async function exPdfK(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
 let EXK=null;
 function exView(k){EXK=k;PREF=exOf(k);closeOv("tpl");
   $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="exClose()">← Retour aux modèles</button></div>
