@@ -680,9 +680,9 @@ async function edSave(){
 
 /* ---------- 7. PHOTOS ANNOTÉES : flèche, cercle, numéro, légende ---------- */
 let A=null;
-function drawShapes(ctx,shapes,w){
+function drawShapes(ctx,shapes,w,nl){
   const lw=Math.max(3,w/150),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
-  for(const s of shapes){
+  for(const s of shapes){if(s.c&&!nl)cmt(ctx,s,w,lw,fs);
     ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;
     if(s.t==="a"){
       ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
@@ -702,6 +702,12 @@ function drawShapes(ctx,shapes,w){
     }
   }
 }
+/* Commentaire d'une zone entourée : flèche qui part du bord de la photo (côté le plus proche) et touche la zone, texte au bout */
+function cmt(ctx,s,w,lw,fs){const H=ctx.canvas.height*(w/ctx.canvas.width)||ctx.canvas.height,R=s.t==="c"?s.r:s.rx,right=s.x<w/2,ax=right?s.x+R:s.x-R,ay=s.y;
+  ctx.font="bold "+fs+"px -apple-system,sans-serif";const tw=Math.min(ctx.measureText(s.c).width,w*.45),ex=right?w-tw-fs*.6:tw+fs*.6,ty=Math.max(fs*1.2,Math.min(ay,H-fs*.4));
+  ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(ex,ty);ctx.lineTo(ax,ay);ctx.stroke();
+  const g=Math.atan2(ay-ty,ax-ex),h=lw*4;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-h*Math.cos(g-.45),ay-h*Math.sin(g-.45));ctx.lineTo(ax-h*Math.cos(g+.45),ay-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
+  const tx=right?w-tw-fs*.3:fs*.3;ctx.textBaseline="middle";ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.c,tx,ty,w*.45);ctx.fillStyle="#ef4444";ctx.fillText(s.c,tx,ty,w*.45);ctx.textBaseline="alphabetic"}
 /* « Entourer » : le tracé à main levée devient un rond ou un rectangle propre, selon sa forme */
 function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
   const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;let eE=0,eR=0;
@@ -715,7 +721,7 @@ async function annOpen(i,j,m){
   im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
   im.src=u;
 }
-function annOk(){if(!A)return;if(A.pend){A.pend.s=$("#ct").value.trim();if(!A.pend.s)A.shapes.splice(A.shapes.indexOf(A.pend),1);A.pend=null}$("#cm").style.display="none";annDraw()}
+function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(A.pend.t==="t"){A.pend.s=v;if(!v)A.shapes.splice(A.shapes.indexOf(A.pend),1)}else{if(v)A.pend.c=v;else delete A.pend.c}A.pend=null;$("#ct").placeholder="Légende (ex : repère 1)"}$("#cm").style.display="none";annDraw()}
 function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
 async function annClose(save){
   if(A&&save){
@@ -741,8 +747,9 @@ async function annClose(save){
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
     if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
-    if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60)A.shapes.push(c);annDraw();return}
-    if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25)A.shapes.push(s);annDraw()};
+    const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
+    if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
+    if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25){A.shapes.push(s);if(s.t==="c")ask(s)}annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();
 
@@ -1180,15 +1187,15 @@ async function toPdf(){
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
   /* Photo dans le PDF : les légendes sont sorties de la photo et écrites à droite, reliées par une flèche à la zone entourée */
   const pic=async x=>{
-    const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s);let d,m,labs=[];
-    if(L.length){const r0=await DB.get("fichiers",x.fid);if(r0){
+    const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[];
+    if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
       if(im){const W0=im.width,H0=im.height,sc=Math.min(1,1600/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
-        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0);
+        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
         d=c.toDataURL("image/jpeg",.7);m={w:W0,h:H0};const fs=W0/22;
         labs=L.map(t=>{let best=null,bd=1e18;O.forEach(q=>{const cx=q.t==="a"?q.x2:q.t==="f"?q.pts[0].x:q.x,cy=q.t==="a"?q.y2:q.t==="f"?q.pts[0].y:q.y,dd=Math.hypot(cx-t.x,cy-t.y);if(dd<bd){bd=dd;best=q}});
           let ax=t.x,ay=t.y-fs/3;if(best){const q=best;if(q.t==="a"){ax=q.x2;ay=q.y2}else if(q.t==="f"){ax=Math.max(...q.pts.map(p=>p.x));ay=q.pts[0].y}else{ax=q.x+(q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx);ay=q.y}}
-          return {s:t.s,ax:Math.min(ax,W0),ay:Math.max(0,Math.min(ay,H0))}}).sort((p,q)=>p.ay-q.ay)}}}
+          return {s:t.s,ax:Math.min(ax,W0),ay:Math.max(0,Math.min(ay,H0))}}).concat(Z.map(q=>({s:q.c,ax:Math.min(W0,q.x+(q.t==="c"?q.r:q.rx)),ay:Math.max(0,Math.min(q.y,H0))}))).sort((p,q)=>p.ay-q.ay)}}}
     if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return;d=await toData(r.blob);m=await imgSize(d)}
     const k=Math.min(80/m.w,60/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.6);
