@@ -1178,7 +1178,25 @@ async function toPdf(){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=cp?10:land?12:16,TW=cp?190:land?273:178,PB=cp?286:land?196:282;let y=M;
   const need=h=>{if(y+h>PB){doc.addPage();y=M}};
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
-  const pic=async x=>{const r=await DB.get("fichiers",x.rid);if(!r)return;const d=await toData(r.blob),m=await imgSize(d),k=Math.min(80/m.w,60/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);y+=h+5};
+  /* Photo dans le PDF : les légendes sont sorties de la photo et écrites à droite, reliées par une flèche à la zone entourée */
+  const pic=async x=>{
+    const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s);let d,m,labs=[];
+    if(L.length){const r0=await DB.get("fichiers",x.fid);if(r0){
+      const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,1600/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0);
+        d=c.toDataURL("image/jpeg",.7);m={w:W0,h:H0};const fs=W0/22;
+        labs=L.map(t=>{let best=null,bd=1e18;O.forEach(q=>{const cx=q.t==="a"?q.x2:q.t==="f"?q.pts[0].x:q.x,cy=q.t==="a"?q.y2:q.t==="f"?q.pts[0].y:q.y,dd=Math.hypot(cx-t.x,cy-t.y);if(dd<bd){bd=dd;best=q}});
+          let ax=t.x,ay=t.y-fs/3;if(best){const q=best;if(q.t==="a"){ax=q.x2;ay=q.y2}else if(q.t==="f"){ax=Math.max(...q.pts.map(p=>p.x));ay=q.pts[0].y}else{ax=q.x+(q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx);ay=q.y}}
+          return {s:t.s,ax:Math.min(ax,W0),ay:Math.max(0,Math.min(ay,H0))}}).sort((p,q)=>p.ay-q.ay)}}}
+    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return;d=await toData(r.blob);m=await imgSize(d)}
+    const k=Math.min(80/m.w,60/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
+    if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.6);
+      labs.forEach(l=>{const px=M+l.ax*k,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
+        doc.line(tx-2,ty,px+1.5,py);const g=Math.atan2(py-ty,px+1.5-(tx-2)),hh=2.6;doc.triangle(px+1.5,py,px+1.5-hh*Math.cos(g-.45),py-hh*Math.sin(g-.45),px+1.5-hh*Math.cos(g+.45),py-hh*Math.sin(g+.45),"F");
+        doc.setTextColor(0,0,0);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});
+      doc.setLineWidth(.2);doc.setDrawColor(0);doc.setTextColor(0,0,0);doc.setFont("helvetica","normal")}
+    y+=h+5};
   const WP=cp?[20,20,24,30,30,20,24]:[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=cp?[32,22,20,20,22,20,20]:[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
