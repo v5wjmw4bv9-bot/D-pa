@@ -674,7 +674,9 @@ async function edSave(){
   if(!E.titre.trim()){toast("Indique un titre.");return}
   E.titre=E.titre.trim();E.updatedAt=Date.now();E.createdAt=E.createdAt||E.updatedAt;
   try{await DB.put("fiches",E);await dropDraft();await load();await setDirty(true);closeOv("ed");
-    if(S.cur&&same(S.cur,E.id))renderSheet();else openSheet(E.id);toast("Fiche enregistrée.")}
+    if(S.cur&&same(S.cur,E.id))renderSheet();else openSheet(E.id);toast("Fiche enregistrée.");
+    /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
+    if(window.jspdf)try{await quickPdf()}catch(e){quickEnd()}}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
 }
 
