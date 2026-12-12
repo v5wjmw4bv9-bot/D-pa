@@ -280,7 +280,6 @@ const STAGCOLS=[["nom","Nom",""],["prenom","Prénom",""],["soc","Société",""],
 const STAG2COLS=[["nom","Nom",""],["prenom","Prénom",""],["sig","Signature","sig"],["mat","Matin","cb"],["apm","Après-midi","cb"]];
 const ISOCOLS=[["circ","Circuit testé",""],["ut","Tension d’essai (V DC)","n"],["val","Isolement à 1 min (MΩ)","n"],["val10","Isolement à 10 min (MΩ)","n"],["ip","IP (10 min / 1 min)","n"],["seuil","Seuil min.",""],["res","Résultat","ok"]];
 const ISOROWS=[["Stator principal : Phase U / Masse (V+W à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Stator principal : Phase V / Masse (U+W à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Stator principal : Phase W / Masse (U+V à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Rotor principal (roue polaire) / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Stator d’excitation / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Rotor d’excitation / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["PMG (si équipé) / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Résistance de réchauffage / Masse","> 1 MΩ"]];
-const ISOOBS="Contrôle d’isolement réalisé hors tension à 500 V DC selon préconisations Leroy-Somer (AVR débranché et diodes court-circuitées). Les valeurs relevées sont conformes et autorisent la mise en service.";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];
 const fval=(kd,v)=>kd==="cb"?(v?"Oui":""):kd==="rc"?((PVR.find(x=>x[0]===v)||[,""])[1]):kd==="d"&&v?new Date(v+"T12:00").toLocaleDateString("fr-FR"):v;
@@ -436,13 +435,13 @@ const ALLC="__clients__";
 const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
 const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
-(()=>{let T=null,D=null,sy=0,grab=0,moved=false,justDragged=false;
+(()=>{let T=null,D=null,sy=0,grab=0,justDragged=false;
   const list=()=>document.getElementById("flds");
   const stop=()=>{clearTimeout(T);T=null};
-  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c)return;sy=e.clientY;moved=false;stop();
+  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c)return;sy=e.clientY;stop();
     T=setTimeout(()=>{T=null;D=c;grab=sy-c.getBoundingClientRect().top;c.classList.add("drag");c.style.transform="scale(1.03)";const u=document.getElementById("fup");if(u){u.style.display="block"}if(navigator.vibrate)navigator.vibrate(15)},450)});
   let TG=null;const tgt=o=>{if(TG===o)return;if(TG)TG.classList.remove("tgt");TG=o;if(o)o.classList.add("tgt")};
-  document.addEventListener("pointermove",e=>{if(T&&Math.abs(e.clientY-sy)>8)stop();if(!D)return;moved=true;
+  document.addEventListener("pointermove",e=>{if(T&&Math.abs(e.clientY-sy)>8)stop();if(!D)return;
     const L=list();if(!L)return;const others=[...L.children].filter(x=>x!==D);
     const u=document.getElementById("fup");if(u){const r=u.getBoundingClientRect();if(e.clientY>=r.top&&e.clientY<=r.bottom){tgt(u);D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`;return}}
     const ov=others.find(o=>{const r=o.getBoundingClientRect();return e.clientY>r.top+r.height*.25&&e.clientY<r.bottom-r.height*.25});
@@ -475,7 +474,7 @@ const openKey=k=>{if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAut
 const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
 const goUp=k=>{const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
 const upLbl=k=>{const p=par(k);return "← "+(p?esc(keyName(p)):"Accueil")};
-function buildFD(base,want){FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
+function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>{const d=sub(k);return [n||!d?`${n} fiche${n>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")};
   if(nc||sub("c")){const d=sub("c");FD.push(["c",`<div class="card fold" data-key="c" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${[nc?`${nc} client${nc>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")}</small></h2></div>`])}
   AUTO.forEach((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;if(n||sub("a:"+a[0]))FD.push(["a:"+a[0],`<div class="card fold" data-key="${esc("a:"+a[0])}" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${cnt(n,"a:"+a[0])}</small></h2></div>`])});
@@ -1394,18 +1393,6 @@ function exOf(k){
   return f}
 /* Bouton « Exemple » : ouvre directement le PDF de l'exemple (rien n'est enregistré) */
 async function exPdfK(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
-let EXK=null;
-function exView(k){EXK=k;PREF=exOf(k);closeOv("tpl");
-  $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="exClose()">← Retour aux modèles</button></div>
-  <div class="wb attention"><b>EXEMPLE FICTIF</b> · Pour voir à quoi ressemble ce modèle. Rien n’est enregistré dans ton classeur.</div>
-  <div class="sheet"><h1>${esc(PREF.titre)}</h1>${PREF.categorie?`<span class="tag">${esc(PREF.categorie)}</span> `:""}${MODELES[k].noEquip?"":tagsHtml(PREF)}${PREF.sections.map(secView).join("")}</div>
-  <div class="acts"><button class="p" onclick="exPdf()">Voir le PDF de l’exemple</button></div>
-  <div class="acts"><button onclick="exUse(0)">Nouvelle fiche vide</button><button onclick="exUse(1)">Partir de cet exemple</button></div>`;
-  $("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
-function exClose(){PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();openOv("tpl")}
-async function exPdf(){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}const k=EXK;PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PDFV=false;PREF=EXK?exOf(EXK):null}}
-function exUse(fromEx){const k=EXK;PREF=null;EXK=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome();
-  if(fromEx){E=exOf(k);E.titre=E.titre.replace(EXN,"");E.id=uid();E.createdAt=Date.now();E.sections.forEach(s=>s.id=uid());prefill(E,1)}else{E=modelOf(k);prefill(E)}orgPrep(k).then(edOpen)}
 async function demo(){
   const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
   f.sections[0].texte="Ceci est une fiche d’exemple, entièrement fictive. Elle ne contient aucune information technique.";
