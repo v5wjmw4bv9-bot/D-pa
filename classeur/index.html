@@ -75,7 +75,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .chip{white-space:nowrap;padding:6px 14px;border-radius:20px;font-size:.9rem}
 .chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .card{cursor:pointer}
-.fold{border-left-color:var(--mut)}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
+.fold{border-left-color:var(--mut);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.fold.drag{position:relative;z-index:20;transform-origin:center;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:.95;transition:none}#flds .fold{transition:transform .12s}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
 .dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}
 [data-cl]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
@@ -237,7 +237,7 @@ function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{i
 async function load(){
   S.fiches=(await DB.all("fiches")).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
-  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};
+  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];
   for(const k of ["nature","automate","moteur","dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
     S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
@@ -435,6 +435,27 @@ const ALLC="__clients__";
 /* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
 const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
 const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
+/* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
+(()=>{let T=null,D=null,sy=0,grab=0,moved=false,justDragged=false;
+  const list=()=>document.getElementById("flds");
+  const stop=()=>{clearTimeout(T);T=null};
+  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c)return;sy=e.clientY;moved=false;stop();
+    T=setTimeout(()=>{T=null;D=c;grab=sy-c.getBoundingClientRect().top;c.classList.add("drag");c.style.transform="scale(1.03)";if(navigator.vibrate)navigator.vibrate(15)},450)});
+  document.addEventListener("pointermove",e=>{if(T&&Math.abs(e.clientY-sy)>8)stop();if(!D)return;moved=true;
+    const L=list();if(!L)return;const others=[...L.children].filter(x=>x!==D);
+    for(const o of others){const r=o.getBoundingClientRect(),mid=r.top+r.height/2;
+      if(e.clientY<mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_FOLLOWING){L.insertBefore(D,o);break}
+      if(e.clientY>mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_PRECEDING){L.insertBefore(D,o.nextSibling)}}
+    D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`});
+  const end=async()=>{stop();if(!D)return;const c=D;D=null;c.classList.remove("drag");c.style.transform="";justDragged=true;setTimeout(()=>justDragged=false,400);
+    const L=list();if(!L)return;S.listes.ordre=[...L.children].map(x=>x.dataset.key);
+    try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}catch(e){toast("Échec de l’enregistrement de l’ordre.")}};
+  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+  /* pendant le déplacement : pas de défilement de la page */
+  document.addEventListener("touchmove",e=>{if(D||T)if(D)e.preventDefault()},{passive:false});
+  document.addEventListener("click",e=>{if(justDragged&&e.target.closest&&e.target.closest("#flds")){e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
+})();
 const openAuto=i=>{S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
@@ -454,6 +475,7 @@ async function dirRen(i){
   if(S.listes.dossier.some((x,j)=>j!==i&&norm(x)===norm(v))){toast("Ce nom est déjà pris.");return}
   try{for(const f of S.fiches)if(f.dossier===old){f.dossier=v;await DB.put("fiches",f)}
     S.listes.dossier[i]=v;S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));if(S.pd===old)S.pd=v;
+    if(S.listes.ordre){const j=S.listes.ordre.indexOf("d:"+old);if(j>=0)S.listes.ordre[j]="d:"+v}
     await dirsSave();toast("Dossier renommé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
@@ -504,9 +526,12 @@ function renderHome(){
     el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
   const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!(autoOf(f)&&!S.cat));
   if(S.client!==ALLC){
-    el.innerHTML=(keys.length?`<div class="card fold" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`:"")
-      +AUTO.map((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;return n?`<div class="card fold" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`:""}).join("")
-      +PD.map((v,i)=>{const n=base.filter(f=>f.dossier===v).length;return `<div class="card fold" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`}).join("")
+    /* Dossiers de l'accueil, dans l'ordre choisi par appui long + glisser */
+    const FD=[];if(keys.length)FD.push(["c",`<div class="card fold" data-key="c" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${keys.length} client${keys.length>1?"s":""}</small></h2></div>`]);
+    AUTO.forEach((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;if(n)FD.push(["a:"+a[0],`<div class="card fold" data-key="${esc("a:"+a[0])}" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`])});
+    PD.forEach((v,i)=>{const n=base.filter(f=>f.dossier===v).length;FD.push(["d:"+v,`<div class="card fold" data-key="${esc("d:"+v)}" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${n} fiche${n>1?"s":""}</small></h2></div>`])});
+    const O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i};FD.forEach((x,i)=>x.i=i);FD.sort((a,b)=>pos(a[0])-pos(b[0])||a.i-b.i);
+    el.innerHTML=`<div id="flds">${FD.map(x=>x[1]).join("")}</div>`
       +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
       +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
   el.innerHTML=`<div class="dh"><button onclick="openClient(null)">← Accueil</button><h2>📁 Clients</h2></div>`+keys.map(k=>`<div class="card fold" data-cl="${esc(k)}" onclick="openClient(this.dataset.cl)"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
