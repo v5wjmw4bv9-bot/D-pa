@@ -1178,7 +1178,7 @@ async function toPdf(){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=cp?10:land?12:16,TW=cp?190:land?273:178,PB=cp?286:land?196:282;let y=M;
   const need=h=>{if(y+h>PB){doc.addPage();y=M}};
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
-  const pic=async x=>{const r=await DB.get("fichiers",x.rid);if(!r)return;const d=await toData(r.blob),m=await imgSize(d),w=Math.min(TW,110),h=w*m.h/m.w;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);y+=h+5};
+  const pic=async x=>{const r=await DB.get("fichiers",x.rid);if(!r)return;const d=await toData(r.blob),m=await imgSize(d),k=Math.min(80/m.w,60/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);y+=h+5};
   const WP=cp?[20,20,24,30,30,20,24]:[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=cp?[32,22,20,20,22,20,20]:[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
