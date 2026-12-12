@@ -334,7 +334,7 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
 /* Procédures de contrôle : rangées par organe. Les dossiers sont créés s'ils n'existent pas,
    et la fiche prend le dossier ouvert à l'accueil. */
-const ORGANES=["Moteur","Carburant (gasoil)","Alternateur","Armoire / automate","Batteries et charge"];
+const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
 async function orgPrep(k){if(k!=="procedure"||!E)return;
   const L=S.listes.dossier,add=ORGANES.filter(o=>!L.some(x=>norm(x)===norm(o)));
   if(add.length){L.push(...add);L.sort((a,b)=>a.localeCompare(b,"fr"));try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){}}
@@ -623,7 +623,7 @@ function secEditor(s,i){
 }
 function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, carburant…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
+  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="Titre de la fiche" spellcheck="true" autocorrect="on" lang="fr">
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
