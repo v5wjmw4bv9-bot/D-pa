@@ -125,18 +125,17 @@ async function isoPdf(f){
   await dl(pdfName(f),doc.output("blob"));
 }
 async function presPdf(f){
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=12,TW=186,FOOT=268;let y=12;
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=12,TW=186,FOOT=284;let y=12;
   const D=Object.assign({},...f.sections.map(s=>s.data||{})),st=f.sections.find(s=>s.form==="stag"),T=t=>String(t==null?"":t).replace(/[’‘]/g,"'");
   const R=st?st.rows.filter(r=>r.nom||r.prenom||r.soc||r.fonc||r.sig):[];while(R.length<12)R.push({});
   const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0)};
   const txt=(t,x,yy,sz,b,o)=>{font(b,sz);doc.text(T(t),x,yy,o||{})};
   const cut=(t,w,sz,b)=>{font(b,sz);return doc.splitTextToSize(T(t),w)[0]||""};
   doc.setDrawColor(60);doc.setLineWidth(.3);
-  // 1. bandeau (même style que l'essai sur banc de charge)
-  const HC=[44,TW-88,44],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
-  font(true,16);doc.setTextColor(37,99,235);brand(doc,M+5,y+HH/2+2);
-  txt("FEUILLE D'ÉMARGEMENT",M+HC[0]+HC[1]/2,y+HH/2+2,14,true,{align:"center"});
-  txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,10.5,true,{align:"center"});
+  // 1. bandeau : titre + date (sans logo)
+  const HC=[TW-50,50],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
+  txt("FEUILLE D'ÉMARGEMENT",M+HC[0]/2,y+HH/2+2,14,true,{align:"center"});
+  txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]/2,y+HH/2+1.5,10.5,true,{align:"center"});
   y+=HH+4;
   // 2. blocs Client / Formation
   const half=TW/2,lh=5.2,bh=3*lh+5,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]];
@@ -147,28 +146,21 @@ async function presPdf(f){
   font(false,10);doc.splitTextToSize(T(D.formation),half-6).slice(0,3).forEach((l,k)=>txt(l,M+half+3,y+5.5+k*lh,10));
   y+=bh;
   // 3. liste des stagiaires
-  const COLS=["Nom","Prénom","Société","Fonction","Signature"],CW=[36,32,40,36,42],RH=12,TH=8;
+  const COLS=["Nom Prénom","Société","Fonction","Signature"],CW=[58,40,42,46],RH=12,TH=8;
   const head=()=>{let xx=M;COLS.forEach((t,c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,CW[c],TH,"FD");txt(t,xx+CW[c]/2,y+5.4,9.5,true,{align:"center"});xx+=CW[c]});y+=TH};
   y+=7;txt("Liste des stagiaires",M,y,11,true);y+=2.2;head();
   for(const r of R){if(y+RH>FOOT){doc.addPage();y=12;head()}
-    let xx=M;[r.nom,r.prenom,r.soc,r.fonc,r.sig].forEach((v,c)=>{doc.setDrawColor(60);doc.rect(xx,y,CW[c],RH);
-      if(c<4&&v){font(false,9.5);const a=doc.splitTextToSize(T(v),CW[c]-3).slice(0,2);a.forEach((l,k)=>txt(l,xx+1.8,y+RH/2+1.2-(a.length-1)*1.9+k*3.8,9.5))}
-      if(c===4&&v){const h=RH-2,ww=Math.min(CW[c]-3,h*800/300);doc.addImage(v,"PNG",xx+(CW[c]-ww)/2,y+1,ww,h)}
+    let xx=M;[[r.nom,r.prenom].filter(Boolean).join(" "),r.soc,r.fonc,r.sig].forEach((v,c)=>{doc.setDrawColor(60);doc.rect(xx,y,CW[c],RH);
+      if(c<3&&v){font(false,9.5);const a=doc.splitTextToSize(T(v),CW[c]-3).slice(0,2);a.forEach((l,k)=>txt(l,xx+1.8,y+RH/2+1.2-(a.length-1)*1.9+k*3.8,9.5))}
+      if(c===3&&v){const h=RH-2,ww=Math.min(CW[c]-3,h*800/300);doc.addImage(v,"PNG",xx+(CW[c]-ww)/2,y+1,ww,h)}
       xx+=CW[c]});y+=RH}
   // 4. signature du formateur (bloc indivisible)
   const SW=TW*.46,SH=22;if(y+9+SH+4>FOOT){doc.addPage();y=12}
   y+=9;txt("Signature du formateur :"+(D.formateur?" "+D.formateur:""),M,y,10,true);doc.setDrawColor(60);doc.rect(M,y+2.5,SW,SH);
   if(D.sigF){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(D.sigF,"PNG",M+(SW-iw)/2,y+3.5,iw,ih)}
-  // pied de page légal + numéros
+  // numéros de page (pas de pied de page société)
   const NP=doc.internal.getNumberOfPages();
-  for(let n=1;n<=NP;n++){doc.setPage(n);const fy=274;
-    doc.setDrawColor(37,99,235);doc.setLineWidth(.2);doc.line(10,fy-1,72,fy-1);doc.line(138,fy-1,200,fy-1);
-    doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(37,99,235);doc.text("REHLKO - SDMO Industries",105,fy,{align:"center"});
-    doc.setFontSize(6);doc.setTextColor(60,60,60);
-    ["Agence de Méry/Oise : Z.A. des Bosquets – 44 Chemin des Bœufs 95 430 Méry sur Oise – Courriel : franconville@kohler.com",
-     "Headquarters / Siège social : 270 rue de Kerervern – 29490 Guipavas - Tel. + 33 (0)2 98 41 41 41",
-     "SDMO Industries CS 40047 – 29801 Brest Cedex 9 – France - SAS au capital de 17 066 520 € - R.C.S. Brest 548 202 985 – N° TVA Intracommunautaire : FR60548202985"].forEach((l,k)=>doc.text(l,105,fy+4+k*3,{align:"center"}));
-    doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,292,{align:"center"})}
+  for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,292,{align:"center"})}
   doc.setTextColor(0,0,0);
   await dl(pdfName(f),doc.output("blob"));
 }
