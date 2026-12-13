@@ -138,7 +138,8 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 <div id="ed" class="ov"><div class="box">
   <div class="fh"><h2>Fiche</h2></div>
   <div id="edbody"></div>
-  <div class="acts"><button onclick="edCancel(this)">Annuler</button><button class="p" onclick="edSave()">Enregistrer</button></div>
+  <div class="acts"><button onclick="edCancel(this)">Retour</button><button class="p" onclick="edSave()">Enregistrer</button></div>
+  <div class="acts" id="edx" style="display:none"><button onclick="edDup()">Dupliquer la fiche</button><button class="d" onclick="edDel(this)">Supprimer la fiche</button></div>
 </div></div>
 <div id="isoproc" class="ov"><div class="box"><div id="isoprocbody"></div><div class="acts"><button class="p" onclick="closeOv('isoproc')">Fermer</button></div></div></div>
 
@@ -188,7 +189,7 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>
 <div id="toast"></div>
 <div id="clsave" class="ov" onclick="if(event.target===this)clSaveClose()"><div class="box"><h2 id="clst"></h2><p class="mut" id="clsm"></p><div class="acts"><button class="p" id="clsb" onclick="clSaveGo()" disabled>Enregistrer</button><button onclick="clSaveClose()">Annuler</button></div></div></div>
-<div id="pv" class="ov"><div class="box"><div class="fh"><h2>Aperçu PDF</h2><button onclick="pdfSave()">Enregistrer</button><button class="p" onclick="pdfClose()">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px"><button onclick="pvFiche()">Voir la fiche</button><button onclick="pvEdit()">Modifier</button></div><div class="acts" id="pvs" style="display:none;margin:0 0 10px"><p class="mut" style="margin:0">Lisez le document en entier, puis appuyez sur « J’ai lu, je signe » en bas.</p></div><div id="pvpages"></div><div class="acts" id="pvs2" style="display:none"><button onclick="pdfClose()">Retour</button><button class="p" onclick="sigPvGo()">✍ J’ai lu, je signe</button></div></div></div>
+<div id="pv" class="ov"><div class="box"><div class="fh"><button id="pvEd" onclick="pvEdit()" style="display:none">Modifier</button><button onclick="pdfSave()">Envoyer</button><button class="p" onclick="pdfClose()" style="margin-left:auto">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px;flex-wrap:wrap"></div><div class="acts" id="pvs" style="display:none;margin:0 0 10px"><p class="mut" style="margin:0">Lisez le document en entier, puis appuyez sur « J’ai lu, je signe » en bas.</p></div><div id="pvpages"></div><div class="acts" id="pvs2" style="display:none"><button onclick="pdfClose()">Retour</button><button class="p" onclick="sigPvGo()">✍ J’ai lu, je signe</button></div></div></div>
 
 <script>
 // Symbole Rehlko placé à gauche du mot REHLKO dans les en-têtes PDF
@@ -345,15 +346,23 @@ async function useModel(k){E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl
 const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
 /* Dossiers automatiques : un dossier par automate (📁) et par moteur (⚙️), d'après les menus de la fiche */
 const setDir=i=>{S.dir=i?DIRS[i-1]:null;renderHome()};
-function openFromList(id){S.back=[];openSheet(id);const f=cur();if(f&&signedOf(f))quickPdf()}
+function openFromList(id){S.back=[];openFiche(id)}
 /* Fiche signée (verte) : on ouvre directement l'aperçu PDF, recréé à la volée (rien n'est stocké) */
 let QUICK=false;
-async function quickPdf(){QUICK=true;$("#pvq").style.display="flex";await viewPdf();if(!$("#pv").classList.contains("on"))quickEnd()}
-function quickEnd(){QUICK=false;$("#pvq").style.display="none"}
-function pvFiche(){quickEnd();pdfClose()}
-function pvEdit(){quickEnd();pdfClose();editSheet()}
+/* Une fiche s'ouvre directement en PDF : en haut Modifier · Envoyer · Fermer,
+   en dessous les procédures liées et les documents joints. Sans module PDF (hors connexion), affichage simple de la fiche. */
+async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
+  if(!window.jspdf){openSheet(id);toast("PDF indisponible hors connexion : affichage simple.");return}
+  QUICK=true;$("#pvEd").style.display="";
+  const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
+  f.sections.forEach(s=>{(s.items||[]).forEach(x=>addP(x.proc));(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
+  $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
+  try{await viewPdf()}catch(e){}if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
+const quickPdf=()=>openFiche(S.cur);
+function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
+function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
-function goProc(id){if(S.cur)S.back.push(S.cur);openSheet(id)}
+function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
@@ -594,24 +603,31 @@ async function docDl(fid){const r=await DB.get("fichiers",fid);if(r)await dl(r.n
 let armed=null;
 async function delSheet(btn){
   const id=S.cur;if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
-  armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);closeSheet();toast("Fiche supprimée.");
+  armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
 const cloneFile=async id=>{const r=await DB.get("fichiers",id),n=uid();await DB.put("fichiers",{...r,id:n});return n};
 async function dupSheet(){
   const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
   for(const s of c.sections){s.id=uid();for(const x of s.files.concat(...s.items.map(it=>it.files))){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a}}
-  await DB.put("fiches",c);await load();await setDirty(true);openSheet(c.id);toast("Fiche dupliquée.");
+  await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();
 }
 
 /* ---------- 6. ÉDITEUR : rubriques libres ---------- */
 let adding=null;
-function edOpen(){adding=null;edOn=true;edHtml();openOv("ed")}
+let E0="";
+function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
 async function dropDraft(){edOn=false;draftSnap="";try{await DB.del("meta","draft")}catch(e){}}
 let cArm=0;
-function edCancel(btn){if(btn&&!cArm){cArm=1;btn.textContent="Effacer la fiche ?";setTimeout(()=>{if(cArm){cArm=0;btn.textContent="Annuler"}},3000);return}cArm=0;if(btn)btn.textContent="Annuler";dropDraft();closeOv("ed")}
+/* Retour : sans modification on ferme tout de suite ; sinon on demande « Effacer les modifications ? » */
+function edCancel(btn){const changed=E&&JSON.stringify(E)!==E0;
+  if(changed&&btn&&!cArm){cArm=1;btn.textContent="Effacer les modifications ?";setTimeout(()=>{if(cArm){cArm=0;btn.textContent="Retour"}},3000);return}
+  cArm=0;if(btn)btn.textContent="Retour";const id=E&&E.id;dropDraft();closeOv("ed");
+  if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
+async function edDup(){if(!E)return;S.cur=E.id;dropDraft();closeOv("ed");await dupSheet()}
+async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
 window.addEventListener("pagehide",saveDraft);
@@ -735,9 +751,9 @@ async function edSave(){
   const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
-    if(S.cur&&same(S.cur,E.id))renderSheet();else openSheet(E.id);toast("Fiche enregistrée.");
+    S.cur=E.id;toast("Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
-    if(window.jspdf)try{await quickPdf()}catch(e){quickEnd()}}
+    await openFiche(E.id)}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
 }
 
@@ -1446,7 +1462,9 @@ async function sigClient(i,done){
 /* ouvre le cadre de signature du client avec ses champs Nom / Prénom */
 function sigPvOpen(i){const D=E.sections[i].data||(E.sections[i].data={});sigOpen(i,"sigC");SG.pv=true;$("#sgnom").value=D.cnom||"";$("#sgpre").value=D.cpre||"";$("#sgn").style.display=""}
 function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigPvOpen(i)}
-function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}if(QUICK){quickEnd();closeOv("pv");closeSheet()}closeOv("pv");if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
+function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}const q=QUICK;if(q)quickEnd();closeOv("pv");
+  if(q){let back=null;while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){back=b;break}}
+    if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML="";if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
 async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
 
 
@@ -1455,7 +1473,7 @@ async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
   try{db=await openDb();await load();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);const sz=await DB.get("meta","snooze").catch(()=>null);S.snooze=!!(sz&&sz.v);await cleanup();
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null}
   renderHome();
-  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen();toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
+  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen(true);toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
   if(db&&!(S.fiches&&S.fiches.length))openOv("restore");
 })();
 

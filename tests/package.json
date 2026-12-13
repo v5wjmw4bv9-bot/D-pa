@@ -1,0 +1,8 @@
+{
+  "name": "classeur-controle",
+  "private": true,
+  "description": "Contrôle rapide du classeur : erreurs de code + test des fonctions principales",
+  "type": "module",
+  "scripts": { "check": "node check.mjs" },
+  "devDependencies": { "eslint": "10.1.0", "playwright": "1.63.0" }
+}

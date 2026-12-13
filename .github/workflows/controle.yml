@@ -1,0 +1,20 @@
+name: Contrôle du classeur
+# Lance le contrôle rapide à chaque envoi sur GitHub.
+# En cas d'erreur, GitHub envoie un e-mail (réglage par défaut des notifications Actions).
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les outils
+        working-directory: tests
+        run: npm install && npx playwright install --with-deps chromium
+      - name: Contrôle rapide
+        working-directory: tests
+        run: node check.mjs

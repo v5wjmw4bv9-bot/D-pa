@@ -1,0 +1,138 @@
+// Contrôle rapide du classeur (classeur/index.html)
+// 1) recherche d'erreurs dans tout le JavaScript (ESLint)
+// 2) test des fonctions principales dans un vrai navigateur (Chromium)
+// Lancer : cd tests && npm install && npx playwright install chromium && node check.mjs
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { ESLint } from "eslint";
+import { chromium } from "playwright";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const page = path.join(here, "..", "classeur", "index.html");
+const html = readFileSync(page, "utf8");
+let fails = 0;
+const ok = (cond, msg) => { console.log((cond ? "  ✔ " : "  ✘ ") + msg); if (!cond) fails++; };
+
+// ---------- 1. Erreurs de code ----------
+console.log("1. Recherche d'erreurs dans le code");
+const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n");
+const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
+  "TextEncoder TextDecoder DataView Uint8Array ArrayBuffer Node console location fetch alert confirm requestAnimationFrame getComputedStyle history " +
+  "localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
+  "DOMParser ResizeObserver MutationObserver getSelection Path2D createImageBitmap ImageData queueMicrotask AbortController HTMLCanvasElement")
+  .split(" ").map(k => [k, "readonly"]));
+const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: { languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: G },
+  rules: { "no-undef": "error", "no-redeclare": "error", "no-dupe-keys": "error", "no-const-assign": "error", "no-func-assign": "error",
+    "no-dupe-else-if": "error", "no-duplicate-case": "error", "no-unsafe-negation": "error", "valid-typeof": "error", "no-unreachable": "error" } } });
+const [res] = await eslint.lintText(js, { filePath: "classeur.js" });
+const errs = res.messages.filter(m => m.severity === 2);
+errs.forEach(m => console.log(`     ligne ${m.line} : ${m.message}`));
+ok(!res.messages.some(m => m.fatal) && errs.length === 0, `aucune erreur de code (${errs.length} trouvée(s))`);
+const ids = [...html.matchAll(/\sid="([^"$]+)"/g)].map(m => m[1]), dup = ids.filter((x, i) => ids.indexOf(x) !== i);
+ok(dup.length === 0, "aucun identifiant en double" + (dup.length ? " : " + dup.join(", ") : ""));
+
+// ---------- 2. Test dans le navigateur ----------
+console.log("2. Test des fonctions principales");
+// faux module PDF : enregistre les appels sans dessiner (pas besoin d'internet)
+const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
+  if(k==="splitTextToSize")return s=>String(s).split("\\n");if(k==="getTextWidth")return s=>String(s).length*2;
+  if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
+  if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
+  if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1};
+  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));return self}}});return self}};`;
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const pg = await browser.newPage({ viewport: { width: 400, height: 800 } });
+const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
+await pg.addInitScript(mock);
+// le vrai lecteur PDF (pdf.js) vient d'internet : on le remplace par un affichage vide
+await pg.route(/^https?:/, r => r.abort());
+await pg.goto("file://" + page); await pg.waitForTimeout(800);
+await pg.evaluate(() => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")));
+// showPdf a besoin de pdf.js (internet) : version de test qui ouvre juste la fenêtre
+await pg.evaluate(() => { window.showPdf = async (blob, name) => { PV = { blob, name }; openOv("pv") } });
+const wait = ms => pg.waitForTimeout(ms);
+const on = id => pg.evaluate(i => document.getElementById(i).classList.contains("on"), id);
+
+// PDF de tous les modèles
+const pdfs = await pg.evaluate(async () => { const out = [];
+  for (const k of Object.keys(MODELES)) for (const kind of ["vide", "exemple"]) { if (kind === "exemple" && k === "vierge") continue;
+    try { PREF = kind === "vide" ? modelOf(k) : exOf(k); CAP = []; await toPdf(); out.push([k + "/" + kind, CAP.length ? "" : "pas de PDF"]) }
+    catch (e) { out.push([k + "/" + kind, e.message]) } finally { CAP = null; PREF = null } }
+  return out });
+pdfs.forEach(([k, e]) => ok(!e, "PDF du modèle " + k + (e ? " : " + e : "")));
+
+// Photos annotées : 1 photo seule + 4 photos (3 côte à côte puis 1)
+const ph = await pg.evaluate(async () => {
+  const cv = document.createElement("canvas"); cv.width = 800; cv.height = 1000; const c = cv.getContext("2d"); c.fillStyle = "#456"; c.fillRect(0, 0, 800, 1000);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), ids = [];
+  for (let i = 0; i < 4; i++) { const id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob }); ids.push(id) }
+  const sh = [{ t: "r", x: 300, y: 400, rx: 80, ry: 60, c: "Entrée automate" }, { t: "t", x: 500, y: 700, s: "Légende" }, { t: "c", x: 600, y: 200, r: 50, c: "Borne" }];
+  const f = modelOf("procedure"); f.titre = "Test procédure"; f.automate = "APM 802";
+  f.sections[0].files = [{ fid: ids[0], rid: ids[0], shapes: sh }];
+  const p = f.sections.find(s => s.type === "photos") || f.sections[1]; p.files = ids.map(id => ({ fid: id, rid: id, shapes: sh }));
+  const c2 = document.createElement("canvas"); c2.width = 800; c2.height = 1000; drawShapes(c2.getContext("2d"), sh, 800);
+  await DB.put("fiches", f); await load(); S.cur = f.id; window.__imgs = []; CAP = []; await toPdf(); const n = CAP.length; CAP = null;
+  return { n, imgs: window.__imgs.length, rows: new Set(window.__imgs.slice(1, 4).map(a => Math.round(a[2]))).size, id: f.id } });
+ok(ph.n === 1 && ph.imgs === 5, "photos annotées dans le PDF (" + ph.imgs + " images)");
+ok(ph.rows === 1, "3 photos côte à côte sur une ligne");
+
+// Ouvrir une fiche => PDF, Modifier, Retour sans modification, Retour avec modification, Enregistrer
+await pg.evaluate(async () => { await setDirty(false) });
+await pg.evaluate(id => openFromList(id), ph.id); await wait(300);
+ok(await on("pv"), "une fiche s'ouvre directement en PDF");
+ok(await pg.evaluate(() => getComputedStyle(document.getElementById("pvEd")).display !== "none"), "bouton Modifier visible sur le PDF");
+await pg.evaluate(() => pvEdit()); await wait(200);
+ok(await on("ed"), "Modifier ouvre la fiche");
+await pg.evaluate(() => edCancel(document.querySelector("#ed .acts button"))); await wait(300);
+ok(!(await on("ed")) && await on("pv"), "Retour sans modification : ferme directement et revient au PDF");
+await pg.evaluate(() => pvEdit()); await wait(200);
+await pg.evaluate(() => { E.titre = "Test modifié"; edCancel(document.querySelector("#ed .acts button")) }); await wait(100);
+ok(await on("ed") && (await pg.evaluate(() => document.querySelector("#ed .acts button").textContent)).includes("Effacer les modifications"), "Retour après modification : demande « Effacer les modifications ? »");
+await pg.evaluate(() => edCancel(document.querySelector("#ed .acts button"))); await wait(300);
+ok(!(await on("ed")) && (await pg.evaluate(id => S.fiches.find(f => f.id === id).titre, ph.id)) === "Test procédure", "les modifications effacées ne sont pas gardées");
+await pg.evaluate(() => pvEdit()); await wait(200);
+await pg.evaluate(async () => { await edSave() }); await wait(300);
+ok(await pg.evaluate(() => !S.dirty), "enregistrer sans rien changer : pas de bandeau Exporter");
+await pg.evaluate(() => pvEdit()); await wait(200);
+await pg.evaluate(async () => { E.titre = "Test procédure 2"; await edSave() }); await wait(300);
+ok(await on("pv") && await pg.evaluate(() => S.dirty && getComputedStyle(document.getElementById("nb")).display !== "none"), "enregistrer une modification : PDF ouvert + bandeau Exporter");
+await pg.evaluate(() => pdfClose()); await wait(200);
+ok(!(await on("pv")) && await pg.evaluate(() => getComputedStyle(document.getElementById("home")).display !== "none"), "Fermer revient à la liste");
+
+// Procédure liée depuis un dépannage
+const lk = await pg.evaluate(async id => { const d = modelOf("depannage"); d.titre = "Test dépannage"; const st = d.sections.find(s => s.type === "etapes");
+  if (st) st.items = [{ id: uid(), text: "Vérifier", files: [], proc: id }]; await DB.put("fiches", d); await load(); openFromList(d.id);
+  await new Promise(r => setTimeout(r, 300)); const has = !!st && document.querySelector("#pvq").innerText.includes("Test procédure");
+  if (has) { goProc(id); await new Promise(r => setTimeout(r, 300)) } const inProc = S.cur === id; pdfClose(); await new Promise(r => setTimeout(r, 300));
+  return { has, inProc, back: S.cur === d.id && document.getElementById("pv").classList.contains("on") } }, ph.id);
+ok(lk.has, "bouton de la procédure liée sous le PDF");
+ok(lk.inProc && lk.back, "ouvrir la procédure puis Fermer revient au dépannage");
+await pg.evaluate(() => pdfClose());
+
+// Dossiers et sous-dossiers
+const dos = await pg.evaluate(async () => { S.listes.dossier = ["A", "B"]; S.listes.parent = { "d:A": "d:B" }; renderHome(); const k = () => [...document.querySelectorAll("#flds .fold")].map(x => x.dataset.key).join(",");
+  const r = { home: k() }; openPdN("B"); r.inB = k(); const i = S.listes.dossier.indexOf("B"); document.getElementById("dr" + i).value = "C"; await dirRen(i);
+  r.ren = JSON.stringify(S.listes.parent); const ia = S.listes.dossier.indexOf("C"), bt = document.createElement("button"); await dirDel(ia, bt); await dirDel(ia, bt);
+  r.del = JSON.stringify(S.listes.parent) + "|" + S.listes.dossier.join(","); goUp("d:A"); return r });
+ok(!dos.home.includes("d:A") && dos.inB.includes("d:A"), "sous-dossier rangé dans son dossier");
+ok(dos.ren === '{"d:A":"d:C"}', "renommer un dossier garde ses sous-dossiers");
+ok(dos.del === "{}|A", "supprimer un dossier fait remonter ses sous-dossiers");
+// glisser pour changer l'ordre
+await pg.evaluate(() => { S.listes.dossier = ["A", "B", "Z"]; S.listes.parent = {}; S.listes.ordre = []; S.auto = null; S.pd = null; S.client = null; renderHome() });
+const a = await pg.locator('[data-key="d:A"]').boundingBox(), z = await pg.locator('[data-key="d:Z"]').boundingBox();
+await pg.mouse.move(a.x + 50, a.y + 10); await pg.mouse.down(); await wait(600);
+for (let i = 1; i <= 10; i++) { await pg.mouse.move(a.x + 50, a.y + 10 + (z.y + z.height * .85 - a.y - 10) * i / 10); await wait(30) }
+await pg.mouse.up(); await wait(300);
+const ord = await pg.evaluate(() => [...document.querySelectorAll("#flds .fold")].map(x => x.dataset.key).filter(k => k.startsWith("d:")).join(","));
+ok(ord === "d:B,d:Z,d:A", "glisser un dossier change l'ordre (" + ord + ")");
+
+// Bandeau Exporter : « Plus tard » gardé après rechargement
+await pg.evaluate(async () => { await setDirty(true); await snooze() });
+await pg.reload(); await wait(800);
+ok(await pg.evaluate(() => getComputedStyle(document.getElementById("nb")).display === "none"), "« Plus tard » reste caché après rechargement");
+
+ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
+await browser.close();
+console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");
+process.exit(fails ? 1 : 0);
