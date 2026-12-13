@@ -1,6 +1,7 @@
 # Consignes pour Claude — dépôt D-pa
 
 Le classeur est dans `classeur/index.html` (un seul fichier : HTML + CSS + JavaScript). Il est publié avec GitHub Pages.
+Le `index.html` de la racine sert uniquement de redirection vers `classeur/` (l'ancien « Carnet dépannage » a été retiré) : ne jamais le modifier, toujours travailler dans `classeur/index.html`.
 Les fiches de l'utilisateur sont stockées dans Safari (IndexedDB), pas dans le code : ne jamais changer les noms des bases ou des clés sans migration.
 
 ## Après chaque modification
