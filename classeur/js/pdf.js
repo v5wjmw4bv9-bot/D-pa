@@ -132,10 +132,11 @@ async function presPdf(f){
   const txt=(t,x,yy,sz,b,o)=>{font(b,sz);doc.text(T(t),x,yy,o||{})};
   const cut=(t,w,sz,b)=>{font(b,sz);return doc.splitTextToSize(T(t),w)[0]||""};
   doc.setDrawColor(60);doc.setLineWidth(.3);
-  // 1. bandeau : titre + date (sans logo)
-  const HC=[TW-50,50],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
-  txt("FEUILLE D'ÉMARGEMENT",M+HC[0]/2,y+HH/2+2,14,true,{align:"center"});
-  txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]/2,y+HH/2+1.5,10.5,true,{align:"center"});
+  // 1. bandeau (même style que l'essai sur banc de charge)
+  const HC=[44,TW-88,44],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
+  font(true,16);doc.setTextColor(37,99,235);brand(doc,M+5,y+HH/2+2);
+  txt("FEUILLE D'ÉMARGEMENT",M+HC[0]+HC[1]/2,y+HH/2+2,14,true,{align:"center"});
+  txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,10.5,true,{align:"center"});
   y+=HH+4;
   // 2. blocs Client / Formation
   const half=TW/2,lh=5.2,bh=3*lh+5,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]];
