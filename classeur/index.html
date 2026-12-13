@@ -126,7 +126,7 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
   <div id="dirs" class="chips"></div>
 </header>
 <main id="home">
-  <div id="nb" class="nb"><span>Pense à exporter ton classeur pour ne rien perdre.</span><button class="p" onclick="exportAll()">Exporter</button><button onclick="S.snooze=true;banner()">Plus tard</button></div>
+  <div id="nb" class="nb"><span>Pense à exporter ton classeur pour ne rien perdre.</span><button class="p" onclick="exportAll()">Exporter</button><button onclick="snooze()">Plus tard</button></div>
   <div id="list"></div>
 </main>
 <main id="sheet" style="display:none"></main>
@@ -251,7 +251,8 @@ async function cleanup(){
   S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
-async function setDirty(v){S.dirty=v;if(v)S.snooze=false;try{await DB.put("meta",{k:"dirty",v})}catch(e){}banner()}
+async function setDirty(v){S.dirty=v;S.snooze=false;try{await DB.put("meta",{k:"dirty",v});await DB.put("meta",{k:"snooze",v:false})}catch(e){}banner()}
+async function snooze(){S.snooze=true;banner();try{await DB.put("meta",{k:"snooze",v:true})}catch(e){}}
 function banner(){const e=$("#nb");if(e)e.style.display=(S.dirty&&!S.snooze&&S.fiches.length)?"flex":"none"}
 
 /* ---------- 3. MODÈLES (libellés neutres, modifiables à volonté) ---------- */
@@ -458,7 +459,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
       renderHome();return}
     const O=(S.listes.ordre||[]).slice(),cur=[...L.children].map(x=>x.dataset.key);
     S.listes.ordre=cur.concat(O.filter(x=>!cur.includes(x)));
-    try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}catch(e){toast("Échec de l’enregistrement de l’ordre.")}};
+    try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){toast("Échec de l’enregistrement de l’ordre.")}};
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
   /* pendant le déplacement : pas de défilement de la page */
   document.addEventListener("touchmove",e=>{if(D||T)if(D)e.preventDefault()},{passive:false});
@@ -729,8 +730,11 @@ async function onFiles(e){
 }
 async function edSave(){
   if(!E.titre.trim()){toast("Indique un titre.");return}
-  E.titre=E.titre.trim();E.updatedAt=Date.now();E.createdAt=E.createdAt||E.updatedAt;
-  try{await DB.put("fiches",E);await dropDraft();await load();await setDirty(true);closeOv("ed");
+  E.titre=E.titre.trim();
+  /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
+  const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
+  if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
+  try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
     if(S.cur&&same(S.cur,E.id))renderSheet();else openSheet(E.id);toast("Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     if(window.jspdf)try{await quickPdf()}catch(e){quickEnd()}}
@@ -1448,7 +1452,7 @@ async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
 
 /* ---------- Démarrage ---------- */
 (async()=>{
-  try{db=await openDb();await load();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);await cleanup();
+  try{db=await openDb();await load();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);const sz=await DB.get("meta","snooze").catch(()=>null);S.snooze=!!(sz&&sz.v);await cleanup();
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null}
   renderHome();
   try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen();toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
