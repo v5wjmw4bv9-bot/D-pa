@@ -1,7 +1,23 @@
 # Consignes pour Claude — dépôt D-pa
 
-Le classeur est dans `classeur/index.html` (un seul fichier : HTML + CSS + JavaScript). Il est publié avec GitHub Pages.
-Le `index.html` de la racine sert uniquement de redirection vers `classeur/` (l'ancien « Carnet dépannage » a été retiré) : ne jamais le modifier, toujours travailler dans `classeur/index.html`.
+Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
+
+## Plan des fichiers (aller directement au bon fichier, ne pas toucher aux autres sans raison)
+- `classeur/index.html` : la page (boutons, fenêtres) et la liste des fichiers chargés
+- `classeur/css/style.css` : l'apparence (couleurs, tailles, mode sombre)
+- `classeur/js/outils.js` : petites fonctions communes
+- `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, sauvegarde
+- `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs
+- `classeur/js/accueil.js` : liste, recherche, dossiers, affichage d'une fiche
+- `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
+- `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client
+- `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
+
+Règles :
+- Les fichiers js/ sont de simples scripts qui partagent les mêmes variables : un nom ne doit être déclaré qu'une fois dans l'ensemble des fichiers. Pas d'outil de compilation.
+- Un nouveau fichier js doit être ajouté dans `index.html` (avant `demarrage.js`).
+- À chaque envoi qui change un fichier css ou js, augmenter le numéro `?v=` de TOUS les liens dans `index.html` (même numéro partout), sinon Safari peut garder d'anciens fichiers.
+Le `index.html` de la racine sert uniquement de redirection vers `classeur/` (l'ancien « Carnet dépannage » a été retiré) : ne jamais le modifier, toujours travailler dans le dossier `classeur/`.
 Les fiches de l'utilisateur sont stockées dans Safari (IndexedDB), pas dans le code : ne jamais changer les noms des bases ou des clés sans migration.
 
 ## Après chaque modification

@@ -1,5 +1,5 @@
 // Contrôle rapide du classeur (classeur/index.html)
-// 1) recherche d'erreurs dans tout le JavaScript (ESLint)
+// 1) recherche d'erreurs dans tout le JavaScript (ESLint), fichiers de classeur/js/
 // 2) test des fonctions principales dans un vrai navigateur (Chromium)
 // Lancer : cd tests && npm install && npx playwright install chromium && node check.mjs
 import { readFileSync } from "node:fs";
@@ -16,7 +16,10 @@ const ok = (cond, msg) => { console.log((cond ? "  ✔ " : "  ✘ ") + msg); if 
 
 // ---------- 1. Erreurs de code ----------
 console.log("1. Recherche d'erreurs dans le code");
-const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join("\n");
+// le code est rangé dans classeur/js/ : on lit les fichiers dans l'ordre où la page les charge
+const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]);
+ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
+const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
   "TextEncoder TextDecoder DataView Uint8Array ArrayBuffer Node console location fetch alert confirm requestAnimationFrame getComputedStyle history " +
   "localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +

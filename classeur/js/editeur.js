@@ -1,0 +1,219 @@
+/* ---------- 6. ÉDITEUR : rubriques libres ---------- */
+let adding=null;
+let E0="";
+function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";openOv("ed")}
+/* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
+let edOn=false,draftSnap="";
+async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
+async function dropDraft(){edOn=false;draftSnap="";try{await DB.del("meta","draft")}catch(e){}}
+let cArm=0;
+/* Retour : sans modification on ferme tout de suite ; sinon on demande « Effacer les modifications ? » */
+function edCancel(btn){const changed=E&&JSON.stringify(E)!==E0;
+  if(changed&&btn&&!cArm){cArm=1;btn.textContent="Effacer les modifications ?";setTimeout(()=>{if(cArm){cArm=0;btn.textContent="Retour"}},3000);return}
+  cArm=0;if(btn)btn.textContent="Retour";const id=E&&E.id;dropDraft();closeOv("ed");
+  if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
+async function edDup(){if(!E)return;S.cur=E.id;dropDraft();closeOv("ed");await dupSheet()}
+async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
+setInterval(saveDraft,1500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
+window.addEventListener("pagehide",saveDraft);
+function selHtml(k,l){
+  const v=E[k]||"",opts=(k==="nature"||k==="dossier"?[]:["Tous"]).concat(S.listes[k]);if(v&&!opts.includes(v))opts.push(v);
+  return `<label>${l}</label><div class="row"><select data-k="${k}" onchange="ein(this)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
+}
+function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
+async function addList(k){
+  const v=($("#newv").value||"").trim();if(!v)return;
+  if(norm(v)==="tous"&&(k==="automate"||k==="moteur"))E[k]="Tous";
+  else{
+    const f=S.listes[k].find(x=>norm(x)===norm(v));
+    if(f)E[k]=f;
+    else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));E[k]=v;await DB.put("meta",{k:"listes",v:S.listes})}
+  }
+  adding=null;edHtml();toast("Ajouté à la liste.");
+}
+function editSheet(){E=JSON.parse(JSON.stringify(cur()));edOpen()}
+const fld=(i,k)=>`data-s="${i}" data-k="${k}" oninput="ein(this)" onfocus="lastF=this"`;
+const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" onfocus="lastF=this" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="c"?`<select ${a} onchange="ein(this)">${["","Conforme","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="mm"?`<div class="ph3">${[0,1].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" data-j2="1" placeholder="${n?"max":"min"}" value="${esc(String(v||"").split("/")[n]?.trim()||"")}" oninput="numIn(this)" onfocus="lastF=this">`).join("")}</div>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)" onfocus="lastF=this">`:kd==="ph"?`<div class="ph3">${[0,1,2].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" placeholder="L${n+1}" value="${esc(String(v||"").split("/")[n]||"")}" oninput="numIn(this)" onfocus="lastF=this">`).join("")}</div>`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}" onfocus="lastF=this">`;
+let SG=null;
+function cbIn(el){const s=E.sections[el.dataset.s],v=el.checked?"1":"";if(el.dataset.r!=null)s.rows[el.dataset.r][el.dataset.k]=v;else s.data[el.dataset.k]=v}
+function sigOpen(i,k,r,t){SG={i,k,r,d:false};const cv=$("#sc"),c=cv.getContext("2d");cv.width=800;cv.height=300;c.fillStyle="#fff";c.fillRect(0,0,800,300);$("#sigt").textContent=t||({sigT:"Signature du technicien",sigC:"Signature du client",sigF:"Signature du formateur"}[k]||"Signature");openOv("sig")}
+function sigClr(){if(!SG)return;const c=$("#sc").getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,800,300);SG.d=false}
+function sigClose(ok){if(SG&&SG.pv&&ok){if(!$("#sgnom").value.trim()){toast("Indiquez votre nom.");return}if(!SG.d){toast("Signez dans le cadre blanc.");return}const D=E.sections[SG.i].data;D.cnom=$("#sgnom").value.trim();D.cpre=$("#sgpre").value.trim()}
+  const back=SG&&SG.pv&&ok&&SG.d?SG.i:null;$("#sgn").style.display="none";
+  if(SG&&ok&&SG.d){const v=$("#sc").toDataURL("image/png");if(SG.r!=null)E.sections[SG.i].rows[SG.r][SG.k]=v;else E.sections[SG.i].data[SG.k]=v}SG=null;closeOv("sig");edHtml();if(back!=null)sigClient(back,true)}
+const sigDel=(i,k,r)=>{if(r!=null)delete E.sections[i].rows[r][k];else delete E.sections[i].data[k];edHtml()};
+(()=>{const cv=$("#sc");let dr=false;
+  const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+  cv.addEventListener("pointerdown",e=>{if(!SG)return;e.preventDefault();dr=true;cv.setPointerCapture(e.pointerId);const c=cv.getContext("2d"),[x,y]=pt(e);c.strokeStyle="#111";c.lineWidth=4;c.lineCap=c.lineJoin="round";c.beginPath();c.moveTo(x,y);c.lineTo(x+.1,y+.1);c.stroke();SG.d=true});
+  cv.addEventListener("pointermove",e=>{if(!dr||!SG)return;e.preventDefault();const c=cv.getContext("2d"),[x,y]=pt(e);c.lineTo(x,y);c.stroke();c.beginPath();c.moveTo(x,y)});
+  const up=()=>{dr=false};cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);
+})();
+function genRows(i){
+  const s=E.sections[i],h=nb(s.data.dur)||2,iv=nb(s.data.intv)||20,tot=Math.round(h*60);
+  if(iv<=0||tot<=0||tot/iv>60){toast("Vérifie la durée et l’intervalle.");return}
+  const old={};s.rows.forEach(r=>{const t=String(r.temps||"").replace(/^\s*T\s*\+?\s*/i,"").trim();if(t)old[t]=r});
+  const R=[];for(let t=0;t<=tot+1e-9;t+=iv){const k=String(Math.round(t*10)/10).replace(".",",");R.push(Object.assign({},old[k]||{},{temps:k,charge:"100"}))}
+  s.rows=R;const hh=Math.floor(h),mm=Math.round((h-hh)*60),dt=mm?hh+" h "+String(mm).padStart(2,"0"):hh+(hh>1?" heures":" heure");
+  if(/^Relevés à 100 %/.test(s.titre||""))s.titre=`Relevés à 100 % pendant ${dt} (relevé toutes les ${String(iv).replace(".",",")} minutes)`;
+  edHtml();R.forEach((r,ri)=>{autoCalc(i,ri,"charge");alertRow(i,ri)});toast(R.length+" lignes créées.")}
+const addRow=i=>{E.sections[i].rows.push({});edHtml()};
+const delRow=(i,r)=>{E.sections[i].rows.splice(r,1);edHtml()};
+function secEditor(s,i){
+  if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${D.sigF}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
+  if(s.type==="form"){
+    const D=s.data,fl=fieldsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,kd,D[k])}</div>`);
+    if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
+    if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
+    if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
+    if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident")return `<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div><div class="pal"><b>Alternateur</b><div class="g">${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`;return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
+    if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],go=k=>k==="sigC"?`sigClient(${i})`:`sigOpen(${i},'${k}')`,box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="${go(k)}">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="${go(k)}">✍ ${k==="sigC"?"Lire puis signer":"Signer"} (${t})</button></div>`;
+      return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
+    return `<div class="g">${fl.join("")}</div>`;
+  }
+  if(s.form==="stag2")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=r.sig?`<div class="fl w"><span>Signature</span><img class="sg" src="${r.sig}" alt="" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'sig',${n})">Effacer</button></div>`:`<div class="fl w"><span>Signature</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)">✍ Signer</button></div>`;
+    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}${sb}${[["mat","Matin"],["apm","Après-midi"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"cb",r[k])}</div>`).join("")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
+  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
+    return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"],["soc","Société"],["fonc","Fonction"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
+  if(s.type==="paliers")return (s.form==="essai"?`<div class="pal"><b>Créer les lignes automatiquement</b><div class="g"><div class="fl"><span>Durée de l’essai (h)</span>${inpH(`data-s="${i}" data-d="1" data-k="dur" placeholder="2"`,"n",s.data.dur)}</div><div class="fl"><span>Relevé toutes les (min)</span>${inpH(`data-s="${i}" data-d="1" data-k="intv" placeholder="20"`,"n",s.data.intv)}</div></div><div class="acts"><button class="p" onclick="genRows(${i})">Créer les lignes</button></div><p class="mut">Remplace les lignes du tableau. Les mesures déjà saisies aux mêmes temps sont gardées.</p></div>`:"")+s.rows.map((r,n)=>`<div class="pal"><div class="row"><b class="grow">${s.form==="essai"?"Relevé "+(n+1):s.form==="impact"?esc(r.ech||"Essai "+(n+1)):s.form==="iso"?esc(r.circ||"Circuit "+(n+1)):"Palier "+(n+1)}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${colsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,kd,r[k])}</div>`).join("")}${s.form==="iso"?`<div class="fl"><span>Procédure</span><button id="ipb-${i}-${n}" onclick="isoProcOpen(${i},${n})">${isoProcLbl(r)}</button></div>`:""}</div><div class="alm" id="alm-${i}-${n}"></div></div>`).join("")+`<div class="acts"><button onclick="addRow(${i})">${s.form==="essai"?"+ Relevé":s.form==="impact"?"+ Essai":s.form==="iso"?"+ Circuit":"+ Palier"}</button></div>`;
+  if(s.type==="texte")return `<textarea ${fld(i,"texte")} spellcheck="true" autocorrect="on" lang="fr">${esc(s.texte)}</textarea><div class="thumbs">${s.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k})">×</b><i onclick="annOpen(${i},${k})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">+ Photo</button></div>`;
+  if(s.type==="etapes")return s.items.map((it,j)=>`<div class="stp">${s.pap?`<div class="row"><b class="grow">Étape ${j+1} – ce qu’on contrôle</b><button class="d" onclick="delItem(${i},${j})">×</button></div><textarea data-s="${i}" data-j="${j}" data-k="t" placeholder="Ex : tension batterie" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea>`:`<div class="row"><b>${j+1}.</b><textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" onfocus="lastF=this" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea><button class="d" onclick="delItem(${i},${j})">×</button></div>`}${stepEd(i,j,it)}${procSel(i,j,it)}<div class="thumbs">${it.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i},${j})">${s.pap?"+ Photo (où contrôler)":"+ Photo"}</button></div></div>`).join("")+`<div class="acts"><button onclick="addItem(${i})">+ Étape</button></div>`;
+  const ph=s.type==="photos";
+  return `<div class="thumbs">${s.files.map((f,j)=>ph?`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${j})">×</b><i onclick="annOpen(${i},${j})">✎</i></div>`:`<div class="doc">📄 ${esc(f.name)}<b onclick="delFile(${i},${j})">×</b></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">${ph?"+ Photo ou schéma":"+ Document"}</button></div>`;
+}
+function edHtml(){
+  const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
+  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
+  <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" onfocus="lastF=this" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">
+  <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+  ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
+  <div class="acts"><button onclick="openOv('addsec')">+ Ajouter une rubrique</button></div>`;
+  hydrate($("#edbody"));alertAll();
+}
+function numIn(el){let v=el.value.replace(/[^0-9.,]/g,"");const m=v.search(/[.,]/);if(m>=0)v=v.slice(0,m+1)+v.slice(m+1).replace(/[.,]/g,"");if(v!==el.value)el.value=v;ein(el)}
+const nb=v=>{const x=parseFloat(String(v||"").replace(",","."));return isFinite(x)?x:null};
+const f1=x=>String(Math.round(x*10)/10).replace(".",",");
+function alertRow(si,ri){
+  const s=E.sections[si];if(!s||(s.form!=="montee"&&s.form!=="essai"))return;const r=s.rows[ri];if(!r)return;
+  const id=E.sections.find(x=>x.form==="ident"),P=id&&nb(id.data.pnom);let c=nb(r.charge);if(c==null&&P&&nb(r.kw)!=null)c=nb(r.kw)/P*100;
+  const cls=c==null?"":c>110?"w-crit":c>100?"w-esp":"";
+  ["charge","kw"].forEach(k=>{const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="${k}"]`);if(e){e.classList.remove("w-esp","w-crit");if(cls)e.classList.add(cls)}});
+  const m=document.getElementById(`alm-${si}-${ri}`);if(m){m.className="alm"+(cls==="w-crit"?" crit":cls==="w-esp"?" esp":"");m.textContent=cls==="w-crit"?"⚠ Surcharge critique : charge supérieure à 110 %":cls==="w-esp"?"Régime secours (ESP) : charge entre 100 % et 110 %":""}
+}
+const alertAll=()=>E.sections.forEach((s,si)=>(s.rows||[]).forEach((r,ri)=>alertRow(si,ri)));
+function autoCalc(si,ri,k){
+  const s=E.sections[si];if(!s||(s.form!=="montee"&&s.form!=="essai"))return;
+  const id=E.sections.find(x=>x.form==="ident"),P=id&&nb(id.data.pnom);if(!P)return;
+  const r=s.rows[ri],set=(kk,val)=>{r[kk]=val;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="${kk}"]`);if(e)e.value=val};
+  if(k==="charge"){r._m=0;const c=nb(r.charge);set("kw",c==null?"":f1(P*c/100))}
+  else if(k==="kw"){r._m=1;const w=nb(r.kw);set("charge",w==null?"":f1(w/P*100))}
+}
+function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
+function ein(el){const d=el.dataset,k=d.k;if(d.s==null)E[k]=el.value;else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else E.sections[d.s].items[d.j][k]=el.value}
+const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
+const delSec=i=>{E.sections.splice(i,1);edHtml()};
+const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
+const addItem=i=>{const s=E.sections[i],it=s.pap?papItem():{t:"",files:[]};if(s.diag&&!s.pap)it.b=1;s.items.push(it);edHtml()};
+const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
+const delFile=(i,j,m)=>{(m==null?E.sections[i].files:E.sections[i].items[m].files).splice(j,1);edHtml()};
+const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:E.sections[i].items[m].files[j];
+function pickFile(i,j){PICK={i,j};const f=$("#file");f.accept=(j!=null||E.sections[i].type!=="docs")?"image/*":"*/*";f.multiple=true;f.click()}
+const shrink=file=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",.6)};
+  im.onerror=()=>ok(file);im.src=u});
+async function onFiles(e){
+  const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?sec.items[T.j]:null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
+  for(const file of [...e.target.files]){
+    const id=uid(),blob=ph?await shrink(file):file;
+    await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
+    list.push(ph?{fid:id,rid:id,shapes:[]}:{fid:id,rid:id,name:file.name,size:file.size});
+  }
+  e.target.value="";edHtml();if(row&&IP)isoProcRender();
+}
+async function edSave(){
+  if(!E.titre.trim()){toast("Indique un titre.");return}
+  E.titre=E.titre.trim();
+  /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
+  const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
+  if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
+  try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
+    S.cur=E.id;toast("Fiche enregistrée.");
+    /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
+    await openFiche(E.id)}
+  catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
+}
+
+/* ---------- 7. PHOTOS ANNOTÉES : flèche, cercle, numéro, légende ---------- */
+let A=null;
+function drawShapes(ctx,shapes,w,nl){
+  const lw=Math.max(3,w/150),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
+  for(const s of shapes){if(s.c&&!nl)cmt(ctx,s,w,lw,fs);
+    ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;
+    if(s.t==="a"){
+      ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
+      const g=Math.atan2(s.y2-s.y1,s.x2-s.x1),h=lw*4;
+      ctx.beginPath();ctx.moveTo(s.x2,s.y2);ctx.lineTo(s.x2-h*Math.cos(g-.45),s.y2-h*Math.sin(g-.45));ctx.lineTo(s.x2-h*Math.cos(g+.45),s.y2-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
+    }else if(s.t==="c"){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke()}
+    else if(s.t==="e"){ctx.beginPath();ctx.ellipse(s.x,s.y,s.rx,s.ry,0,0,2*Math.PI);ctx.stroke()}
+    else if(s.t==="r"){ctx.strokeRect(s.x-s.rx,s.y-s.ry,2*s.rx,2*s.ry)}
+    else if(s.t==="f"&&s.pts.length>1){ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(s.pts[0].x,s.pts[0].y);s.pts.forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke();ctx.globalAlpha=1}
+    else if(s.t==="n"){
+      const r=fs*.8;ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.fill();
+      ctx.fillStyle="#fff";ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s.n,s.x,s.y+1);ctx.textAlign="start";
+    }else if(s.t==="t"&&s.s){
+      ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";
+      const w2=ctx.measureText(s.s).width,x=Math.max(4,Math.min(s.x,ctx.canvas.width-w2-4)),y=Math.max(fs+4,s.y);
+      ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.s,x,y);ctx.fillStyle="#ef4444";ctx.fillText(s.s,x,y);
+    }
+  }
+}
+/* Commentaire d'une zone entourée : flèche qui part du bord de la photo (côté le plus proche) et touche la zone, texte au bout */
+function cmt(ctx,s,w,lw,fs){const H=ctx.canvas.height*(w/ctx.canvas.width)||ctx.canvas.height,R=s.t==="c"?s.r:s.rx,right=s.x<w/2,ax=right?s.x+R:s.x-R,ay=s.y;
+  ctx.font="bold "+fs+"px -apple-system,sans-serif";const tw=Math.min(ctx.measureText(s.c).width,w*.45),ex=right?w-tw-fs*.6:tw+fs*.6,ty=Math.max(fs*1.2,Math.min(ay,H-fs*.4));
+  ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(ex,ty);ctx.lineTo(ax,ay);ctx.stroke();
+  const g=Math.atan2(ay-ty,ax-ex),h=lw*4;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-h*Math.cos(g-.45),ay-h*Math.sin(g-.45));ctx.lineTo(ax-h*Math.cos(g+.45),ay-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
+  const tx=right?w-tw-fs*.3:fs*.3;ctx.textBaseline="middle";ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.c,tx,ty,w*.45);ctx.fillStyle="#ef4444";ctx.fillText(s.c,tx,ty,w*.45);ctx.textBaseline="alphabetic"}
+/* « Entourer » : le tracé à main levée devient un rond ou un rectangle propre, selon sa forme */
+function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+  const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;let eE=0,eR=0;
+  P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
+  const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
+function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width)}
+function annTool(t){if(A)A.tool=t;document.querySelectorAll("#tools button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
+async function annOpen(i,j,m){
+  const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
+  const u=URL.createObjectURL(r.blob),im=new Image();
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.src=u;
+}
+function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(A.pend.t==="t"){A.pend.s=v;if(!v)A.shapes.splice(A.shapes.indexOf(A.pend),1)}else{if(v)A.pend.c=v;else delete A.pend.c}A.pend=null;$("#ct").placeholder="Légende (ex : repère 1)"}$("#cm").style.display="none";annDraw()}
+function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
+async function annClose(save){
+  if(A&&save){
+    annOk();const ph=getPh(A.i,A.j,A.m);
+    if(A.shapes.length){
+      const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.drawImage(A.im,0,0);drawShapes(ctx,A.shapes,c.width);
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.6)),id=uid();
+      await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
+    }else ph.rid=ph.fid;
+    ph.shapes=A.shapes;
+  }
+  A=null;closeOv("ann");edHtml();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
+}
+(()=>{const cv=$("#cv");
+  const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
+  cv.addEventListener("pointerdown",e=>{
+    if(!A)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
+    if(A.tool==="n"){A.shapes.push({t:"n",x:p.x,y:p.y,n:A.shapes.filter(s=>s.t==="n").length+1});annDraw();return}
+    if(A.tool==="t"){A.pend={t:"t",x:p.x,y:p.y,s:""};A.shapes.push(A.pend);$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus();return}
+    if(A.tool==="e"){A.cur={t:"f",pts:[p]};return}
+    A.cur=A.tool==="a"?{t:"a",x1:p.x,y1:p.y,x2:p.x,y2:p.y}:{t:"c",x:p.x,y:p.y,r:0};
+  });
+  cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
+    if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
+  const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
+    const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
+    if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
+    if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25){A.shapes.push(s);if(s.t==="c")ask(s)}annDraw()};
+  cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
+})();

@@ -1,0 +1,32 @@
+/* =====================================================================
+   CLASSEUR DÉPANNAGE – le code est rangé en plusieurs fichiers (dossier js/),
+   chargés dans cet ordre par index.html :
+   outils.js    petites fonctions communes
+   donnees.js   stockage sur le téléphone (IndexedDB), export / import
+   modeles.js   modèles de fiches, formulaires, exemples fictifs
+   accueil.js   liste, recherche, dossiers, affichage d'une fiche
+   editeur.js   modifier une fiche, rubriques, photos annotées
+   pdf.js       fabrication et aperçu des PDF, signature du client
+   demarrage.js lancement du classeur (toujours en dernier)
+   Tous les fichiers partagent les mêmes variables : un nom ne doit être déclaré qu'une fois.
+   Modèle de données (schema 6) :
+   fiche = {id, titre, categorie, sections:[…], createdAt, updatedAt}
+   section = {id, type:"texte|etapes|photos|docs|form|paliers", titre, texte, items:[{t, files, proc (id de la fiche procédure liée), wl/wt (avertissement), m + mp/ma/mc/mv/mr/mo (mesure), b + sok/snok (si OK / si NOK), c + ck/cv (contrôle « pas à pas » : comment contrôler / ce qui est bon)}], pap (étapes « pas à pas »), files:[…],
+   form (clé du formulaire), data:{champ:valeur}, rows:[{palier}]}
+   photo = {fid (original), rid (image affichée), shapes (annotations)}
+   Les images et documents sont rangés à part (magasin « fichiers »).
+   ===================================================================== */
+
+/* ---------- 1. OUTILS ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10);
+const same=(a,b)=>String(a)===String(b);
+const slug=s=>norm(s).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"fiche";
+function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
+function openOv(id){if(id==="tpl")tplButtons();if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
+function closeOv(id){$("#"+id).classList.remove("on")}
+const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
+const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3});i.src=p});
+const dataBlob=p=>{const a=atob(p.split(",")[1]);return new Blob([Uint8Array.from(a,c=>c.charCodeAt(0))],{type:"image/jpeg"})};

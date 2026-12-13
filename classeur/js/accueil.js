@@ -1,0 +1,269 @@
+/* ---------- 4. ACCUEIL : liste, recherche, catégories ---------- */
+const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
+/* Dossiers automatiques : un dossier par automate (📁) et par moteur (⚙️), d'après les menus de la fiche */
+const setDir=i=>{S.dir=i?DIRS[i-1]:null;renderHome()};
+function openFromList(id){S.back=[];openFiche(id)}
+/* Fiche signée (verte) : on ouvre directement l'aperçu PDF, recréé à la volée (rien n'est stocké) */
+let QUICK=false;
+/* Une fiche s'ouvre directement en PDF : en haut Modifier · Envoyer · Fermer,
+   en dessous les procédures liées et les documents joints. Sans module PDF (hors connexion), affichage simple de la fiche. */
+async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
+  if(!window.jspdf){openSheet(id);toast("PDF indisponible hors connexion : affichage simple.");return}
+  QUICK=true;$("#pvEd").style.display="";
+  const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
+  f.sections.forEach(s=>{(s.items||[]).forEach(x=>addP(x.proc));(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
+  $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
+  try{await viewPdf()}catch(e){}if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
+const quickPdf=()=>openFiche(S.cur);
+function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
+function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
+/* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
+function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
+const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
+const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
+/* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
+const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
+const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
+let IP=null;
+function isoProcOpen(si,ri){IP=[si,ri];isoProcRender();openOv("isoproc");$("#isoproc").scrollTop=0}
+function isoProcRender(){const [si,ri]=IP,r=E.sections[si].rows[ri],L=procList(),p=r.proc&&S.fiches.find(f=>same(f.id,r.proc));
+  $("#isoprocbody").innerHTML=`<h2>Comment tester ?</h2><p class="mut">${esc(r.circ||"")}</p>`+isoRowPh(si,ri,r)+(L.length?`<div class="fl"><span>Procédure liée</span><select onchange="isoProcSet(this.value)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,r.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>${p?`<div class="acts"><button onclick="isoProcAll()">Lier aussi aux autres circuits</button></div>`:""}`:`<p class="mut">Aucune fiche à lier pour l’instant. Crée d’abord ta procédure (modèle Procédure), puis reviens la choisir ici.</p>`)+(p?isoImgPick(p,r)+`<div class="sheet"><h1>${esc(p.titre)}</h1>${p.sections.map(secView).join("")}</div>`:"");
+  hydrate($("#isoprocbody"))}
+/* Photos jointes directement à un circuit (sans fiche procédure), annotables */
+function isoRowPh(si,ri,r){const F=r.files||[],st=/^stator principal/i.test(r.circ||"");
+  return `<div class="k" style="margin-top:6px">Photos de ce circuit</div>${F.map((x,k)=>`<div style="margin-top:8px"><img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)" style="width:100%;border-radius:8px;background:#fff"><div class="row" style="margin-top:4px"><button onclick="annOpen(${si},${k},'r${ri}')">✎ Annoter</button><button class="d" onclick="isoPhDel(${k})">× Retirer</button></div></div>`).join("")}
+  <div class="acts"><button onclick="PICK={i:${si},r:${ri}};const f=$('#file');f.accept='image/*';f.multiple=true;f.click()">+ Photo</button>${F.length&&st?`<button onclick="isoPhStator()">Copier sur les autres phases du stator</button>`:""}</div>
+  <p class="mut">Ou lie une fiche procédure complète :</p>`}
+function isoPhDel(k){const [si,ri]=IP,r=E.sections[si].rows[ri];r.files.splice(k,1);isoProcBtn(si,ri);isoProcRender()}
+function isoPhStator(){const [si,ri]=IP,s=E.sections[si],F=s.rows[ri].files||[];let n=0;s.rows.forEach((r,k)=>{if(k!==ri&&/^stator principal/i.test(r.circ||"")){r.files=F.map(x=>JSON.parse(JSON.stringify(x)));n++;isoProcBtn(si,k)}});toast(n?`Photos copiées sur ${n} autre(s) phase(s).`:"Aucune autre phase du stator.")}
+/* Photo propre à chaque circuit (ex : schéma avec le stator entouré), choisie parmi les photos de la procédure liée */
+const isoPhotos=p=>p.sections.filter(s=>s.type!=="docs").flatMap(s=>s.files.concat(...s.items.map(it=>it.files))).filter(x=>x&&x.rid);
+function isoImgPick(p,r){const P=isoPhotos(p);if(!P.length)return "";const c=P.find(x=>same(x.fid,r.pimg));
+  return (c?`<div class="k" style="margin-top:10px">Où mesurer : ${esc(r.circ||"")}</div><img data-f="${esc(c.rid)}" alt="" onclick="zoom(this.src)" style="width:100%;border-radius:8px;margin-top:6px;background:#fff">`:"")+
+  `<div class="mut" style="margin-top:10px">${c?"Changer la photo de ce circuit :":"Choisis la photo à montrer pour ce circuit (ex : celle où tu as entouré le stator) :"}</div><div class="thumbs">${P.map(x=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="isoImgSet('${esc(x.fid)}')" style="${same(x.fid,r.pimg)?"outline:4px solid var(--acc,#1d4ed8);outline-offset:2px":""}"></div>`).join("")}</div>`}
+function isoImgSet(fid){const [si,ri]=IP,r=E.sections[si].rows[ri];r.pimg=same(r.pimg,fid)?"":fid;isoProcRender()}
+function isoProcBtn(si,ri){const b=$(`#ipb-${si}-${ri}`);if(b)b.textContent=isoProcLbl(E.sections[si].rows[ri])}
+function isoProcSet(v){const [si,ri]=IP;E.sections[si].rows[ri].proc=v;isoProcBtn(si,ri);isoProcRender()}
+function isoProcAll(){const [si,ri]=IP,s=E.sections[si],v=s.rows[ri].proc;let n=0;s.rows.forEach((r,k)=>{if(!r.proc){r.proc=v;n++;isoProcBtn(si,k)}});toast(n?`Procédure liée à ${n} autre(s) circuit(s)`:"Tous les circuits ont déjà une procédure")}
+/* Tension d'essai conseillée selon la tension nominale saisie (IEEE 43 ; la notice du constructeur prévaut) */
+function isoUtOf(t){const M=[...String(t||"").matchAll(/(\d+(?:[.,]\d+)?)\s*(kV|V)(?![a-z])/gi)];if(!M.length)return null;const m=M[M.length-1];let v=parseFloat(m[1].replace(",","."));if(/k/i.test(m[2]))v*=1000;return v<1000?500:v<=2500?1000:v<=5000?2500:5000}
+function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&id.data.pt);if(!st)return;let n=0;
+  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um)return;const u=String(/^stator principal/i.test(r.circ||"")?st:500);if(r.ut!==u){r.ut=u;n++;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
+  toast(`Tension d’essai conseillée : ${st} V DC sur le stator principal, 500 V DC sur rotor, excitation, PMG et réchauffage (selon IEEE 43 — la notice du constructeur prévaut)`)}
+document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(d&&d.k==="pt"&&d.d!=null)isoUtAll()});
+/* Titre du tableau d'isolement : la tension indiquée suit celle des relevés */
+function isoTitre(s){const t=s?s.titre:"Relevés d'isolement à 500 V DC (mesures à 1 et 10 minutes)";if(!s)return t;const U=[...new Set((s.rows||[]).map(r=>String(r.ut||"").trim()).filter(Boolean))];if(!U.length)return t;
+  const st=(s.rows.find(r=>/^stator principal/i.test(r.circ||"")&&String(r.ut||"").trim())||{}).ut,txt=U.length===1?`à ${U[0]} V DC`:st&&U.filter(u=>u!==String(st).trim()).length===1&&U.includes("500")&&String(st).trim()!=="500"?`à ${String(st).trim()} V DC (stator principal) et 500 V DC`:"(tension d'essai : voir tableau)";
+  return /à\s*[0-9 ]+\s*V\s*DC/i.test(t)?t.replace(/à\s*[0-9 ]+\s*V\s*DC/i,txt):t}
+/* Étapes : avertissement, mesure (valeur attendue / relevée / OK-NOK) et suite « si OK / si NOK » */
+const WARN={danger:["DANGER",[185,28,28],[254,226,226]],attention:["ATTENTION",[154,52,18],[255,237,213]],note:["NOTE",[55,65,81],[238,240,242]]};
+const MESF=[["mp","Point de mesure"],["ma","Appareil / calibre"],["mc","Conditions"],["mv","Valeur attendue"],["mr","Valeur relevée"]];
+const CTLF=[["ck","Comment contrôler"],["cv","Ce qui est bon (valeur attendue)"]];
+const hasCtl=x=>CTLF.some(([k])=>String(x[k]||"").trim());
+const hasMes=x=>MESF.some(([k])=>String(x[k]||"").trim())||!!x.mo;
+const stepView=x=>{let h="";
+  if(x.wl&&String(x.wt||"").trim())h+=`<div class="wb ${esc(x.wl)}"><b>${WARN[x.wl]?WARN[x.wl][0]:""}</b> · ${esc(x.wt)}</div>`;
+  h+=x.c?`<div><b>${esc(x.t)}</b></div>`:`<div>${esc(x.t)}</div>`;
+  if(hasCtl(x))h+=`<div class="mbx ctl">${CTLF.map(([k,l])=>String(x[k]||"").trim()?`<div><span>${l}</span><div>${esc(x[k])}</div></div>`:"").join("")}</div>`;
+  if(hasMes(x))h+=`<div class="mbx">${MESF.map(([k,l])=>String(x[k]||"").trim()?`<div class="kv"><span>${l}</span><b>${esc(x[k])}</b></div>`:"").join("")}${x.mo?`<div class="kv"><span>Résultat</span>${x.mo==="ok"?'<span class="okt">OK</span>':'<span class="nokt">NOK</span>'}</div>`:""}</div>`;
+  const so=String(x.sok||"").trim(),sn=String(x.snok||"").trim();
+  if(x.c){if(so)h+=`<div class="br"><span class="okt">✅ Si bon</span> → ${esc(so)}</div>`;if(sn)h+=`<div class="br"><span class="nokt">❌ Si pas bon</span> → ${esc(sn)}</div>`}
+  else if(so||sn)h+=`<div class="br">${so?`<span class="okt">Si OK</span> → ${esc(so)}`:""}${so&&sn?" &nbsp;·&nbsp; ":""}${sn?`<span class="nokt">Si NOK</span> → ${esc(sn)}`:""}</div>`;
+  return h};
+const stepEd=(i,j,it)=>{const A=k=>`data-s="${i}" data-j="${j}" data-k="${k}"`;let h="";
+  if(it.wl)h+=`<div class="sbx"><div class="row"><b>Avertissement (affiché avant l’étape)</b><button class="d" onclick="stepOpt(${i},${j},'w',0)">×</button></div><select ${A("wl")} onchange="ein(this)">${Object.keys(WARN).map(o=>`<option value="${o}"${o===it.wl?" selected":""}>${WARN[o][0]}</option>`).join("")}</select>${inpH(A("wt"),"t",it.wt)}</div>`;
+  if(it.c)h+=`<div class="sbx"><div class="row"><b>Contrôle</b><button class="d" onclick="stepOpt(${i},${j},'c',0)">×</button></div><div class="g"><div class="fl w"><span>Comment contrôler</span>${inpH(A("ck")+' placeholder="Où, avec quoi, dans quelles conditions"',"t",it.ck)}</div><div class="fl w"><span>Ce qui est bon (valeur attendue)</span>${inpH(A("cv")+' placeholder="La valeur ou l’état attendu"',"",it.cv)}</div></div></div>`;
+  if(it.m)h+=`<div class="sbx"><div class="row"><b>Mesure / relevé</b><button class="d" onclick="stepOpt(${i},${j},'m',0)">×</button></div><div class="g">${MESF.map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(A(k),"",it[k])}</div>`).join("")}<div class="fl"><span>Résultat</span><select ${A("mo")} onchange="ein(this)">${[["","—"],["ok","OK"],["nok","NOK"]].map(([o,l])=>`<option value="${o}"${o===(it.mo||"")?" selected":""}>${l}</option>`).join("")}</select></div></div></div>`;
+  if(it.b)h+=`<div class="sbx"><div class="row"><b>${it.c?"Si bon / si pas bon":"Suite selon le résultat"}</b><button class="d" onclick="stepOpt(${i},${j},'b',0)">×</button></div><div class="g"><div class="fl w"><span>${it.c?"Si bon →":"Si OK →"}</span>${inpH(A("sok")+' placeholder="Ex : étape 4"',"",it.sok)}</div><div class="fl w"><span>${it.c?"Si pas bon → correction / modification":"Si NOK →"}</span>${inpH(A("snok")+(it.c?' placeholder="Ce qu’on corrige, remplace ou modifie"':' placeholder="Ex : capteur HS, voir P-013"'),it.c?"t":"",it.snok)}</div></div></div>`;
+  const B=[];if(!it.c&&E.sections[i].pap)B.push(`<button onclick="stepOpt(${i},${j},'c',1)">+ Contrôle</button>`);if(!it.wl)B.push(`<button onclick="stepOpt(${i},${j},'w',1)">+ Avertissement</button>`);if(!it.m)B.push(`<button onclick="stepOpt(${i},${j},'m',1)">+ Mesure</button>`);if(!it.b)B.push(`<button onclick="stepOpt(${i},${j},'b',1)">+ Si OK / Si NOK</button>`);
+  return h+(B.length?`<div class="acts">${B.join("")}</div>`:"")};
+function stepOpt(i,j,k,on){const it=E.sections[i].items[j];
+  if(k==="w"){if(on)it.wl="attention";else{delete it.wl;delete it.wt}}
+  else if(k==="c"){if(on)it.c=1;else{delete it.c;CTLF.forEach(([f])=>delete it[f])}}
+  else if(k==="m"){if(on)it.m=1;else{delete it.m;MESF.forEach(([f])=>delete it[f]);delete it.mo}}
+  else{if(on)it.b=1;else{delete it.b;delete it.sok;delete it.snok}}
+  edHtml()}
+function match(f,words){
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur,f.dossier].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  return words.every(w=>t.includes(w));
+}
+/* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
+const fget=(f,k)=>{for(const s of f.sections){const v=String((s.data||{})[k]||"").trim();if(v)return v}return ""};
+/* Fiche signée : toutes les sections « Signatures » ont la signature du technicien ET celle du client.
+   null = fiche sans signatures à faire (dépannage, procédure…) */
+const signedOf=f=>{const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&x.data.sigC):null};
+const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
+const geOf=f=>fget(f,"repere");
+const clientOf=f=>fget(f,"client");
+const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
+const ALLC="__clients__";
+/* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
+const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
+const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
+/* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
+(()=>{let T=null,D=null,sy=0,grab=0,justDragged=false;
+  const list=()=>document.getElementById("flds");
+  const stop=()=>{clearTimeout(T);T=null};
+  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c)return;sy=e.clientY;stop();
+    T=setTimeout(()=>{T=null;D=c;grab=sy-c.getBoundingClientRect().top;c.classList.add("drag");c.style.transform="scale(1.03)";const u=document.getElementById("fup");if(u){u.style.display="block"}if(navigator.vibrate)navigator.vibrate(15)},450)});
+  let TG=null;const tgt=o=>{if(TG===o)return;if(TG)TG.classList.remove("tgt");TG=o;if(o)o.classList.add("tgt")};
+  document.addEventListener("pointermove",e=>{if(T&&Math.abs(e.clientY-sy)>8)stop();if(!D)return;
+    const L=list();if(!L)return;const others=[...L.children].filter(x=>x!==D);
+    const u=document.getElementById("fup");if(u){const r=u.getBoundingClientRect();if(e.clientY>=r.top&&e.clientY<=r.bottom){tgt(u);D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`;return}}
+    const ov=others.find(o=>{const r=o.getBoundingClientRect();return e.clientY>r.top+r.height*.25&&e.clientY<r.bottom-r.height*.25});
+    tgt(ov||null);
+    if(!ov)for(const o of others){const r=o.getBoundingClientRect(),mid=r.top+r.height/2;
+      if(e.clientY<mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_FOLLOWING){L.insertBefore(D,o);break}
+      if(e.clientY>mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_PRECEDING){L.insertBefore(D,o.nextSibling)}}
+    D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`});
+  const end=async()=>{stop();if(!D)return;const c=D;D=null;c.classList.remove("drag");c.style.transform="";justDragged=true;setTimeout(()=>justDragged=false,400);
+    const into=TG;tgt(null);const u=document.getElementById("fup");if(u)u.style.display="none";
+    const L=list();if(!L)return;S.listes.parent=S.listes.parent||{};const k=c.dataset.key;
+    if(into){const dest=into.id==="fup"?par(into.dataset.lvl):into.dataset.key;if(dest&&isIn(dest,k)){toast("Impossible : ce dossier est déjà dedans.");renderHome();return}if(dest)S.listes.parent[k]=dest;else delete S.listes.parent[k];
+      try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(dest?"Rangé dans « "+keyName(dest)+" ».":"Remis à l’accueil.")}catch(e){toast("Échec de l’enregistrement.")}
+      renderHome();return}
+    const O=(S.listes.ordre||[]).slice(),cur=[...L.children].map(x=>x.dataset.key);
+    S.listes.ordre=cur.concat(O.filter(x=>!cur.includes(x)));
+    try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){toast("Échec de l’enregistrement de l’ordre.")}};
+  document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+  /* pendant le déplacement : pas de défilement de la page */
+  document.addEventListener("touchmove",e=>{if(D||T)if(D)e.preventDefault()},{passive:false});
+  document.addEventListener("click",e=>{if(justDragged&&e.target.closest&&e.target.closest("#flds")){e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
+})();
+/* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" } */
+const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
+const par=k=>{const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
+const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
+const keyName=k=>k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
+const openKey=k=>{if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAuto(AUTO.findIndex(a=>"a:"+a[0]===k));else openPdN(k.slice(2))};
+const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
+const goUp=k=>{const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
+const upLbl=k=>{const p=par(k);return "← "+(p?esc(keyName(p)):"Accueil")};
+function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
+  const cnt=(n,k)=>{const d=sub(k);return [n||!d?`${n} fiche${n>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")};
+  if(nc||sub("c")){const d=sub("c");FD.push(["c",`<div class="card fold" data-key="c" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${[nc?`${nc} client${nc>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")}</small></h2></div>`])}
+  AUTO.forEach((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;if(n||sub("a:"+a[0]))FD.push(["a:"+a[0],`<div class="card fold" data-key="${esc("a:"+a[0])}" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${cnt(n,"a:"+a[0])}</small></h2></div>`])});
+  S.listes.dossier.forEach((v,i)=>{const n=base.filter(f=>f.dossier===v).length;FD.push(["d:"+v,`<div class="card fold" data-key="${esc("d:"+v)}" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${cnt(n,"d:"+v)}</small></h2></div>`])});
+  const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i};L.forEach((x,i)=>x.i=i);L.sort((a,b)=>pos(a[0])-pos(b[0])||a.i-b.i);
+  return (want!=null?`<div id="fup" data-lvl="${esc(want)}" class="card fold" style="display:none;border-style:dashed;text-align:center"><h2 style="justify-content:center">⬆ Sortir de ce dossier</h2></div>`:"")+`<div id="flds">${L.map(x=>x[1]).join("")}</div>`}
+const openAuto=i=>{S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
+const openPd=i=>{S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
+const openClient=k=>{S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
+const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+/* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
+function dirsOpen(){$("#dnew").value="";dirsList();openOv("dirsov")}
+function dirsList(){const L=S.listes.dossier;$("#dirsl").innerHTML=L.length?L.map((v,i)=>{const n=S.fiches.filter(f=>f.dossier===v).length;return `<div class="edsec"><div class="row"><input id="dr${i}" value="${esc(v)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button></div><div class="row" style="margin-top:6px"><span class="mut grow">${n} fiche${n>1?"s":""}</span><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div></div>`}).join(""):'<p class="mut" style="margin-top:12px">Aucun dossier pour l’instant.</p>'}
+async function dirsSave(){await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);dirsList();renderHome()}
+async function dirAdd(){
+  const v=($("#dnew").value||"").trim();if(!v)return;
+  if(S.listes.dossier.some(x=>norm(x)===norm(v))){toast("Ce dossier existe déjà.");return}
+  try{S.listes.dossier.push(v);S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));$("#dnew").value="";await dirsSave();toast("Dossier créé.")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
+async function dirRen(i){
+  const old=S.listes.dossier[i],v=(($("#dr"+i)||{}).value||"").trim();if(old==null||!v||v===old)return;
+  if(S.listes.dossier.some((x,j)=>j!==i&&norm(x)===norm(v))){toast("Ce nom est déjà pris.");return}
+  try{for(const f of S.fiches)if(f.dossier===old){f.dossier=v;await DB.put("fiches",f)}
+    S.listes.dossier[i]=v;S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));if(S.pd===old)S.pd=v;
+    if(S.listes.ordre){const j=S.listes.ordre.indexOf("d:"+old);if(j>=0)S.listes.ordre[j]="d:"+v}
+    {const P=S.listes.parent||{};if(P["d:"+old]!=null){P["d:"+v]=P["d:"+old];delete P["d:"+old]}for(const x in P)if(P[x]==="d:"+old)P[x]="d:"+v}
+    await dirsSave();toast("Dossier renommé.")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
+let dArm=-1;
+async function dirDel(i,btn){
+  if(dArm!==i){dArm=i;btn.textContent="Confirmer ?";setTimeout(()=>{if(dArm===i){dArm=-1;btn.textContent="Supprimer"}},3000);return}
+  dArm=-1;const old=S.listes.dossier[i];if(old==null)return;
+  try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;await DB.put("fiches",f)}
+    {const P=S.listes.parent||{},up=P["d:"+old]||null;delete P["d:"+old];for(const x in P)if(P[x]==="d:"+old){if(up)P[x]=up;else delete P[x]}}
+    S.listes.dossier.splice(i,1);if(S.pd===old)S.pd=null;
+    await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
+  catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
+}
+function renderHome(){
+  banner();const el=$("#list");
+  if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
+  /* Catégories : seulement celles des fiches sans client (les autres sont rangées dans Clients) */
+  CATS=[...new Set(S.fiches.filter(f=>!clientOf(f)).map(f=>f.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+  if(S.cat&&!CATS.includes(S.cat))S.cat="";
+  $("#chips").innerHTML=(CATS.length?["Toutes"].concat(CATS):[]).map((c,i)=>`<button class="chip${(i?CATS[i-1]:"")===S.cat?" on":""}" onclick="setCat(${i})">${esc(c)}</button>`).join("");
+  const words=norm(S.q).split(/\s+/).filter(Boolean);
+  DIRS=[];["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
+  if(S.dir&&!DIRS.some(d=>d.k===S.dir.k&&d.v===S.dir.v))S.dir=null;
+  const isDir=d=>S.dir&&S.dir.k===d.k&&S.dir.v===d.v;
+  $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"");
+  const base=S.fiches.filter(f=>(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
+  /* Le filtre de catégorie ne touche que les fiches sans client */
+  const list=base.filter(f=>!S.cat||f.categorie===S.cat||(clientOf(f)&&!words.length));
+  /* Dossier personnel ouvert : ses fiches, avec Renommer / Supprimer */
+  const PD=S.listes.dossier;if(S.pd!=null&&!PD.includes(S.pd))S.pd=null;
+  if(S.pd!=null&&!words.length){const i=PD.indexOf(S.pd),L=base.filter(f=>f.dossier===S.pd);
+    const SUB=buildFD(base,"d:"+S.pd),hasSub=SUB.includes('data-key');
+    el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl("d:"+S.pd)}</button><h2>🗂️ ${esc(S.pd)}</h2></div>
+    <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
+    +SUB+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length||hasSub?L.map(cardHtml).join(""):'<div class="empty">Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».</div>');return}
+  if(S.auto!=null&&!words.length){const a=AUTO.find(x=>x[0]===S.auto);if(a){const L=base.filter(f=>autoOf(f)===a),T={};
+    L.forEach(f=>{const k=f.automate||"Sans automate";(T[k]=T[k]||[]).push(f)});
+    el.innerHTML=`<div class="dh"><button onclick="goUp('a:'+S.auto)">${upLbl("a:"+S.auto)}</button><h2>${a[1]} ${esc(a[2])}</h2></div>`
+      +buildFD(base,"a:"+a[0])+(L.length?Object.keys(T).sort((x,y)=>x==="Sans automate"?1:y==="Sans automate"?-1:x.localeCompare(y,"fr")).map(k=>`<div class="k">${k==="Tous"?"Tous les automates":esc(k)}</div>`+T[k].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+  const home=!words.length&&!S.client;
+  if(!list.length&&!(home&&PD.length)){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
+  /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
+  if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
+  const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
+  const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
+  /* Navigation : Accueil → 📁 Clients → 📁 nom du client → fiches rangées par type */
+  if(S.client&&S.client!==ALLC&&!G[S.client])S.client=keys.length?ALLC:null;
+  if(S.client===ALLC&&!keys.length&&!Object.keys(S.listes.parent||{}).some(x=>par(x)==="c"))S.client=null;
+  if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
+    el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
+  const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!(autoOf(f)&&!S.cat));
+  if(S.client!==ALLC){
+    el.innerHTML=buildFD(base,null)
+      +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
+      +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
+  el.innerHTML=`<div class="dh"><button onclick="goUp('c')">${upLbl("c")}</button><h2>📁 Clients</h2></div>`+buildFD(base,"c")+keys.map(k=>`<div class="card fold" data-cl="${esc(k)}" onclick="openClient(this.dataset.cl)"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
+}
+
+/* ---------- 5. FICHE : la « feuille technique » ---------- */
+let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
+const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
+function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
+function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
+function secView(s){
+  if(!has(s))return "";
+  let h=`<div class="sec"><h3>${esc(s.titre)}</h3>`;
+  h+=fdata(s).map(([l,v])=>`<div class="kv"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("");
+  if(s.data&&s.data.sigF)h+=`<div class="k">Signature du formateur</div><img class="sg" src="${s.data.sigF}" alt="">`;
+  if(s.data&&s.data.sigT)h+=`<div class="k">Signature du technicien</div><img class="sg" src="${s.data.sigT}" alt="">`;
+  if(s.data&&s.data.sigC)h+=`<div class="k">Signature du client</div><img class="sg" src="${s.data.sigC}" alt="">`;
+  const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${r[k]}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  if(s.form==="iso")h+=[...new Set((s.rows||[]).map(r=>r.proc).filter(Boolean))].map(id=>procBtn({proc:id})).join("");
+  if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
+  if(s.items.length)h+=`<ol class="steps">${s.items.map(x=>`<li>${stepView(x)}${procBtn(x)}${x.files.length?`<div class="ph">${x.files.map(f=>`<img data-f="${esc(f.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:""}</li>`).join("")}</ol>`;
+  if(s.files.length)h+=s.type!=="docs"?`<div class="ph">${s.files.map(x=>`<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:s.files.map(x=>`<div class="acts"><button onclick="docDl('${esc(x.fid)}')">📄 ${esc(x.name)}</button></div>`).join("");
+  return h+"</div>";
+}
+function renderSheet(){
+  const f=cur();if(!f){closeSheet();return}
+  $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="closeSheet()">${S.back.length?"← Retour à la fiche":"← Retour"}</button></div>
+  <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
+  <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
+  <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="toPdf()">Enregistrer le PDF</button></div>
+  <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
+  hydrate($("#sheet"));
+}
+function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
+async function docDl(fid){const r=await DB.get("fichiers",fid);if(r)await dl(r.name||"document",r.blob)}
+let armed=null;
+async function delSheet(btn){
+  const id=S.cur;if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
+  armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
+}
+const cloneFile=async id=>{const r=await DB.get("fichiers",id),n=uid();await DB.put("fichiers",{...r,id:n});return n};
+async function dupSheet(){
+  const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
+  for(const s of c.sections){s.id=uid();for(const x of s.files.concat(...s.items.map(it=>it.files))){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a}}
+  await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();
+}

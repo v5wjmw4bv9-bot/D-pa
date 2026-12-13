@@ -1,0 +1,202 @@
+/* ---------- 2. STOCKAGE (IndexedDB, sur le téléphone) ---------- */
+let db=null;
+const req=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-depannage",1);
+  r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("fiches",{keyPath:"id"});d.createObjectStore("fichiers",{keyPath:"id"});d.createObjectStore("meta",{keyPath:"k"})};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+const st=(s,m)=>db.transaction(s,m).objectStore(s);
+const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
+const S={fiches:[],q:"",cat:"",dir:null,client:null,pd:null,auto:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
+let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
+const urls={};
+async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
+function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{im.src=await furl(im.dataset.f)})}
+async function load(){
+  S.fiches=(await DB.all("fiches")).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  S.fiches.forEach(f=>{f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
+  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};
+  for(const k of ["nature","automate","moteur","dossier"]){
+    const base=k==="nature"?["Mécanique","Électrique"]:[];
+    S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
+    if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
+  }
+}
+const eqTags=f=>[f.nature,f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur : "+f.moteur].filter(Boolean);
+const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
+async function cleanup(){
+  const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&d.v}catch(e){}
+  S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
+  for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
+}
+async function setDirty(v){S.dirty=v;S.snooze=false;try{await DB.put("meta",{k:"dirty",v});await DB.put("meta",{k:"snooze",v:false})}catch(e){}banner()}
+async function snooze(){S.snooze=true;banner();try{await DB.put("meta",{k:"snooze",v:true})}catch(e){}}
+function banner(){const e=$("#nb");if(e)e.style.display=(S.dirty&&!S.snooze&&S.fiches.length)?"flex":"none"}
+
+/* ---------- 8. EXPORT / IMPORT / PDF ---------- */
+const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zip(files){
+  const enc=new TextEncoder();let off=0;const loc=[],cen=[];
+  files.forEach(f=>{
+    const n=enc.encode(f.n),c=crc(f.d),L=f.d.length;
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,L,true);h.setUint32(22,L,true);h.setUint16(26,n.length,true);
+    loc.push(new Uint8Array(h.buffer),n,f.d);
+    const g=new DataView(new ArrayBuffer(46));g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x0800,true);g.setUint16(14,0x21,true);g.setUint32(16,c,true);g.setUint32(20,L,true);g.setUint32(24,L,true);g.setUint16(28,n.length,true);g.setUint32(42,off,true);
+    cen.push(new Uint8Array(g.buffer),n);off+=30+n.length+L;
+  });
+  const cl=cen.reduce((s,a)=>s+a.length,0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob([...loc,...cen,new Uint8Array(e.buffer)]);
+}
+
+function unzip(u8){
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);let e=u8.length-22;
+  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+  const n=dv.getUint16(e+10,true),dec=new TextDecoder(),out={};let p=dv.getUint32(e+16,true);
+  for(let i=0;i<n;i++){
+    const m=dv.getUint16(p+10,true),sz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    if(m!==0)throw 0;const s=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
+    out[dec.decode(u8.subarray(p+46,p+46+nl))]=u8.subarray(s,s+sz);p+=46+nl+xl+cl;
+  }
+  return out;
+}
+const MIME={pdf:"application/pdf",zip:"application/zip",json:"application/json",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
+async function dl(name,data){
+  if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return}
+  if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;return showPdf(data,name)}
+  const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
+  try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return}}
+  catch(e){if(e&&e.code==="declined")return}
+  const file=new File([data],name,{type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}
+  catch(e){if(e&&e.name==="AbortError")return}
+  try{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+  catch(e){toast("Échec du téléchargement.")}
+}
+/* Export : un PDF de chaque fiche, rangé comme dans le classeur (PDF/Clients/<client>/, PDF/<dossier>/, PDF/Autres fiches/) */
+let CAP=null;
+const safeDir=t=>String(t||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,60)||"Sans nom";
+async function allPdfs(){
+  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
+  try{
+    for(const f of S.fiches){
+      CAP=[];S.cur=f.id;
+      try{await toPdf()}catch(e){}
+      const b=CAP[0];CAP=null;if(!b)continue;
+      const d=new Uint8Array(await b.arrayBuffer()),base=slug([geOf(f),f.titre].filter(Boolean).join(" ")),dirs=[];
+      const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(c.charAt(0).toUpperCase()+c.slice(1)));
+      if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
+      if(!dirs.length)dirs.push("PDF/Autres fiches");
+      for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+"-"+(k++)+".pdf";used.add(n.toLowerCase());out.push({n,d})}
+    }
+  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  return out;
+}
+async function exportAll(){
+  try{
+    const files=await DB.all("fichiers"),enc=new TextEncoder(),zf=[],manifest=[];
+    for(const r of files){
+      const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
+      manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push({n:path,d:new Uint8Array(await r.blob.arrayBuffer())});
+    }
+    if(window.jspdf){toast("Préparation des PDF…");for(const x of await allPdfs())zf.push(x)}
+    else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
+    zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
+    const dn=new Date(),p2=n=>String(n).padStart(2,"0");
+    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf));await setDirty(false);
+  }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
+}
+/* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
+   envoyés au menu de partage de l'iPhone → « Enregistrer dans Fichiers » → choix du dossier.
+   Les PDF sont préparés dès l'ouverture du menu : le toucher sur « Enregistrer » ouvre ainsi directement le partage
+   (Safari n'autorise le partage que juste après un toucher). */
+let CLS=null;
+const clientFiches=k=>S.fiches.filter(f=>{const c=clientOf(f);return c&&norm(c)===k});
+async function clientPdfFiles(k){
+  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
+  try{
+    for(const f of clientFiches(k)){
+      CAP=[];S.cur=f.id;
+      try{await toPdf()}catch(e){}
+      const b=CAP[0];CAP=null;if(!b)continue;
+      const base=slug([geOf(f),f.titre].filter(Boolean).join(" "));let n=base+".pdf",i=2;
+      while(used.has(n))n=base+"-"+(i++)+".pdf";used.add(n);
+      out.push(new File([b],n,{type:"application/pdf"}));
+    }
+  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  return out;
+}
+async function clSaveOpen(k){
+  if(!k)return;
+  if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
+  const L=clientFiches(k);if(!L.length){toast("Aucune fiche pour ce client.");return}
+  const nom=clientOf(L[0]),me={k,files:null};CLS=me;
+  $("#clst").textContent="📁 "+nom.charAt(0).toUpperCase()+nom.slice(1);
+  $("#clsm").textContent="Préparation des PDF…";
+  const b=$("#clsb");b.disabled=true;b.textContent="Enregistrer";
+  openOv("clsave");
+  let files=[];try{files=await clientPdfFiles(k)}catch(e){}
+  if(CLS!==me)return;
+  me.files=files;
+  if(!files.length){$("#clsm").textContent="Aucun PDF n’a pu être créé pour ce client.";return}
+  $("#clsm").textContent=files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.";
+  b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false;
+}
+function clSaveClose(){CLS=null;closeOv("clsave")}
+async function clSaveGo(){
+  const files=CLS&&CLS.files;if(!files||!files.length)return;
+  try{
+    if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});clSaveClose();return}
+  }catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
+  /* Ordinateur ou navigateur sans partage de fichiers : téléchargement des PDF un par un */
+  for(const f of files){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
+  clSaveClose();
+}
+/* Appui long sur un dossier client (≈0,5 s) ; clic droit sur ordinateur */
+(function(){
+  let t=null,x=0,y=0,fired=false;
+  const pt=e=>e.touches?e.touches[0]:e;
+  document.addEventListener("touchstart",e=>{fired=false;const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;
+    const p=pt(e);x=p.clientX;y=p.clientY;clearTimeout(t);
+    t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);clSaveOpen(el.dataset.cl)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!t)return;const p=pt(e);if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10){clearTimeout(t);t=null}},{passive:true});
+  const end=()=>{clearTimeout(t);t=null};
+  document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* Le relâchement après l'appui long ne doit pas ouvrir le dossier ni fermer le menu */
+  document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopPropagation()}},true);
+  document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;e.preventDefault();if(!fired)clSaveOpen(el.dataset.cl)});
+})();
+async function fromOld(o){
+  const f={id:String(o.id||uid()),titre:String(o.titre||"Sans titre"),categorie:({procedure:"Procédures",mise:"Mise en service"})[o.type]||"Dépannage",automate:o.automate||"",moteur:o.moteur||"",sections:[],createdAt:o.createdAt||o.date||Date.now(),updatedAt:o.date||Date.now()};
+  for(const c of o.cas||[]){
+    const s=newSection("etapes",c.nom||"Cas");
+    for(const e of c.etapes||[]){
+      const t=[e.verif&&"Je vérifie : "+e.verif,e.resultat&&"Si je constate : "+e.resultat,e.action&&"Alors : "+e.action].filter(Boolean).join("\n"),it={t,files:[]};
+      for(const p of e.photos||[]){const id=uid();await DB.put("fichiers",{id,name:"photo.jpg",type:"image/jpeg",blob:dataBlob(p)});it.files.push({fid:id,rid:id,shapes:[]})}
+      if(t||it.files.length)s.items.push(it);
+    }
+    if(s.items.length)f.sections.push(s);
+  }
+  return f;
+}
+async function importFile(e){
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    if(/\.zip$/i.test(f.name)){
+      const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
+      if(!Array.isArray(j.fiches))throw 0;
+      await DB.clr("fiches");await DB.clr("fichiers");for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
+      for(const m of j.manifest||[])if(z[m.path])await DB.put("fichiers",{id:m.id,name:m.name,type:m.type,blob:new Blob([z[m.path]],{type:m.type})});
+      for(const x of j.fiches)await DB.put("fiches",x);
+      if(j.listes)await DB.put("meta",{k:"listes",v:j.listes});
+    }else{
+      const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.fiches;
+      /* Fichier de fiches à ajouter : les photos/documents sont joints en base64 dans « fichiers » */
+      for(const m of (!Array.isArray(d)&&d.fichiers)||[]){const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
+      for(const o of arr)await DB.put("fiches",o.sections?o:await fromOld(o));
+      await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(arr.length>1?arr.length+" fiches ajoutées.":"Fiche ajoutée.");return;
+    }
+    await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");
+  }catch(err){toast("Fichier non reconnu.")}
+}
+function openMenu(){openOv("menu")}
