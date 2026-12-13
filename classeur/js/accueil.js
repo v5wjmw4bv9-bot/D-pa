@@ -14,7 +14,6 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   f.sections.forEach(s=>{(s.items||[]).forEach(x=>addP(x.proc));(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
   try{await viewPdf()}catch(e){}if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
-const quickPdf=()=>openFiche(S.cur);
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
 function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
@@ -47,8 +46,8 @@ function isoProcSet(v){const [si,ri]=IP;E.sections[si].rows[ri].proc=v;isoProcBt
 function isoProcAll(){const [si,ri]=IP,s=E.sections[si],v=s.rows[ri].proc;let n=0;s.rows.forEach((r,k)=>{if(!r.proc){r.proc=v;n++;isoProcBtn(si,k)}});toast(n?`Procédure liée à ${n} autre(s) circuit(s)`:"Tous les circuits ont déjà une procédure")}
 /* Tension d'essai conseillée selon la tension nominale saisie (IEEE 43 ; la notice du constructeur prévaut) */
 function isoUtOf(t){const M=[...String(t||"").matchAll(/(\d+(?:[.,]\d+)?)\s*(kV|V)(?![a-z])/gi)];if(!M.length)return null;const m=M[M.length-1];let v=parseFloat(m[1].replace(",","."));if(/k/i.test(m[2]))v*=1000;return v<1000?500:v<=2500?1000:v<=5000?2500:5000}
-function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&id.data.pt);if(!st)return;let n=0;
-  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um)return;const u=String(/^stator principal/i.test(r.circ||"")?st:500);if(r.ut!==u){r.ut=u;n++;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
+function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&id.data.pt);if(!st)return;
+  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um)return;const u=String(/^stator principal/i.test(r.circ||"")?st:500);if(r.ut!==u){r.ut=u;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
   toast(`Tension d’essai conseillée : ${st} V DC sur le stator principal, 500 V DC sur rotor, excitation, PMG et réchauffage (selon IEEE 43 — la notice du constructeur prévaut)`)}
 document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(d&&d.k==="pt"&&d.d!=null)isoUtAll()});
 /* Titre du tableau d'isolement : la tension indiquée suit celle des relevés */
@@ -261,9 +260,9 @@ async function delSheet(btn){
   const id=S.cur;if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
   armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
-const cloneFile=async id=>{const r=await DB.get("fichiers",id),n=uid();await DB.put("fichiers",{...r,id:n});return n};
+const cloneFile=async id=>{const r=await DB.get("fichiers",id);if(!r)return id;const n=uid();await DB.put("fichiers",{...r,id:n});return n};
 async function dupSheet(){
   const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
-  for(const s of c.sections){s.id=uid();for(const x of s.files.concat(...s.items.map(it=>it.files))){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a}}
+  for(const s of c.sections){s.id=uid();for(const x of s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[]))){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a}}
   await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();
 }

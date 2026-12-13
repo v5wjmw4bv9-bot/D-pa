@@ -80,6 +80,35 @@ const ph = await pg.evaluate(async () => {
 ok(ph.n === 1 && ph.imgs === 5, "photos annotées dans le PDF (" + ph.imgs + " images)");
 ok(ph.rows === 1, "3 photos côte à côte sur une ligne");
 
+// Import d'une fiche incomplète (rubrique sans étapes ni photos) : complétée, le classeur redémarre normalement
+const imp = await pg.evaluate(async () => {
+  const j = { fiches: [{ id: "imp1", titre: "Fiche importée", categorie: "procédure", sections: [{ type: "texte", titre: "Commentaire", texte: "Bonjour" }, null] }] };
+  await importFile({ target: { files: [new File([JSON.stringify(j)], "ajout.json")], value: "" } });
+  const x = await DB.get("fiches", "imp1"); CAP = []; S.cur = "imp1"; await toPdf(); const n = CAP.length; CAP = null; S.cur = null;
+  return { ok: !!x && x.sections.length === 1 && Array.isArray(x.sections[0].items) && Array.isArray(x.sections[0].files), pdf: n } });
+ok(imp.ok, "fiche importée incomplète : complétée avant d'être enregistrée");
+ok(imp.pdf === 1, "PDF de la fiche importée");
+await pg.evaluate(async () => { await DB.put("fiches", { id: "imp2", titre: "Abîmée", sections: [{ type: "etapes" }] }) });
+await pg.reload(); await wait(800);
+ok(await pg.evaluate(() => !!db && S.fiches.some(f => f.id === "imp2")), "une fiche abîmée ne bloque pas le démarrage");
+await pg.evaluate(async () => { await DB.del("fiches", "imp1"); await DB.del("fiches", "imp2"); await load(); renderHome();
+  document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")); window.showPdf = async (blob, name) => { PV = { blob, name }; openOv("pv") } });
+
+// Restauration ZIP : si une écriture échoue, rien n'est effacé
+const rz = await pg.evaluate(async () => {
+  const before = (await DB.all("fiches")).length, enc = new TextEncoder();
+  const bad = { app: "classeur-depannage", schema: 6, fiches: [{ id: "z1", titre: "Z", sections: [] }], manifest: [{ id: "m1", path: "fichiers/m1.bin", name: "x", type: "" }], listes: {} };
+  const blob = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify(bad)) }, { n: "fichiers/m1.bin", d: new Uint8Array([1, 2, 3]) }]);
+  const orig = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { if (v && v.id === "m1") throw new Error("plein"); return orig.apply(this, arguments) };
+  try { await importFile({ target: { files: [new File([blob], "s.zip")], value: "" } }) } finally { IDBObjectStore.prototype.put = orig }
+  const after = (await DB.all("fiches")).length;
+  const good = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ ...bad, fiches: [...S.fiches, ...bad.fiches] })) }, { n: "fichiers/m1.bin", d: new Uint8Array([1, 2, 3]) }]);
+  await importFile({ target: { files: [new File([good], "s.zip")], value: "" } });
+  const ok2 = !!(await DB.get("fiches", "z1")) && !!(await DB.get("fichiers", "m1"));
+  await DB.del("fiches", "z1"); await load(); return { before, after, ok2 } });
+ok(rz.before > 0 && rz.after === rz.before, "restauration ZIP qui échoue : rien n'est effacé (" + rz.after + "/" + rz.before + " fiches)");
+ok(rz.ok2, "restauration ZIP normale");
+
 // Ouvrir une fiche => PDF, Modifier, Retour sans modification, Retour avec modification, Enregistrer
 await pg.evaluate(async () => { await setDirty(false) });
 await pg.evaluate(id => openFromList(id), ph.id); await wait(300);

@@ -11,9 +11,19 @@ let E=null,CATS=[],DIRS=[],lastF=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
 function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{im.src=await furl(im.dataset.f)})}
+/* Fiche complétée : les cases manquantes (rubriques, étapes, photos…) sont ajoutées vides.
+   Une fiche importée incomplète ne peut ainsi jamais bloquer le classeur. Renvoie null si ce n'est pas une fiche. */
+const arr=v=>Array.isArray(v)?v:[];
+function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return null;f.id=String(f.id);if(typeof f.titre!=="string")f.titre=String(f.titre||"Sans titre");
+  f.sections=arr(f.sections).filter(s=>s&&typeof s==="object");
+  f.sections.forEach(s=>{if(!s.id)s.id=uid();if(!TYPES[s.type])s.type="texte";if(s.titre==null)s.titre="";if(!s.data||typeof s.data!=="object")s.data={};
+    s.rows=arr(s.rows).filter(r=>r&&typeof r==="object");s.files=arr(s.files).filter(x=>x&&x.fid);
+    s.items=arr(s.items).filter(it=>it&&typeof it==="object");s.items.forEach(it=>{if(it.t==null)it.t="";it.files=arr(it.files).filter(x=>x&&x.fid)});
+    s.rows.forEach(r=>{if(r.files)r.files=arr(r.files).filter(x=>x&&x.fid)})});
+  return f}
 async function load(){
-  S.fiches=(await DB.all("fiches")).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
-  S.fiches.forEach(f=>{f.sections.forEach(s=>{if(!s.data)s.data={};if(!s.rows)s.rows=[];if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
+  S.fiches=(await DB.all("fiches")).map(fixFiche).filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  S.fiches.forEach(f=>{f.sections.forEach(s=>{if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
   const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};
   for(const k of ["nature","automate","moteur","dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
@@ -24,7 +34,7 @@ async function load(){
 const eqTags=f=>[f.nature,f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur : "+f.moteur].filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 async function cleanup(){
-  const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&d.v}catch(e){}
+  const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&fixFiche(d.v)}catch(e){}
   S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
@@ -185,16 +195,21 @@ async function importFile(e){
     if(/\.zip$/i.test(f.name)){
       const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
       if(!Array.isArray(j.fiches))throw 0;
-      await DB.clr("fiches");await DB.clr("fichiers");for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
-      for(const m of j.manifest||[])if(z[m.path])await DB.put("fichiers",{id:m.id,name:m.name,type:m.type,blob:new Blob([z[m.path]],{type:m.type})});
-      for(const x of j.fiches)await DB.put("fiches",x);
-      if(j.listes)await DB.put("meta",{k:"listes",v:j.listes});
+      /* 1. tout est vérifié et préparé AVANT d'effacer quoi que ce soit */
+      const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
+      const P=arr(j.manifest).filter(m=>m&&m.id&&z[m.path]).map(m=>({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([z[m.path]],{type:m.type||""})}));
+      /* 2. remplacement en une seule opération : si une écriture échoue, rien n'est effacé */
+      await new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
+        const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();P.forEach(x=>b.put(x));F.forEach(x=>a.put(x));if(j.listes&&typeof j.listes==="object")t.objectStore("meta").put({k:"listes",v:j.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}});
+      for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
     }else{
-      const d=JSON.parse(await f.text()),arr=Array.isArray(d)?d:d.fiches;
+      const d=JSON.parse(await f.text()),L0=Array.isArray(d)?d:d&&d.fiches;if(!Array.isArray(L0))throw 0;
       /* Fichier de fiches à ajouter : les photos/documents sont joints en base64 dans « fichiers » */
-      for(const m of (!Array.isArray(d)&&d.fichiers)||[]){const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
-      for(const o of arr)await DB.put("fiches",o.sections?o:await fromOld(o));
-      await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(arr.length>1?arr.length+" fiches ajoutées.":"Fiche ajoutée.");return;
+      /* chaque fiche est vérifiée et complétée avant d'être enregistrée */
+      const L=[];for(const o of L0){const x=o&&o.sections?fixFiche(o):o&&typeof o==="object"?await fromOld(o):null;if(x)L.push(x)}if(!L.length)throw 0;
+      for(const m of arr(!Array.isArray(d)&&d.fichiers)){if(!m||!m.id)continue;const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
+      for(const x of L)await DB.put("fiches",x);
+      await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(L.length>1?L.length+" fiches ajoutées.":"Fiche ajoutée.");return;
     }
     await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");
   }catch(err){toast("Fichier non reconnu.")}

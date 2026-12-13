@@ -91,7 +91,6 @@ async function isoPdf(f){
   box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
 
   // 3. appareil de mesure & sécurité
-  const cb=(on,lbl)=>[null,(xx,yy)=>{doc.setDrawColor(60);doc.rect(xx,yy-3.3,3.8,3.8);if(on){doc.setLineWidth(.45);doc.line(xx+.7,yy-2.6,xx+3.1,yy-.2);doc.line(xx+3.1,yy-2.6,xx+.7,yy-.2);doc.setLineWidth(.3)}rt(lbl,xx+6,yy,false,10)}];
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
   box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]]);
   // 4. tableau des relevés
@@ -265,7 +264,7 @@ async function toPdf(){
   if(f.noEquip)return bancPdf(f);
   const cp=!!f.noEquip,land=!cp&&f.sections.some(s=>s.type==="paliers"&&frows(s).length);
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=cp?10:land?12:16,TW=cp?190:land?273:178,PB=cp?286:land?196:282;let y=M;
-  const need=h=>{if(y+h>PB){doc.addPage();y=M}};
+  const need=h=>{if(y+h>PB){doc.addPage();y=M}},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
@@ -324,6 +323,12 @@ async function toPdf(){
     doc.setTextColor(0,0,0);let fz=16;doc.setFontSize(fz);while(doc.getTextWidth("ESSAI SUR BANC DE CHARGE")>HC[1]-6&&fz>10){fz-=.5;doc.setFontSize(fz)}doc.text("ESSAI SUR BANC DE CHARGE",M+HC[0]+HC[1]/2,y+HH/2+fz*.13,{align:"center"});
     doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Date : "+(dt?fval("d",dt):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,{align:"center"});
     y+=HH+4}
+  else if(PROC){/* Procédure : titre en majuscules, centré dans un cadre */
+    const T=String(f.titre||"").replace(/’/g,"'").toLocaleUpperCase("fr-FR");doc.setFont("helvetica","bold");let fz=16;doc.setFontSize(fz);
+    while(doc.getTextWidth(T)>TW-8&&fz>12){fz-=.5;doc.setFontSize(fz)}
+    const L=doc.splitTextToSize(T,TW-8),lh=fz*.43,HH=Math.max(16,L.length*lh+8);doc.setDrawColor(0);doc.setLineWidth(.35);doc.rect(M,y,TW,HH);doc.setTextColor(0,0,0);
+    L.forEach((l,n)=>doc.text(l,M+TW/2,y+HH/2+fz*.13+(n-(L.length-1)/2)*lh,{align:"center"}));doc.setLineWidth(.2);y+=HH+1;
+    para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
   else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
   for(const s of f.sections){
     if(cp&&s.form==="concl"){y+=3;const t=String((s.data||{}).obs||"").trim();doc.setTextColor(0,0,0);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW):[];need(7);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Observations :",M,y+4);y+=6;doc.setFont("helvetica","normal");doc.setFontSize(10);L.forEach(l=>{need(4.6);y+=4.6;doc.text(l,M,y)});y+=t?2:4;continue}
@@ -336,7 +341,7 @@ async function toPdf(){
         const SW=cp?TW*.46:80,x=cp?(n?M+TW-SW:M):M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
         doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
       y+=36;continue}
-    y+=cp?2:4;need(20);if(!(f.categorie==="Procédures"&&s.titre==="Commentaire"))para(s.titre,cp?12:13,true,cp?1:2);
+    y+=cp?2:4;need(20);if(!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,cp?12:13,true,cp?1:2);
     if(cp&&s.form==="ident"){const it=fdata(s),half=Math.ceil(it.length/2);doc.setFont("helvetica","normal");doc.setFontSize(10);
       for(let n=0;n<half;n++){const C=[it[n],it[n+half]].map(x=>x?doc.splitTextToSize((x[0]+" : "+x[1]).replace(/’/g,"'"),TW/2-4):[]),h=Math.max(C[0].length,C[1].length)*4.6+1.2;need(h);
         C.forEach((a,c)=>a.forEach((l,k)=>doc.text(l,M+c*TW/2,y+4+k*4.6)));y+=h}}
@@ -348,6 +353,10 @@ async function toPdf(){
     if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
+      else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
+        doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
+        doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});
+        doc.setLineWidth(.2);y+=3}
       else para((i+1)+". "+it.t+(pr?" (voir procédure : "+pr.titre+")":""),11);
       if(hasMes(it)){const r=[.22,.18,.2,.16,.14];W=r.map(v=>TW*v);W.push(TW-W.reduce((a,b)=>a+b,0));HD=MESF.concat([["mo","Résultat"]]);row(HD.map(c=>c[1]),true);row(MESF.map(([k])=>it[k]||"").concat([it.mo==="ok"?"OK":it.mo==="nok"?"NOK":""]),false);y+=3}
       const so=String(it.sok||"").trim(),sn=String(it.snok||"").trim();if(it.c){if(so)para("Si bon -> "+so,10,false,1);if(sn)para("Si pas bon -> "+sn,10,false,1);y+=1}else if(so||sn)para([so&&"Si OK -> "+so,sn&&"Si NOK -> "+sn].filter(Boolean).join("     |     "),10);

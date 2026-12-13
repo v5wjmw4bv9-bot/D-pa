@@ -87,7 +87,7 @@ async function useModel(k){E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl
 /* ---------- EXEMPLES FICTIFS (un par modèle, jamais enregistrés dans le classeur) ---------- */
 const EXN="EXEMPLE FICTIF – ";
 function exOf(k){
-  const f=modelOf(k),S_=t=>f.sections.find(s=>s.titre===t)||{},F=fo=>f.sections.find(s=>s.form===fo)||{data:{},rows:[]},T=ty=>f.sections.filter(s=>s.type===ty&&!s.form);
+  const f=modelOf(k),S_=t=>f.sections.find(s=>s.titre===t)||{},F=fo=>f.sections.find(s=>s.form===fo)||{data:{},rows:[]};
   const st=(t,o)=>Object.assign({t,files:[]},o||{});
   const ID={client:"Client Exemple",site:"Site Exemple",adresse:"1 rue de l’Exemple, 00000 Exemple-Ville"};
   const today=new Date().toISOString().slice(0,10);
