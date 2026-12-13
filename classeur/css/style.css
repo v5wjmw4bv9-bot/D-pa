@@ -34,6 +34,7 @@ label button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .thumbs div{position:relative}
 .thumbs img{width:84px;height:84px;object-fit:cover;border-radius:8px}
+.thumbs .szs{display:block;width:84px;margin-top:6px;padding:0 2px;font-size:16px;height:30px}
 .thumbs b{position:absolute;top:-6px;right:-6px;background:var(--bad);color:#fff;border-radius:50%;width:24px;height:24px;text-align:center;line-height:24px;cursor:pointer}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:50;display:none;max-width:90%}
 #big{display:none;position:fixed;inset:0;z-index:40;background:#000;align-items:center;justify-content:center}
@@ -51,7 +52,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .grow{flex:1}
 #ann{z-index:35}
 #cv{width:100%;height:auto;touch-action:none;border-radius:8px;background:#000;display:block}
-.thumbs i{position:absolute;bottom:-4px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
+.thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
 .tabs{display:flex;gap:6px;margin:8px 0}
 .tb{flex:1;padding:8px 4px;font-size:.9rem}
 .tb.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}

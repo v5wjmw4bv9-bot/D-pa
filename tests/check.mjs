@@ -80,6 +80,28 @@ const ph = await pg.evaluate(async () => {
 ok(ph.n === 1 && ph.imgs === 5, "photos annotées dans le PDF (" + ph.imgs + " images)");
 ok(ph.rows === 1, "3 photos côte à côte sur une ligne");
 
+// Taille des photos dans le PDF : petit 5 cm, grand 12 cm, très grand = toute la largeur (17,8 cm)
+const tz = await pg.evaluate(async () => {
+  const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 800; const c = cv.getContext("2d"); c.fillStyle = "#456"; c.fillRect(0, 0, 1000, 800);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  const f = modelOf("procedure"); f.titre = "Test tailles"; const st = newSection("etapes", "Étapes numérotées");
+  const sh = [{ t: "r", x: 300, y: 300, rx: 80, ry: 60, c: "Zone A" }, { t: "r", x: 700, y: 400, rx: 80, ry: 60, c: "Zone B" }];
+  st.items = [{ t: "Étape", files: [{ fid: id, rid: id, shapes: [], sz: "p" }, { fid: id, rid: id, shapes: [], sz: "g" }, { fid: id, rid: id, shapes: sh, sz: "tg" }] }]; f.sections.push(st);
+  PREF = f; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__imgs.map(a => Math.round(a[3])) });
+ok(tz.join(",") === "50,113,178", "tailles des photos dans le PDF : petit, grand, très grand (" + tz.join(", ") + " mm)");
+
+// Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
+const oc = await pg.evaluate(async () => {
+  const keep = S.listes.dossier.slice(); S.listes.dossier.push("Moteur", "Cuve gasoil"); const f = modelOf("procedure"); f.titre = "Dans Moteur"; f.dossier = "Moteur"; S.fiches.push(f);
+  await DB.del("meta", "orgclean"); await orgCleanup(); const r1 = S.listes.dossier.join(",");
+  S.listes.dossier.push("Alternateur"); await orgCleanup(); const r2 = S.listes.dossier.includes("Alternateur");
+  S.fiches = S.fiches.filter(x => x !== f); S.listes.dossier = keep; await DB.put("meta", { k: "listes", v: S.listes });
+  modelOf("procedure"); E = modelOf("procedure"); await orgPrep("procedure"); const r3 = S.listes.dossier.includes("Moteur"); E = null;
+  return { r1, r2, r3 } });
+ok(oc.r1.includes("Moteur") && !oc.r1.includes("Cuve gasoil"), "anciens dossiers vides retirés, ceux avec des fiches gardés");
+ok(oc.r2, "retrait fait une seule fois (un dossier recréé ensuite est gardé)");
+ok(!oc.r3, "une nouvelle procédure ne recrée plus les dossiers automatiquement");
+
 // Import d'une fiche incomplète (rubrique sans étapes ni photos) : complétée, le classeur redémarre normalement
 const imp = await pg.evaluate(async () => {
   const j = { fiches: [{ id: "imp1", titre: "Fiche importée", categorie: "procédure", sections: [{ type: "texte", titre: "Commentaire", texte: "Bonjour" }, null] }] };

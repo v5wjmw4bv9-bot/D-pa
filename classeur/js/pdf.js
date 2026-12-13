@@ -288,16 +288,33 @@ async function toPdf(){
   const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2.6;doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
   const red=()=>{doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.6);doc.setTextColor(0,0,0)};
   const unred=()=>{doc.setLineWidth(.2);doc.setDrawColor(0);doc.setTextColor(0,0,0);doc.setFont("helvetica","normal")};
-  const pic=async x=>{const P=await prep(x);if(!P)return;const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay);
-    const k=Math.min(80/m.w,60/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
+  /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
+  const SZ={p:[50,40],n:[80,60],g:[120,90]};
+  const pic=async x=>{const P=await prep(x);if(!P)return;if(x.sz==="tg")return picTG(P);const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay),[mw,mh]=SZ[x.sz]||SZ.n;
+    const k=Math.min(mw/m.w,mh/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;red();
       labs.forEach(l=>{const px=M+l.ax*k+1.5,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
         arrow(tx-2,ty,px,py);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});unred()}
     y+=h+5};
-  const pics=async list=>{list=list.filter(Boolean);if(list.length<2){for(const x of list)await pic(x);return}
-    for(let i=0;i<list.length;i+=3){const G=(await Promise.all(list.slice(i,i+3).map(prep))).filter(Boolean);if(!G.length)continue;
+  /* Hauteur approximative de la première photo d'une étape : le titre de l'étape ne reste pas seul en bas de page */
+  const firstH=async L=>{const x=(L||[]).find(Boolean);if(!x)return 0;const r=await DB.get("fichiers",x.rid).catch(()=>null);if(!r)return 0;const m=await imgSize(await toData(r.blob));
+    if(x.sz==="tg")return Math.min(m.h*TW/m.w,Math.min(220,PB-M-24))+12;const [mw,mh]=SZ[x.sz]||SZ.n;return Math.min(mw/m.w,mh/m.h)*m.h+4};
+  /* Très grand : toute la largeur de la page, commentaires en dessous (centrés sous leur flèche, sans se chevaucher) */
+  const picTG=P=>{const {d,m}=P,MH=Math.min(220,PB-M-24),k=Math.min(TW/m.w,MH/m.h),w=m.w*k,h=m.h*k,x0=M+(TW-w)/2;red();
+    const rows=[],L=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>{const T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),Math.min(70,TW)),tw=Math.max(...T.map(t=>doc.getTextWidth(t))),ax=x0+l.bx*k,tx=Math.max(M,Math.min(ax-tw/2,M+TW-tw));return {l,T,tw,ax,tx}});
+    L.forEach(o=>{let r=0;for(;r<rows.length;r++){const R=rows[r],up=rows.slice(0,r).flat();if(!R.some(q=>o.tx<q.tx+q.tw+4&&q.tx<o.tx+o.tw+4)&&!up.some(q=>o.ax>q.tx-1&&o.ax<q.tx+q.tw+1))break}(rows[r]=rows[r]||[]).push(o);o.r=r});
+    const RH=rows.map(R=>Math.max(...R.map(o=>o.T.length))*4.3+2),off=RH.map((_,i)=>RH.slice(0,i).reduce((a,b)=>a+b,0)),lab=RH.reduce((a,b)=>a+b,0),gapL=lab?7:0;unred();
+    need(h+gapL+lab+4);doc.addImage(d,"JPEG",x0,y,w,h);
+    if(L.length){red();L.forEach(o=>{const ty=y+h+gapL+off[o.r];arrow(o.ax,ty-1.5,o.ax,y+o.l.by*k+1.2);o.T.forEach((ln,n)=>doc.text(ln,o.tx,ty+2.5+n*4.3))});unred()}
+    y+=h+gapL+lab+5};
+  /* Plusieurs photos de suite : les petites et normales côte à côte (jusqu'à 3), les grandes et très grandes chacune sur sa ligne */
+  const pics=async list=>{list=list.filter(Boolean);let run=[];
+    const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
+    for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
+  const grp=async list=>{
+    for(let i=0;i<list.length;i+=3){const G=(await Promise.all(list.slice(i,i+3).map(async x=>{const P=await prep(x);return P&&Object.assign(P,{sz:x.sz})}))).filter(Boolean);if(!G.length)continue;
       const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=n===2?60:48;
-      G.forEach(g=>{g.k=Math.min(cw/g.m.w,MH/g.m.h);g.w=g.m.w*g.k;g.h=g.m.h*g.k;g.labs.sort((p,q)=>p.bx-q.bx);
+      G.forEach(g=>{g.k=Math.min(cw/g.m.w,MH/g.m.h);if(g.sz==="p")g.k=Math.min(g.k,SZ.p[0]/g.m.w,SZ.p[1]/g.m.h);g.w=g.m.w*g.k;g.h=g.m.h*g.k;g.labs.sort((p,q)=>p.bx-q.bx);
         doc.setFont("helvetica","bold");doc.setFontSize(10);g.T=g.labs.map(l=>doc.splitTextToSize(String(l.s).replace(/’/g,"'"),cw));g.lh=g.T.reduce((a,t)=>a+t.length*4.3+2,0)});
       const rh=Math.max(...G.map(g=>g.h)),lab=Math.max(...G.map(g=>g.lh)),gapL=lab?7:0;need(rh+gapL+lab+4);
       G.forEach((g,c)=>{const x0=M+c*(cw+gap);doc.addImage(g.d,"JPEG",x0,y,g.w,g.h);
@@ -354,7 +371,7 @@ async function toPdf(){
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
-        doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
+        const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
         doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});
         doc.setLineWidth(.2);y+=3}
       else para((i+1)+". "+it.t+(pr?" (voir procédure : "+pr.titre+")":""),11);

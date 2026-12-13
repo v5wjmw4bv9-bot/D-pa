@@ -75,13 +75,14 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
-/* Procédures de contrôle : rangées par organe. Les dossiers sont créés s'ils n'existent pas,
-   et la fiche prend le dossier ouvert à l'accueil. */
+/* Procédure de contrôle : la fiche prend le dossier ouvert à l'accueil (les dossiers ne sont plus créés automatiquement). */
+async function orgPrep(k){if(k!=="procedure"||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd}
+/* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
-async function orgPrep(k){if(k!=="procedure"||!E)return;
-  const L=S.listes.dossier,add=ORGANES.filter(o=>!L.some(x=>norm(x)===norm(o)));
-  if(add.length){L.push(...add);L.sort((a,b)=>a.localeCompare(b,"fr"));try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){}}
-  if(!E.dossier&&S.pd)E.dossier=S.pd}
+async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.v)return;
+  const P=S.listes.parent||{},rm=S.listes.dossier.filter(d=>ORGANES.some(o=>norm(o)===norm(d))&&!S.fiches.some(f=>f.dossier===d)&&!Object.keys(P).some(x=>P[x]==="d:"+d));
+  if(rm.length){S.listes.dossier=S.listes.dossier.filter(d=>!rm.includes(d));rm.forEach(d=>delete P["d:"+d]);S.listes.ordre=(S.listes.ordre||[]).filter(x=>!rm.some(d=>x==="d:"+d));await DB.put("meta",{k:"listes",v:S.listes})}
+  await DB.put("meta",{k:"orgclean",v:1})}catch(e){}}
 async function useModel(k){E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl");edOpen()}
 
 /* ---------- EXEMPLES FICTIFS (un par modèle, jamais enregistrés dans le classeur) ---------- */
