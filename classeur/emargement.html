@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Feuille d'émargement</title>
+<style>
+  @page { size: A4; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Helvetica, Arial, sans-serif; color: #111; background: #eee; }
+  .barre { position: sticky; top: 0; display: flex; gap: 8px; justify-content: center; padding: 10px; background: #fff; border-bottom: 1px solid #ccc; z-index: 1; }
+  .barre button { font-size: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: #2f5fd0; color: #fff; }
+  .barre .secondaire { background: #888; }
+  .page { width: 190mm; margin: 10px auto; padding: 0; background: #fff; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border: 1px solid #555; }
+  .entete td { height: 18mm; padding: 0 4mm; }
+  .logo { width: 23%; color: #2f5fd0; font-weight: bold; font-size: 22px; }
+  .titre { text-align: center; font-weight: bold; font-size: 20px; }
+  .date { width: 23%; font-weight: bold; font-size: 14px; white-space: nowrap; }
+  .bloc { margin-top: 5mm; }
+  .bloc th { background: #e6e7ea; text-align: left; padding: 2mm 3mm; font-size: 15px; width: 50%; }
+  .bloc td { height: 24mm; vertical-align: top; padding: 2mm 3mm; font-size: 14px; }
+  .ligne { display: flex; gap: 4px; margin-bottom: 1.5mm; }
+  .ligne b { white-space: nowrap; }
+  [contenteditable] { outline: none; }
+  span[contenteditable] { min-width: 20mm; flex: 1; border-bottom: 1px dotted #bbb; }
+  .champ-formation { display: block; min-height: 18mm; border-bottom: 0; }
+  h2 { font-size: 15px; margin: 5mm 0 2mm; }
+  .stagiaires th { background: #e6e7ea; font-size: 14px; padding: 2mm; }
+  .stagiaires td { height: 12.5mm; }
+  .col-nom { width: 30%; } .col-societe { width: 22%; } .col-fonction { width: 22%; } .col-signature { width: 26%; }
+  .formateur { width: 46%; height: 22mm; border: 1px solid #555; }
+  @media print {
+    body { background: #fff; }
+    .barre { display: none; }
+    .page { margin: 0; }
+    span[contenteditable] { border-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <button onclick="window.print()">Imprimer / PDF</button>
+  <button class="secondaire" onclick="location.reload()">Vider</button>
+</div>
+
+<div class="page">
+  <table class="entete">
+    <tr>
+      <td class="logo">REHLKO</td>
+      <td class="titre">FEUILLE D'ÉMARGEMENT</td>
+      <td class="date"><div class="ligne"><b>Date :</b><span contenteditable="true"></span></div></td>
+    </tr>
+  </table>
+
+  <table class="bloc">
+    <tr><th>Client</th><th>Formation</th></tr>
+    <tr>
+      <td>
+        <div class="ligne"><b>Client :</b><span contenteditable="true"></span></div>
+        <div class="ligne"><b>Site :</b><span contenteditable="true"></span></div>
+        <div class="ligne"><b>Affaire :</b><span contenteditable="true"></span></div>
+      </td>
+      <td><span class="champ-formation" contenteditable="true"></span></td>
+    </tr>
+  </table>
+
+  <h2>Liste des stagiaires</h2>
+  <table class="stagiaires">
+    <thead>
+      <tr>
+        <th class="col-nom">Nom Prénom</th>
+        <th class="col-societe">Société</th>
+        <th class="col-fonction">Fonction</th>
+        <th class="col-signature">Signature</th>
+      </tr>
+    </thead>
+    <tbody id="lignes"></tbody>
+  </table>
+
+  <h2>Signature du formateur :</h2>
+  <div class="formateur"></div>
+</div>
+
+<script>
+  var corps = document.getElementById('lignes');
+  for (var i = 0; i < 12; i++) {
+    corps.insertAdjacentHTML('beforeend',
+      '<tr><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td></td></tr>');
+  }
+</script>
+</body>
+</html>
