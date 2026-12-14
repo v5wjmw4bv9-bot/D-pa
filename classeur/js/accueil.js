@@ -31,7 +31,7 @@ function isoProcRender(){const [si,ri]=IP,r=E.sections[si].rows[ri],L=procList()
 /* Photos jointes directement à un circuit (sans fiche procédure), annotables */
 function isoRowPh(si,ri,r){const F=r.files||[],st=/^stator principal/i.test(r.circ||"");
   return `<div class="k" style="margin-top:6px">Photos de ce circuit</div>${F.map((x,k)=>`<div style="margin-top:8px"><img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)" style="width:100%;border-radius:8px;background:#fff"><div class="row" style="margin-top:4px"><button onclick="annOpen(${si},${k},'r${ri}')">✎ Annoter</button><button class="d" onclick="isoPhDel(${k})">× Retirer</button></div></div>`).join("")}
-  <div class="acts"><button onclick="PICK={i:${si},r:${ri}};const f=$('#file');f.accept='image/*';f.multiple=true;f.click()">+ Photo</button>${F.length&&st?`<button onclick="isoPhStator()">Copier sur les autres phases du stator</button>`:""}</div>
+  <div class="acts"><button onclick="PICK={i:${si},r:${ri}};openOv('qual')">+ Photo</button>${F.length&&st?`<button onclick="isoPhStator()">Copier sur les autres phases du stator</button>`:""}</div>
   <p class="mut">Ou lie une fiche procédure complète :</p>`}
 function isoPhDel(k){const [si,ri]=IP,r=E.sections[si].rows[ri];r.files.splice(k,1);isoProcBtn(si,ri);isoProcRender()}
 function isoPhStator(){const [si,ri]=IP,s=E.sections[si],F=s.rows[ri].files||[];let n=0;s.rows.forEach((r,k)=>{if(k!==ri&&/^stator principal/i.test(r.circ||"")){r.files=F.map(x=>JSON.parse(JSON.stringify(x)));n++;isoProcBtn(si,k)}});toast(n?`Photos copiées sur ${n} autre(s) phase(s).`:"Aucune autre phase du stator.")}

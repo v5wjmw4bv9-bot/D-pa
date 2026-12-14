@@ -267,9 +267,9 @@ async function toPdf(){
     const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[];
     if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,1600/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:1600)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
-        d=c.toDataURL("image/jpeg",.7);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
         /* pour chaque zone : point d'accroche à droite (ax,ay) et en bas (bx,by) */
         const anc=q=>{const R=q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx,RY=q.t==="c"?q.r:q.t==="n"?fs*.8:q.ry;return {ax:q.x+R,ay:q.y,bx:q.x,by:q.y+RY}};
         L.forEach(t=>{let best=null,bd=1e18;O.forEach(q=>{const cx=q.t==="a"?q.x2:q.t==="f"?q.pts[0].x:q.x,cy=q.t==="a"?q.y2:q.t==="f"?q.pts[0].y:q.y,dd=Math.hypot(cx-t.x,cy-t.y);if(dd<bd){bd=dd;best=q}});

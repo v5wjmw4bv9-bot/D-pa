@@ -75,6 +75,11 @@
   <div class="acts"><button onclick="closeOv('restore')">Ignorer</button></div>
 </div></div>
 
+<div id="qual" class="ov" onclick="if(event.target===this)closeOv('qual')"><div class="box"><h2>Ajouter une photo</h2><p class="mut">Choisis la qualité.</p>
+  <div class="acts"><button class="p" onclick="qualGo(0)">📷 Photo normale</button></div>
+  <div class="acts"><button onclick="qualGo(85)">📄 Document à lire (plus net, plus lourd)</button></div>
+  <div class="acts"><button onclick="closeOv('qual')">Annuler</button></div>
+</div></div>
 <input id="file" type="file" style="display:none" onchange="onFiles(event)">
 <input id="imp" type="file" accept=".zip,.json,application/zip,application/json" style="display:none" onchange="importFile(event)">
 <div id="big" onclick="this.style.display='none'"><img id="bigimg" alt=""></div>

@@ -128,18 +128,20 @@ const PHSZ=[["p","Petit"],["n","Normal"],["g","Grand"],["tg","Très gd"]];
 const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value)">${PHSZ.map(([v,l])=>`<option value="${v}"${(x.sz||"n")===v?" selected":""}>${l}</option>`).join("")}</select>`;
 function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(v==="n")delete ph.sz;else ph.sz=v}
 const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:E.sections[i].items[m].files[j];
-function pickFile(i,j){PICK={i,j};const f=$("#file");f.accept=(j!=null||E.sections[i].type!=="docs")?"image/*":"*/*";f.multiple=true;f.click()}
-const shrink=file=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
+/* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 60 %) ou « document à lire » (2500 px, JPEG 85 %, gardée dans la photo : q=85) */
+function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,(q?2500:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",.6)};
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.6)};
   im.onerror=()=>ok(file);im.src=u});
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?sec.items[T.j]:null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
   for(const file of [...e.target.files]){
-    const id=uid(),blob=ph?await shrink(file):file;
+    const id=uid(),blob=ph?await shrink(file,T.q):file;
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
-    list.push(ph?{fid:id,rid:id,shapes:[]}:{fid:id,rid:id,name:file.name,size:file.size});
+    list.push(ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size});
   }
   e.target.value="";edHtml();if(row&&IP)isoProcRender();
 }
@@ -206,7 +208,7 @@ async function annClose(save){
     annOk();const ph=getPh(A.i,A.j,A.m);
     if(A.shapes.length){
       const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);drawShapes(ctx,A.shapes,c.width);
-      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.6)),id=uid();
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.6)),id=uid();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;
     ph.shapes=A.shapes;
