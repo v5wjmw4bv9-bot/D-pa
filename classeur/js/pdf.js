@@ -139,7 +139,7 @@ async function presPdf(f){
   txt("Date : "+(D.date?fval("d",D.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,10.5,true,{align:"center"});
   y+=HH+4;
   // 2. blocs Client / Formation
-  const half=TW/2,lh=5.2,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Fm=[["Groupe électrogène",D.fge],["Installation",D.finst],["Automate",D.faut]];
+  const half=TW/2,lh=5.2,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Fm=[["Configuration",D.finst],["Groupe électrogène",D.fge],["Automate",D.faut]];
   const bh=3*lh+5;
   doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(M,y,half,8,"FD");doc.rect(M+half,y,half,8,"FD");
   txt("Client",M+3,y+5.5,11,true);txt("Prise en main de l'installation",M+half+3,y+5.5,11,true);y+=8;

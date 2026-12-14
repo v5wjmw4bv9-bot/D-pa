@@ -38,7 +38,7 @@ const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} on
 /* Fonction du stagiaire : menu déroulant + « Autre » en texte libre */
 /* Champ avec suggestions : valeurs déjà tapées dans les autres fiches (et liste des automates) */
 const dlVals=k=>[...new Set(S.fiches.flatMap(f=>(f.sections||[]).map(x=>x.data&&x.data[k])).concat(k==="faut"?S.listes.automate:[]).filter(v=>v&&v!=="Tous").map(String))].sort((a,b)=>a.localeCompare(b,"fr"));
-const DLPH={fge:"Ex : PI450KVA",finst:"Ex : 2 GE avec inverseur Normal/Secours",faut:"Ex : APM802"};
+const DLPH={fge:"Ex : PI450KVA",finst:"Ex : Groupe électrogène couplé réseau",faut:"Ex : APM802"};
 const dlH=(a,k,v)=>`<input ${a} list="dl-${k}" placeholder="${DLPH[k]||""}" value="${esc(v||"")}" spellcheck="true" lang="fr" oninput="ein(this)" onfocus="lastF=this"><datalist id="dl-${k}">${dlVals(k).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
 const foncH=(a,v)=>{const au=!!v&&!FONCS.includes(v);return `<select ${a} onchange="foncSel(this)"><option value="">—</option>${FONCS.map(o=>`<option${o===v?" selected":""}>${o}</option>`).join("")}<option value="*"${au?" selected":""}>Autre…</option></select><input ${a} value="${esc(au?v:"")}" placeholder="Préciser la fonction" spellcheck="true" lang="fr" oninput="ein(this)" onfocus="lastF=this" style="margin-top:6px${au?"":";display:none"}">`};
 function foncSel(el){const t=el.nextElementSibling,au=el.value==="*";t.style.display=au?"":"none";t.value="";if(au){ein(t);t.focus()}else ein(el)}
