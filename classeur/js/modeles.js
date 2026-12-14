@@ -13,7 +13,7 @@ const FORMS={
   isoprep:[["p1","Groupe consigné (démarrage verrouillé, disjoncteur ouvert)","cb",1],["p2","Absence de tension vérifiée","cb",1],["p3","Câbles de puissance déconnectés","cb",1],["p4","AVR et électronique débranchés","cb",1],["p5","Diodes, excitatrice, PMG : procédure de la notice respectée","cb",1],["p6","Sondes et résistance de réchauffage débranchées","cb",1],["p7","Bobinages propres et secs","cb",1],["p8","Température et humidité relevées","cb",1],["p9","Mesures à 1 min et à 10 min notées","cb",1],["p10","Bobinages déchargés après chaque essai","cb",1],["p11","Tout reconnecté et resserré","cb",1],["p12","Essai de fonctionnement fait","cb",1]],
   isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["hum","Humidité relative (%)","n",0]],
   pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
-  pres:[["client","Client"],["site","Site"],["affaire","Affaire"],["formation","Intitulé de la formation"],["fge","GE","dl"],["finst","Installation","dl",1],["faut","Automate","dl"],["date","Date","d"]],
+  pres:[["client","Client"],["site","Site"],["affaire","Affaire"],["formation","Intitulé de la formation"],["fge","Groupe électrogène","dl"],["finst","Installation","dl",1],["faut","Automate","dl"],["date","Date","d"]],
   fsig:[["formateur","Nom et prénom du formateur"]],
   sign:[["tnom","Technicien – Nom"],["tpre","Technicien – Prénom"],["cnom","Client – Nom"],["cpre","Client – Prénom"],["date","Date","d"]]
 };
