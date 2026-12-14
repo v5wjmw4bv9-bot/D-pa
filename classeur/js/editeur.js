@@ -71,6 +71,7 @@ function secEditor(s,i){
   if(s.type==="form"){
     const D=s.data,fl=fieldsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${(kd==="dl"?dlH:(a,k2,v)=>inpH(a,kd,v))(`data-s="${i}" data-d="1" data-k="${k}"`,k,D[k])}</div>`);
     if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
+    if(s.form==="pres"&&E.pres!==2)return `<div class="g">${fl.filter((x,n)=>fieldsOf(s)[n][0]!=="formation").join("")}</div>`;
     if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
     if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
     if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident")return `<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div><div class="pal"><b>Alternateur</b><div class="g">${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`;return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}

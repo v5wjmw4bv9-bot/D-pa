@@ -140,13 +140,12 @@ async function presPdf(f){
   y+=HH+4;
   // 2. blocs Client / Formation
   const half=TW/2,lh=5.2,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Fm=[["Groupe électrogène",D.fge],["Installation",D.finst],["Automate",D.faut]];
-  font(true,10);const fT=D.formation?doc.splitTextToSize(T(D.formation),half-6).slice(0,2):[],bh=(fT.length+3)*lh+5;
+  const bh=3*lh+5;
   doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(M,y,half,8,"FD");doc.rect(M+half,y,half,8,"FD");
   txt("Client",M+3,y+5.5,11,true);txt("Formation",M+half+3,y+5.5,11,true);y+=8;
   doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
   Lb.forEach(([l,v],k)=>{const yy=y+5.5+k*lh,lb=l+" : ";txt(lb,M+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+3+lw,yy,10)});
-  fT.forEach((l,k)=>txt(l,M+half+3,y+5.5+k*lh,10,true));
-  Fm.forEach(([l,v],k)=>{const yy=y+5.5+(fT.length+k)*lh,lb=l+" : ";txt(lb,M+half+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+half+3+lw,yy,10)});
+  Fm.forEach(([l,v],k)=>{const yy=y+5.5+k*lh,lb=l+" : ";txt(lb,M+half+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+half+3+lw,yy,10)});
   y+=bh;
   // 3. liste des stagiaires
   const COLS=["Nom Prénom","Société","Fonction","Signature"],CW=[58,40,42,46],RH=12,TH=8;

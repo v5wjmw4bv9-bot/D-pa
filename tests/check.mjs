@@ -210,8 +210,8 @@ const fm = await pg.evaluate(async () => { const old = exOf("presence"); await D
   E = modelOf("presence"); edHtml(); const inp = document.querySelector('#edbody input[data-k="finst"]');
   const sug = [...document.querySelectorAll("#dl-finst option")].map(o => o.value); inp.value = "1 GE seul"; inp.dispatchEvent(new Event("input"));
   const v = E.sections.find(s => s.form === "pres").data.finst; CAP = []; PREF = E; await toPdf(); const n = CAP.length; CAP = null; PREF = null; E = null;
-  return [sug.includes("2 GE avec inverseur Normal/Secours"), v, n].join("|") });
-ok(fm === "true|1 GE seul|1", "champs GE / Installation / Automate de la feuille de présence (" + fm + ")");
+  return [sug.includes("2 GE avec inverseur Normal/Secours"), v, n, !!document.querySelector('#edbody input[data-k="formation"]')].join("|") });
+ok(fm === "true|1 GE seul|1|false", "champs GE / Installation / Automate de la feuille de présence (" + fm + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
