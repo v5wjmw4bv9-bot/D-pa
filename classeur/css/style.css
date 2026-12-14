@@ -50,7 +50,7 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .sb{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:10px}
 .sb label{margin:8px 0 4px;font-size:.88rem}
 .grow{flex:1}
-#ann{z-index:35}
+#ann{z-index:35}#qual{z-index:37}
 #cv{width:100%;height:auto;touch-action:none;border-radius:8px;background:#000;display:block}
 .thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
 .tabs{display:flex;gap:6px;margin:8px 0}

@@ -181,6 +181,17 @@ await pg.mouse.up(); await wait(300);
 const ord = await pg.evaluate(() => [...document.querySelectorAll("#flds .fold")].map(x => x.dataset.key).filter(k => k.startsWith("d:")).join(","));
 ok(ord === "d:B,d:Z,d:A", "glisser un dossier change l'ordre (" + ord + ")");
 
+// Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
+const qp = await pg.evaluate(async () => {
+  const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; const c = cv.getContext("2d");
+  for (let i = 0; i < 4000; i += 20) { c.fillStyle = `hsl(${i % 360},70%,${30 + i % 40}%)`; c.fillRect(i, 0, 10, 3000) }
+  const file = await new Promise(r => cv.toBlob(r, "image/png"));
+  const dim = async b => { const im = new Image(); im.src = URL.createObjectURL(b); await im.decode(); return im.width };
+  const n = await shrink(file), d = await shrink(file, 85);
+  openOv("qual"); const vis = getComputedStyle(document.getElementById("qual")).display !== "none"; closeOv("qual");
+  return { wn: await dim(n), wd: await dim(d), sn: n.size, sd: d.size, vis } });
+ok(qp.vis && qp.wn === 2000 && qp.wd === 2500 && qp.sd > qp.sn, `qualité des photos : normale ${qp.wn} px, document ${qp.wd} px (plus lourde : ${qp.sd > qp.sn})`);
+
 // Bandeau Exporter : « Plus tard » gardé après rechargement
 await pg.evaluate(async () => { await setDirty(true); await snooze() });
 await pg.reload(); await wait(800);
