@@ -31,12 +31,15 @@
   .stagiaires th { background: #e6e7ea; font-size: 14px; padding: 2mm; }
   .stagiaires td { height: 12.5mm; }
   .col-nom { width: 30%; } .col-societe { width: 22%; } .col-fonction { width: 22%; } .col-signature { width: 26%; }
+  .fonc { width: 100%; height: 100%; border: 0; background: transparent; font: inherit; font-size: 13px; padding: 0 2mm; color: #111; }
+  .fonc-libre { display: block; padding: 0 2mm; font-size: 13px; }
   .formateur { width: 46%; height: 22mm; border: 1px solid #555; }
   @media print {
     body { background: #fff; }
     .barre { display: none; }
     .page { margin: 0; }
     span[contenteditable] { border-bottom: 0; }
+    .fonc { -webkit-appearance: none; appearance: none; }
   }
 </style>
 </head>
@@ -88,7 +91,19 @@
   var corps = document.getElementById('lignes');
   for (var i = 0; i < 12; i++) {
     corps.insertAdjacentHTML('beforeend',
-      '<tr><td contenteditable="true"></td><td contenteditable="true"></td><td contenteditable="true"></td><td></td></tr>');
+      '<tr><td contenteditable="true"></td><td contenteditable="true"></td><td>' + menuFonction() + '</td><td></td></tr>');
+  }
+  // Fonction : menu déroulant ; « Autre » laisse écrire librement. Laissé sur « — », la case reste vide à l'impression.
+  function menuFonction() {
+    var o = ['Technicien', 'Responsable de site', 'Directeur', 'Mainteneur'];
+    return '<select class="fonc" onchange="choixFonction(this)"><option value=""></option>' +
+      o.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '<option value="*">Autre…</option></select>';
+  }
+  function choixFonction(sel) {
+    if (sel.value !== '*') return;
+    var td = sel.parentNode;
+    td.innerHTML = '<span class="fonc-libre" contenteditable="true"></span>';
+    td.firstChild.focus();
   }
 </script>
 </body>

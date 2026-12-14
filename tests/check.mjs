@@ -186,6 +186,14 @@ await pg.evaluate(async () => { await setDirty(true); await snooze() });
 await pg.reload(); await wait(800);
 ok(await pg.evaluate(() => getComputedStyle(document.getElementById("nb")).display === "none"), "« Plus tard » reste caché après rechargement");
 
+// Feuille de présence : menu Fonction (choix dans la liste ou « Autre » en texte libre)
+const fo = await pg.evaluate(() => { E = modelOf("presence"); const i = E.sections.findIndex(s => s.form === "stag"); E.sections[i].rows = [{}, { fonc: "Chef d'équipe" }]; edHtml();
+  const sel = n => document.querySelector(`#edbody select[data-s="${i}"][data-r="${n}"][data-k="fonc"]`);
+  const s0 = sel(0); s0.value = "Directeur"; s0.dispatchEvent(new Event("change")); const a = E.sections[i].rows[0].fonc;
+  s0.value = "*"; s0.dispatchEvent(new Event("change")); const t = s0.nextElementSibling; t.value = "Électricien"; t.dispatchEvent(new Event("input"));
+  const r = [a, E.sections[i].rows[0].fonc, sel(1).value, sel(1).nextElementSibling.value]; E = null; return r.join("|") });
+ok(fo === "Directeur|Électricien|*|Chef d'équipe", "menu Fonction de la feuille de présence (" + fo + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");
