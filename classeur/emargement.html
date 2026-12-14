@@ -26,7 +26,8 @@
   .ligne b { white-space: nowrap; }
   [contenteditable] { outline: none; }
   span[contenteditable] { min-width: 20mm; flex: 1; border-bottom: 1px dotted #bbb; }
-  .champ-formation { display: block; min-height: 18mm; border-bottom: 0; }
+  .champ-formation { display: block; min-height: 5mm; margin-bottom: 1.5mm; font-weight: bold; }
+  .champ-formation:empty::before { content: "Intitulé de la formation (facultatif)"; color: #aaa; font-weight: normal; }
   h2 { font-size: 15px; margin: 5mm 0 2mm; }
   .stagiaires th { background: #e6e7ea; font-size: 14px; padding: 2mm; }
   .stagiaires td { height: 12.5mm; }
@@ -39,6 +40,7 @@
     .barre { display: none; }
     .page { margin: 0; }
     span[contenteditable] { border-bottom: 0; }
+    .champ-formation:empty { display: none; }
     .fonc { -webkit-appearance: none; appearance: none; }
   }
 </style>
@@ -66,7 +68,12 @@
         <div class="ligne"><b>Site :</b><span contenteditable="true"></span></div>
         <div class="ligne"><b>Affaire :</b><span contenteditable="true"></span></div>
       </td>
-      <td><span class="champ-formation" contenteditable="true"></span></td>
+      <td>
+        <span class="champ-formation" contenteditable="true"></span>
+        <div class="ligne"><b>GE :</b><span contenteditable="true"></span></div>
+        <div class="ligne"><b>Installation :</b><span contenteditable="true"></span></div>
+        <div class="ligne"><b>Automate :</b><span contenteditable="true"></span></div>
+      </td>
     </tr>
   </table>
 

@@ -194,6 +194,14 @@ const fo = await pg.evaluate(() => { E = modelOf("presence"); const i = E.sectio
   const r = [a, E.sections[i].rows[0].fonc, sel(1).value, sel(1).nextElementSibling.value]; E = null; return r.join("|") });
 ok(fo === "Directeur|Électricien|*|Chef d'équipe", "menu Fonction de la feuille de présence (" + fo + ")");
 
+// Feuille de présence : GE / Installation / Automate avec suggestions des fiches déjà faites
+const fm = await pg.evaluate(async () => { const old = exOf("presence"); await DB.put("fiches", old); await load();
+  E = modelOf("presence"); edHtml(); const inp = document.querySelector('#edbody input[data-k="finst"]');
+  const sug = [...document.querySelectorAll("#dl-finst option")].map(o => o.value); inp.value = "1 GE seul"; inp.dispatchEvent(new Event("input"));
+  const v = E.sections.find(s => s.form === "pres").data.finst; CAP = []; PREF = E; await toPdf(); const n = CAP.length; CAP = null; PREF = null; E = null;
+  return [sug.includes("2 GE avec inverseur Normal/Secours"), v, n].join("|") });
+ok(fm === "true|1 GE seul|1", "champs GE / Installation / Automate de la feuille de présence (" + fm + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");
