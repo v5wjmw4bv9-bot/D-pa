@@ -150,7 +150,7 @@ async function presPdf(f){
   // 3. liste des stagiaires
   const COLS=["Nom Prénom","Société","Fonction","Signature"],CW=[58,40,42,46],RH=12,TH=8;
   const head=()=>{let xx=M;COLS.forEach((t,c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,CW[c],TH,"FD");txt(t,xx+CW[c]/2,y+5.4,9.5,true,{align:"center"});xx+=CW[c]});y+=TH};
-  y+=7;txt("Liste des stagiaires",M,y,11,true);y+=2.2;head();
+  y+=7;txt("Personnes présentes",M,y,11,true);y+=2.2;head();
   for(const r of R){if(y+RH>FOOT){doc.addPage();y=12;head()}
     let xx=M;[[r.nom,r.prenom].filter(Boolean).join(" "),r.soc,r.fonc,r.sig].forEach((v,c)=>{doc.setDrawColor(60);doc.rect(xx,y,CW[c],RH);
       if(c<3&&v){font(false,9.5);const a=doc.splitTextToSize(T(v),CW[c]-3).slice(0,2);a.forEach((l,k)=>txt(l,xx+1.8,y+RH/2+1.2-(a.length-1)*1.9+k*3.8,9.5))}
@@ -158,7 +158,7 @@ async function presPdf(f){
       xx+=CW[c]});y+=RH}
   // 4. signature du formateur (bloc indivisible)
   const SW=TW*.46,SH=22;if(y+9+SH+4>FOOT){doc.addPage();y=12}
-  y+=9;txt("Signature du formateur :"+(D.formateur?" "+D.formateur:""),M,y,10,true);doc.setDrawColor(60);doc.rect(M,y+2.5,SW,SH);
+  y+=9;txt("Formateur :"+(D.formateur?" "+D.formateur:""),M,y,10,true);doc.setDrawColor(60);doc.rect(M,y+2.5,SW,SH);
   if(D.sigF){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(D.sigF,"PNG",M+(SW-iw)/2,y+3.5,iw,ih)}
   // numéros de page (pas de pied de page société)
   const NP=doc.internal.getNumberOfPages();
