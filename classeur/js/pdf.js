@@ -212,11 +212,18 @@ async function pres2Pdf(f){
   await dl(pdfName(f),doc.output("blob"));
 }
 async function pvPdf(f){
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),FX=20,FW=170,FT=18,FB=280,IX=FX+11,IW=FW-22;let y;
+  /* Mise en page sur une seule page si possible : on essaie des réglages de plus en plus serrés
+     (espaces réduits, cadres de signature plus bas, commentaires plus petits). */
+  const K=[{tg:15,fr:12,dm:105,rs:3.5,sh:40,cs:11,cl:4.8},{tg:11,fr:9.5,dm:0,rs:3,sh:36,cs:10.5,cl:4.5},{tg:10,fr:8.5,dm:0,rs:2.5,sh:32,cs:9.5,cl:4.1},{tg:9,fr:8,dm:0,rs:2,sh:30,cs:8.5,cl:3.6}];
+  let doc;for(const k of K){doc=pvDraw(f,k);if(doc.internal.getNumberOfPages()===1)break}
+  await dl(pdfName(f),doc.output("blob"));
+}
+function pvDraw(f,K){
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),FX=20,FW=170,FT=18,FB=280,IX=FX+11,IW=FW-22;let y,cont="";
   const D=Object.assign({},...f.sections.map(s=>s.data||{})),T=t=>String(t||"").replace(/’/g,"'");
   const txt=(t,x,yy,sz,b,o)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0);doc.text(T(t),x,yy,o||{})};
   const lines=(t,w,sz)=>{doc.setFont("helvetica","normal");doc.setFontSize(sz);return doc.splitTextToSize(T(t),w)};
-  const newPage=()=>{doc.addPage();y=FT+10};
+  const newPage=()=>{doc.addPage();y=FT+10;if(cont){txt(cont,IX,y,11,true);y+=6}};
   const need=h=>{if(y+h>FB-6)newPage()};
   // en-tête
   doc.setDrawColor(0);doc.setLineWidth(.35);
@@ -226,27 +233,30 @@ async function pvPdf(f){
   txt("d'installation",FX+HC[0]+HC[1]/2,FT+14.5,13,true,{align:"center"});
   txt("FORM-220",FX+HC[0]+HC[1]+HC[2]/2,FT+8,10,false,{align:"center"});
   txt("Indice"+(D.indice?" "+D.indice:""),FX+HC[0]+HC[1]+HC[2]/2,FT+14,10,false,{align:"center"});
-  y=FT+HH+15;
-  txt("GROUPE ELECTROGENE INSTALLE",FX+FW/2,y,15,true,{align:"center"});y+=15;
+  y=FT+HH+K.tg;
+  txt("GROUPE ELECTROGENE INSTALLE",FX+FW/2,y,15,true,{align:"center"});y+=K.tg;
   [["Client :",D.client]].concat(String(D.repere||"").trim()?[["GE :",D.repere]]:[],[["Affaire :",D.affaire],["OM",D.om]]).forEach(([l,v])=>{txt(l,IX,y,13,true);doc.setFont("helvetica","bold");doc.setFontSize(13);const lw=doc.getTextWidth(l)+3;
-    const L=lines(v,IW-lw,12);L.forEach((t,k)=>txt(t,IX+lw,y+k*5.2,12));y+=Math.max(12,L.length*5.2+7)});
+    const L=lines(v,IW-lw,12);L.forEach((t,k)=>txt(t,IX+lw,y+k*5.2,12));y+=Math.max(K.fr,L.length*5.2+7)});
   txt("Descriptif:",IX,y-2,11,true);y+=4;
-  const DL=lines(D.descr,IW,11);DL.forEach(t=>{need(5);txt(t,IX,y,11);y+=4.8});y=Math.max(y+8,FT+HH+105);
+  const DL=lines(D.descr,IW,11);DL.forEach(t=>{need(5);txt(t,IX,y,11);y+=4.8});y=Math.max(y+8,FT+HH+K.dm);
   need(52);txt("Ce jour nous réceptionnons l'installation ci dessus référencée",IX,y,11);y+=8;
   const nb=D.nbres?" "+D.nbres:"";
   [["sans",["sans réserve"]],["nb",["avec des réserves non bloquantes dont liste jointe au nombre de :"+(D.recep==="nb"?nb:""),"permettant à REHLKO de facturer le terme correspondant"]],["b",["avec des réserves bloquantes dont liste jointe au nombre de :"+(D.recep==="b"?nb:""),"ne permettant pas à REHLKO de facturer le terme correspondant tant qu'elles ne sont pas levées"]]].forEach(([k,L])=>{
     doc.rect(IX,y-4,6,4.5);if(D.recep===k){doc.setLineWidth(.5);doc.line(IX+1,y-3.3,IX+5,y-.2);doc.line(IX+5,y-3.3,IX+1,y-.2);doc.setLineWidth(.35)}
-    let n=0;L.forEach(l=>lines(l,IW-27,10).forEach(t=>{txt(t,IX+27,y+n*4.4,10);n++}));y+=n*4.4+3.5});
+    let n=0;L.forEach(l=>lines(l,IW-27,10).forEach(t=>{txt(t,IX+27,y+n*4.4,10);n++}));y+=n*4.4+K.rs});
   // signatures (bloc indivisible)
-  y+=1;need(46);const BW=(IW-10)/2;
-  [["Pour le client",[D.cpre,D.cnom],D.sigC],["Pour REHLKO",[D.tpre,D.tnom],D.sigT]].forEach(([t,nm,sg],c)=>{const bx=IX+c*(BW+10);doc.rect(bx,y,BW,40);if(!c)sbox(doc,bx,y,BW,40);
-    const who=nm.filter(Boolean).join(" ");txt(t+(who?" : "+who:""),bx+6,y+7,10);txt("Signature:",bx+6,y+22,10);if(sg)doc.addImage(sg,"PNG",bx+26,y+12,BW-30,24)});
-  y+=48;need(10);txt("DATE :",IX,y,11,true);if(D.date)txt(fval("d",D.date),IX+16,y,11);y+=10;
-  need(8);txt("Commentaires:",IX,y,11,true);y+=6;lines(D.comm,IW,11).forEach(t=>{need(5);txt(t,IX,y,11);y+=4.8});
+  y+=1;const SH=K.sh;need(SH+6);const BW=(IW-10)/2;
+  [["Pour le client",[D.cpre,D.cnom],D.sigC],["Pour REHLKO",[D.tpre,D.tnom],D.sigT]].forEach(([t,nm,sg],c)=>{const bx=IX+c*(BW+10);doc.rect(bx,y,BW,SH);if(!c)sbox(doc,bx,y,BW,SH);
+    const who=nm.filter(Boolean).join(" ");txt(t+(who?" : "+who:""),bx+6,y+7,10);txt("Signature:",bx+6,y+SH/2+2,10);if(sg)doc.addImage(sg,"PNG",bx+26,y+11,BW-30,SH-15)});
+  y+=SH+8;need(10);txt("DATE :",IX,y,11,true);if(D.date)txt(fval("d",D.date),IX+16,y,11);y+=K.fr-2;
+  need(8);txt("Commentaires:",IX,y,11,true);y+=K.cl+1.5;cont="Commentaires (suite) :";
+  lines(D.comm,IW,K.cs).forEach(t=>{need(K.cl);txt(t,IX,y,K.cs);y+=K.cl});
+  // cadre : pleine hauteur, sauf sur une dernière page de suite où il s'arrête sous le texte
   const NP=doc.internal.getNumberOfPages();
-  for(let n=1;n<=NP;n++){doc.setPage(n);doc.setDrawColor(0);doc.setLineWidth(.35);doc.rect(FX,FT,FW,FB-FT);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
+  for(let n=1;n<=NP;n++){doc.setPage(n);doc.setDrawColor(0);doc.setLineWidth(.35);doc.rect(FX,FT,FW,(n>1&&n===NP?Math.min(FB,y+6):FB)-FT);
+    if(NP>1){doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}}
   doc.setTextColor(0,0,0);
-  await dl(pdfName(f),doc.output("blob"));
+  return doc;
 }
 async function toPdf(){
   const f=cur();if(!f)return;
