@@ -212,9 +212,11 @@ async function pres2Pdf(f){
   await dl(pdfName(f),doc.output("blob"));
 }
 async function pvPdf(f){
-  /* Mise en page sur une seule page si possible : on essaie des réglages de plus en plus serrés
-     (espaces réduits, cadres de signature plus bas, commentaires plus petits). */
-  const K=[{tg:15,fr:12,dm:105,rs:3.5,sh:40,cs:11,cl:4.8},{tg:11,fr:9.5,dm:0,rs:3,sh:36,cs:10.5,cl:4.5},{tg:10,fr:8.5,dm:0,rs:2.5,sh:32,cs:9.5,cl:4.1},{tg:9,fr:8,dm:0,rs:2,sh:30,cs:8.5,cl:3.6}];
+  /* Mise en page d'origine ; si ça déborde sur une 2e page, on resserre juste ce qu'il faut :
+     d'abord l'espace vide sous le Descriptif (par petits pas), puis, petit à petit, les autres espaces et le texte des commentaires. */
+  const A={tg:15,fr:12,dm:105,rs:3.5,sh:40,cs:11,cl:4.8},Z={tg:9,fr:8,dm:0,rs:2,sh:30,cs:8.5,cl:3.6},K=[];
+  for(let d=105;d>=75;d-=2)K.push(Object.assign({},A,{dm:d}));
+  for(let i=1;i<=10;i++){const k={};for(const n in A)k[n]=n==="dm"?0:A[n]+(Z[n]-A[n])*i/10;K.push(k)}
   let doc;for(const k of K){doc=pvDraw(f,k);if(doc.internal.getNumberOfPages()===1)break}
   await dl(pdfName(f),doc.output("blob"));
 }
