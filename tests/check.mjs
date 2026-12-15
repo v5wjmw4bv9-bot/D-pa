@@ -213,12 +213,13 @@ const fm = await pg.evaluate(async () => { const old = exOf("presence"); await D
   return [sug.includes("2 GE avec inverseur Normal/Secours"), v, n, !!document.querySelector('#edbody input[data-k="formation"]')].join("|") });
 ok(fm === "true|1 GE seul|1|false", "champs GE / Installation / Automate de la feuille de présence (" + fm + ")");
 
-// Feuille de présence : badge « Terminé et signé » dès qu'une personne est complète et signée + signature du formateur (lignes vides ignorées)
+// Feuille de présence : badge « Terminé et signé » dès qu'une personne est complète et signée + signature du formateur + cadres Client et Prise en main remplis (lignes vides ignorées)
 const pv = await pg.evaluate(() => { const f = modelOf("presence"), st = f.sections.find(s => s.form === "stag"), fs = f.sections.find(s => s.form === "fsig"), r = [];
+  const H = f.sections.find(s => s.form === "pres").data; Object.assign(H, { client: "Client Exemple", site: "Site Exemple", affaire: "AFF-EX-01", fge: "GE Exemple", finst: "Config Exemple" });
   st.rows = [{ nom: "Exemple A", soc: "Société Exemple", fonc: "Technicien", sig: "data:x" }, {}, { nom: "" }]; r.push(signedOf(f));
-  fs.data.sigF = "data:x"; r.push(signedOf(f)); st.rows.push({ nom: "Exemple B", soc: "Société Exemple", fonc: "Technicien" }); r.push(signedOf(f));
+  fs.data.sigF = "data:x"; r.push(signedOf(f)); H.faut = "Automate Exemple"; r.push(signedOf(f)); st.rows.push({ nom: "Exemple B", soc: "Société Exemple", fonc: "Technicien" }); r.push(signedOf(f));
   st.rows = [{}, {}]; r.push(signedOf(f)); return r.join("|") });
-ok(pv === "false|true|false|false", "badge vert de la feuille de présence (" + pv + ")");
+ok(pv === "false|false|true|false|false", "badge vert de la feuille de présence (" + pv + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

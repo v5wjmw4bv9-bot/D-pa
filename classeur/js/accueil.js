@@ -90,10 +90,11 @@ function match(f,words){
 const fget=(f,k)=>{for(const s of f.sections){const v=String((s.data||{})[k]||"").trim();if(v)return v}return ""};
 /* Fiche signée : toutes les sections « Signatures » ont la signature du technicien ET celle du client.
    null = fiche sans signatures à faire (dépannage, procédure…) */
-/* Feuille de présence : au moins une personne, chaque ligne remplie complète et signée (les lignes vides ne comptent pas), et signature du formateur */
+/* Feuille de présence : cadres Client (client, site, affaire) et Prise en main (groupe, configuration, automate) remplis, au moins une personne, chaque ligne remplie complète et signée (les lignes vides ne comptent pas), et signature du formateur */
 const presSigned=f=>{const st=(f.sections||[]).find(x=>x.form==="stag"||x.form==="stag2");if(!st)return null;const t=x=>String(x==null?"":x).trim();
-  const R=(st.rows||[]).filter(r=>["nom","prenom","soc","fonc","sig"].some(k=>t(r[k])));const fs=(f.sections||[]).find(x=>x.form==="fsig");
-  return !!(R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&fs&&fs.data&&fs.data.sigF)};
+  const R=(st.rows||[]).filter(r=>["nom","prenom","soc","fonc","sig"].some(k=>t(r[k])));const fs=(f.sections||[]).find(x=>x.form==="fsig"),hd=(f.sections||[]).find(x=>x.form==="pres"),H=hd&&hd.data||{};
+  const hok=st.form==="stag2"||["client","site","affaire","fge","finst","faut"].every(k=>t(H[k]));
+  return !!(hok&&R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&fs&&fs.data&&fs.data.sigF)};
 const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&x.data.sigC):null};
 const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
