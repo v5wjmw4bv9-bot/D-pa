@@ -130,7 +130,6 @@ async function presPdf(f){
   const R=st?st.rows.filter(r=>r.nom||r.prenom||r.soc||r.fonc||r.sig):[];while(R.length<12)R.push({});
   const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);doc.setTextColor(0,0,0)};
   const txt=(t,x,yy,sz,b,o)=>{font(b,sz);doc.text(T(t),x,yy,o||{})};
-  const cut=(t,w,sz,b)=>{font(b,sz);return doc.splitTextToSize(T(t),w)[0]||""};
   doc.setDrawColor(60);doc.setLineWidth(.3);
   // 1. bandeau (même style que l'essai sur banc de charge)
   const HC=[44,TW-88,44],HH=13;let x=M;HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
@@ -140,12 +139,13 @@ async function presPdf(f){
   y+=HH+4;
   // 2. blocs Client / Formation
   const half=TW/2,lh=5.2,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Fm=[["Groupe électrogène",D.fge],["Configuration",D.finst],["Automate",D.faut]];
-  const bh=3*lh+5;
+  // texte entier : retour à la ligne si trop long (aligné après l'intitulé)
+  const lay=(L,x0)=>L.map(([l,v])=>{const lb=l+" : ";font(true,10);const lw=doc.getTextWidth(lb);font(false,10);return {lb,lw,x0,a:v?doc.splitTextToSize(T(v),half-6-lw):[""]}});
+  const CL=lay(Lb,M),CF=lay(Fm,M+half),nl=C=>C.reduce((n,c)=>n+c.a.length,0),bh=Math.max(nl(CL),nl(CF))*lh+5;
+  const draw=C=>{let yy=y+5.5;C.forEach(c=>{txt(c.lb,c.x0+3,yy,10,true);c.a.forEach(l=>{txt(l,c.x0+3+c.lw,yy,10);yy+=lh})})};
   doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(M,y,half,8,"FD");doc.rect(M+half,y,half,8,"FD");
   txt("Client",M+3,y+5.5,11,true);txt("Prise en main de l'installation",M+half+3,y+5.5,11,true);y+=8;
-  doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
-  Lb.forEach(([l,v],k)=>{const yy=y+5.5+k*lh,lb=l+" : ";txt(lb,M+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+3+lw,yy,10)});
-  Fm.forEach(([l,v],k)=>{const yy=y+5.5+k*lh,lb=l+" : ";txt(lb,M+half+3,yy,10,true);font(true,10);const lw=doc.getTextWidth(lb);txt(cut(v,half-8-lw,10),M+half+3+lw,yy,10)});
+  doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);draw(CL);draw(CF);
   y+=bh;
   // 3. liste des stagiaires
   const COLS=["Nom Prénom","Société","Fonction","Signature"],CW=[58,40,42,46],RH=12,TH=8;

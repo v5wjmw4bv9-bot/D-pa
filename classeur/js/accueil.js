@@ -92,9 +92,9 @@ const fget=(f,k)=>{for(const s of f.sections){const v=String((s.data||{})[k]||""
    null = fiche sans signatures à faire (dépannage, procédure…) */
 /* Feuille de présence : cadres Client (client, site, affaire) et Prise en main (groupe, configuration, automate) remplis, au moins une personne, chaque ligne remplie complète et signée (les lignes vides ne comptent pas), et signature du formateur */
 const presSigned=f=>{const st=(f.sections||[]).find(x=>x.form==="stag"||x.form==="stag2");if(!st)return null;const t=x=>String(x==null?"":x).trim();
-  const R=(st.rows||[]).filter(r=>["nom","prenom","soc","fonc","sig"].some(k=>t(r[k])));const fs=(f.sections||[]).find(x=>x.form==="fsig"),hd=(f.sections||[]).find(x=>x.form==="pres"),H=hd&&hd.data||{};
+  const R=(st.rows||[]).filter(r=>["nom","prenom","soc","fonc","sig"].some(k=>t(r[k])));const H=Object.assign({},...(f.sections||[]).map(x=>x.data||{}));
   const hok=st.form==="stag2"||["client","site","affaire","fge","finst","faut"].every(k=>t(H[k]));
-  return !!(hok&&R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&fs&&fs.data&&fs.data.sigF)};
+  return !!(hok&&R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&H.sigF)};
 const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&x.data.sigC):null};
 const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
