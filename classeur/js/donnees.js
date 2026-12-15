@@ -93,11 +93,11 @@ async function allPdfs(){
       CAP=[];S.cur=f.id;
       try{await toPdf()}catch(e){}
       const b=CAP[0];CAP=null;if(!b)continue;
-      const d=new Uint8Array(await b.arrayBuffer()),base=slug([geOf(f),f.titre].filter(Boolean).join(" ")),dirs=[];
+      const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f),dirs=[];
       const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(c.charAt(0).toUpperCase()+c.slice(1)));
       if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
       if(!dirs.length)dirs.push("PDF/Autres fiches");
-      for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+"-"+(k++)+".pdf";used.add(n.toLowerCase());out.push({n,d})}
+      for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
     }
   }finally{CAP=null;S.cur=keep;PDFV=enc}
   return out;
@@ -129,8 +129,8 @@ async function clientPdfFiles(k){
       CAP=[];S.cur=f.id;
       try{await toPdf()}catch(e){}
       const b=CAP[0];CAP=null;if(!b)continue;
-      const base=slug([geOf(f),f.titre].filter(Boolean).join(" "));let n=base+".pdf",i=2;
-      while(used.has(n))n=base+"-"+(i++)+".pdf";used.add(n);
+      const base=pdfBase(f);let n=base+".pdf",i=2;
+      while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());
       out.push(new File([b],n,{type:"application/pdf"}));
     }
   }finally{CAP=null;S.cur=keep;PDFV=enc}

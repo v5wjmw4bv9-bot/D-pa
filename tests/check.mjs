@@ -221,6 +221,12 @@ const pv = await pg.evaluate(() => { const f = modelOf("presence"), st = f.secti
   st.rows = [{}, {}]; r.push(signedOf(f)); return r.join("|") });
 ok(pv === "false|false|true|false|false", "badge vert de la feuille de présence (" + pv + ")");
 
+// Nom du PDF comme Gio range ses fichiers : repère du GE + titre en minuscules, « feuille de présence », caractères interdits retirés
+const nm = await pg.evaluate(() => { const r = [], e = modelOf("essai"); e.sections.find(s => s.form === "ident").data = { repere: "GE-2" }; r.push(pdfName(e));
+  const p = modelOf("pv"); p.sections.find(s => s.form === "pv").data = { repere: "GE-1 et GE-2" }; r.push(pdfName(p));
+  r.push(pdfName(modelOf("presence"))); r.push(pdfName({ titre: "Test TGBT : 2/3", sections: [] })); return r.join("|") });
+ok(nm === "GE-2 essai sur banc de charge.pdf|GE-1 et GE-2 procès verbal de réception d’installation.pdf|feuille de présence.pdf|test TGBT 2 3.pdf", "nom des PDF (" + nm + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

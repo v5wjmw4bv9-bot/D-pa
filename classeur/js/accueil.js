@@ -99,7 +99,13 @@ const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.section
 const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
-const pdfName=f=>slug([geOf(f)||f.titre,clientOf(f)].filter(Boolean).join(" "))+".pdf";
+/* Nom du PDF comme Gio range ses fichiers : « GE-2 essai sur banc de charge », « feuille de présence ».
+   Repère du GE (s'il y en a un) + titre de la fiche en minuscules (les sigles en majuscules comme GE, TGBT restent tels quels).
+   Accents et espaces gardés ; seuls les caractères interdits dans un nom de fichier sont retirés. */
+const fileTxt=t=>String(t||"").replace(/[\\/:*?"<>|\u0000-\u001f]+/g," ").replace(/\s+/g," ").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,120);
+const lowTitle=t=>String(t||"").replace(/[^\s\-–]+/g,w=>/^[^a-zà-ÿ]*[A-Z0-9][^a-zà-ÿ]*$/.test(w)&&/[A-Z]{2}|\d/.test(w)?w:w.toLowerCase());
+const pdfBase=f=>fileTxt([geOf(f),lowTitle(f.titre)].filter(t=>String(t||"").trim()).join(" "))||"fiche";
+const pdfName=f=>pdfBase(f)+".pdf";
 const ALLC="__clients__";
 /* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
 const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
