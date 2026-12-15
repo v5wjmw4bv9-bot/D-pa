@@ -140,7 +140,7 @@ async function presPdf(f){
   // 2. blocs Client / Formation
   const half=TW/2,lh=5.2,Lb=[["Client",D.client],["Site",D.site],["Affaire",D.affaire]],Fm=[["Groupe électrogène",D.fge],["Configuration",D.finst],["Automate",D.faut]];
   // texte entier : si ça dépasse un peu, texte un peu plus petit sur une ligne ; sinon retour à la ligne aligné sous le début de la valeur
-  const lay=(L,x0)=>L.map(([l,v])=>{const lb=l+" : ";font(true,10);const lw=doc.getTextWidth(lb),w=half-6-lw,s=T(v).replace(/\s+/g," ").trim();
+  const lay=(L,x0)=>L.map(([l,v])=>{const lb=l+" : ";font(true,10);const lw=doc.getTextWidth(lb),w=half-4.5-lw,s=T(v).replace(/\s+/g," ").trim();
     let sz=[10,9.5,9,8.5].find(z=>{font(false,z);return doc.getTextWidth(s)<=w});if(sz)return {lb,lw,x0,sz,a:[s]};
     font(false,9);return {lb,lw,x0,sz:9,a:doc.splitTextToSize(s,w).map(t=>t.trim())}});
   const CL=lay(Lb,M),CF=lay(Fm,M+half),nl=C=>C.reduce((n,c)=>n+c.a.length,0),bh=Math.max(nl(CL),nl(CF))*lh+5;
