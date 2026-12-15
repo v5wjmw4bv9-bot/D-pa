@@ -98,7 +98,7 @@
   }
   // Fonction : menu déroulant ; « Autre » laisse écrire librement. Laissé sur « — », la case reste vide à l'impression.
   function menuFonction() {
-    var o = ['Technicien', 'Responsable de site', 'Directeur', 'Mainteneur'];
+    var o = ['Technicien', 'Mainteneur', 'Responsable maintenance', 'Responsable de site', 'Électricien', 'Chargé d\'affaires', 'Directeur / Direction', 'Sécurité incendie'];
     return '<select class="fonc" onchange="choixFonction(this)"><option value=""></option>' +
       o.map(function (x) { return '<option>' + x + '</option>'; }).join('') + '<option value="*">Autre…</option></select>';
   }
