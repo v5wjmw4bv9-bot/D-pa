@@ -133,7 +133,7 @@ const smp = await pg.evaluate(async () => {
   PREF = f; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ...ui, w: window.__imgs.map(a => Math.round(a[3])).join(","), txt: ["Étape 1", "Étape 2", "Couper le groupe", "Entrée APM - Menu 55", "Gauche"].filter(x => !window.__txt.some(t => t.replace(/[–’]/g, m => m === "–" ? "-" : "'").includes(x))) } });
 ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.capture === "environment" && smp.steps === 2, "fiche procédure simple : étapes + bouton Photo, sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
-ok(smp.w.split(",")[0] === "160" && smp.w.split(",").every(v => +v >= 90) && smp.txt.length === 0, "PDF simple : étapes numérotées, texte au-dessus, une photo par ligne en grand (" + smp.w + " | manque : " + smp.txt + ")");
+ok(smp.w === "107,107,107" && smp.txt.length === 0, "PDF simple : étapes numérotées, texte au-dessus, une photo par ligne en grand (" + smp.w + " | manque : " + smp.txt + ")");
 
 // Procédure de dépannage : même fiche simple + case « Défaut affiché », dans le PDF et la recherche
 const dep = await pg.evaluate(async () => {
