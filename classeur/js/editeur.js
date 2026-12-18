@@ -99,7 +99,25 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
     ${blkHtml(i,String(j),it)}
     ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}</div>`).join("")}
     <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
-  <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>`}
+  <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>
+  <div class="acts"><button onclick="this.parentNode.nextElementSibling.style.display='block';this.parentNode.remove()">📋 Coller un texte (remplit les étapes)</button></div>
+  <div class="pst" style="display:none"><p class="mut">Colle le texte. « Étape 2 – Titre » commence une étape, « 3.1 … » une sous-étape, le reste va dans le texte. Les photos restent à leur étape.</p>
+    <textarea id="pstx" rows="10" placeholder="Étape 1 – Titre&#10;– ce qu’il faut faire&#10;1.1 Sous-étape"></textarea>
+    <div class="acts"><button class="p" onclick="pasteSteps(${i},$('#pstx').value)">Remplacer les étapes par ce texte</button></div></div>`}
+/* Texte collé → étapes : « Étape N – titre » (avec ou sans **), « N.M texte » = sous-étape, autres lignes = texte.
+   Les photos déjà là restent : étape N garde les photos de l'ancienne étape N (sous-étapes aussi), le surplus va à la dernière étape. */
+function parseSteps(txt){const R=[];let cur=null,su=null;
+  String(txt||"").split(/\r?\n/).forEach(l0=>{const l=l0.trim();if(!l)return;
+    const h=l.replace(/^\*+|\*+$/g,"").trim().match(/^[ÉéEe]tape\s*\d+\s*(?:[–—:-]\s*(.*))?$/);
+    if(h){cur={ti:(h[1]||"").trim(),t:"",files:[],subs:[]};su=null;R.push(cur);return}
+    const m=l.match(/^\d+\.\d+\.?\s+(.*)$/);if(!cur){cur={ti:"",t:"",files:[],subs:[]};R.push(cur)}
+    if(m){su={t:m[1].trim(),files:[]};cur.subs.push(su);return}
+    const o=su||cur;o.t=o.t?o.t+"\n"+l:l});
+  return R}
+function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun texte à coller.");return}
+  const O=E.sections[i].items;O.forEach((o,k)=>{const n=N[Math.min(k,N.length-1)],same=k<N.length;n.files=n.files.concat(o.files||[]);
+    (o.subs||[]).forEach((u,q)=>{if(same&&n.subs[q])n.subs[q].files=n.subs[q].files.concat(u.files||[]);else n.files=n.files.concat(u.files||[])})});
+  N.forEach(n=>{if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + boutons 📷 / 🖼 : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
     ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i>${szSimple(f,`${i},${k},'${m}'`)}</div></div></div>`).join("")}

@@ -157,6 +157,13 @@ const om = await pg.evaluate(async () => { const f = modelOf("procedure"); f.tit
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__txt });
 ok(!om.some(t => t.includes("Ω")) && om.includes("Attendre plus de 10 M") && om.includes("W"), "symbole Ω dans le PDF (" + om.join("|") + ")");
 
+// Coller un texte dans une fiche simple : étapes, titres, sous-étapes, photos gardées à leur étape
+const pst = await pg.evaluate(() => {
+  E = modelOf("procedure"); E.titre = "T"; E.sections[0].items = [{ t: "Schéma", files: [{ fid: "s1", rid: "s1", shapes: [], sz: "tg" }] }, { t: "x", files: [] }, { t: "y", files: [{ fid: "s2", rid: "s2", shapes: [] }] }];
+  edHtml(); pasteSteps(0, "**Étape 1 – Schéma de la génératrice**\n\n**Étape 2 – Préparation**\n– Ouvrir le disjoncteur.\n– Retirer la barrette.\nÉtape 3 – Stator\n3.1 Réglage : 500 V DC\n3.2 Branchement : pince rouge sur U\n3.3 Action : plus de 10 MΩ");
+  const I = E.sections[0].items, r = I.map(x => (x.ti || "") + "|" + x.t + "|" + x.files.length + "|" + (x.subs || []).map(u => u.t).join("/")).join(" # "); E = null; return r });
+ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjoncteur.\n– Retirer la barrette.|0| # Stator||1|Réglage : 500 V DC/Branchement : pince rouge sur U/Action : plus de 10 MΩ", "coller un texte : étapes, titres, sous-étapes, photos gardées (" + JSON.stringify(pst) + ")");
+
 // Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
 const cvt = await pg.evaluate(() => {
   const f = modelOf("procedure"); delete f.simple; f.titre = "Ancienne"; const a = newSection("texte", "Commentaire"); a.texte = "Shémas génératrice"; a.files = [{ fid: "x1", rid: "x1", shapes: [{ t: "c", x: 1, y: 1, r: 5, c: "Rotor" }] }];
