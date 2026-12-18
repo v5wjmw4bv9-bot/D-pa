@@ -80,7 +80,7 @@ function stepOpt(i,j,k,on){const it=E.sections[i].items[j];
   else{if(on)it.b=1;else{delete it.b;delete it.sok;delete it.snok}}
   edHtml()}
 function match(f,words){
-  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.dossier].concat(eqTags(f)).concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.dossier,f.defaut].concat(eqTags(f)).concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w));
 }
 /* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */

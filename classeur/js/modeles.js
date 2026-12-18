@@ -33,7 +33,7 @@ const frows=s=>(s.rows||[]).filter(r=>colsOf(s).some(([k])=>String(r[k]||"").tri
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
 const MODELES={
-  depannage:{nom:"Procédure de dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Déroulé du dépannage (lier les procédures de contrôle)"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
+  depannage:{nom:"Procédure de dépannage",cat:"Dépannage",simple:1,sections:[["etapes","Étapes"]]},
   procedure:{nom:"Procédure de contrôle",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
@@ -103,15 +103,8 @@ function exOf(k){
       st("Câblage capteur → automate",{c:1,b:1,ck:"Contrôler les cosses et la continuité du fil jusqu’à l’entrée de l’automate",cv:"Fil continu, cosses serrées",sok:"Étape suivante",snok:"Refaire la connexion ou remplacer le fil"}),
       st("Essai de démarrage",{c:1,b:1,ck:"Démarrer le groupe et le laisser tourner",cv:"Plus de défaut",sok:"Dépannage terminé",snok:"Contrôler la pression d’huile avec un manomètre mécanique"})];
     S_("Cause trouvée et solution").texte="Exemple : cosse du capteur desserrée, resserrée. Essai OK."}
-  else if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";
-    Object.assign(F("fhd").data,{num:"EX-001",ver:"V1"});
-    Object.assign(F("defaut").data,{aff:"Manque préchauffage (texte d’exemple)",quand:"Groupe à l’arrêt, en attente",symp:"La température moteur ne monte pas"});
-    S_("Causes probables (de la plus fréquente à la plus rare)").texte="1. Protection du préchauffage déclenchée\n2. Résistance coupée\n3. Thermostat défectueux";
-    f.sections.find(s=>s.type==="etapes").items=[
-      st("Vérifier la protection du préchauffage",{b:1,sok:"Étape 2",snok:"Réarmer, puis chercher la cause du déclenchement"}),
-      st("Mesurer la résistance de préchauffage",{m:1,b:1,mp:"Bornes de la résistance (débranchée)",ma:"Ohmmètre",mc:"Hors tension",mv:"Selon la plaque de la résistance",sok:"Étape 3",snok:"Remplacer la résistance"}),
-      st("Vérifier le thermostat",{b:1,sok:"Fin du parcours",snok:"Remplacer le thermostat"})];
-    S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
+  else if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";f.defaut="Manque préchauffage (texte d’exemple)";
+    f.sections.find(s=>s.type==="etapes").items=[st("Vérifier la protection du préchauffage, la réarmer si besoin"),st("Mesurer la résistance de préchauffage (débranchée)"),st("Vérifier le thermostat")]}
   else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
     f.sections.find(s=>s.type==="etapes").items=[{t:"Couper le groupe et consigner",files:[]},{t:"Débrancher l’ancien capteur et noter le repère du fil",files:[]},{t:"Brancher le capteur sur l’entrée libre et faire un essai",files:[]}]}
   else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";

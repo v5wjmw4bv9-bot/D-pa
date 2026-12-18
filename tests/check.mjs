@@ -132,7 +132,14 @@ const smp = await pg.evaluate(async () => {
   PREF = f; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ...ui, w: window.__imgs.map(a => Math.round(a[3])).join(","), txt: ["Étape 1", "Étape 2", "Couper le groupe", "Entrée APM - Menu 55", "Gauche"].filter(x => !window.__txt.some(t => t.replace(/[–’]/g, m => m === "–" ? "-" : "'").includes(x))) } });
 ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.capture === "environment" && smp.steps === 2, "fiche procédure simple : étapes + bouton Photo, sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
-ok(smp.w === "120,86,86" && smp.txt.length === 0, "PDF simple : étapes numérotées, texte au-dessus des photos, photos en grand (" + smp.w + " | manque : " + smp.txt + ")");
+ok(smp.w === "120,120,120" && smp.txt.length === 0, "PDF simple : étapes numérotées, texte au-dessus, une photo par ligne en grand (" + smp.w + " | manque : " + smp.txt + ")");
+
+// Procédure de dépannage : même fiche simple + case « Défaut affiché », dans le PDF et la recherche
+const dep = await pg.evaluate(async () => {
+  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !!document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="camGo"]'); E = null;
+  const f = modelOf("depannage"); f.titre = "Dép"; f.defaut = "Manque préchauffage"; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
+  return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
+ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
 
 // Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
 const oc = await pg.evaluate(async () => {

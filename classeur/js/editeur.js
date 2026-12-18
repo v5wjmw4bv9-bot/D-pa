@@ -92,6 +92,7 @@ function secEditor(s,i){
 /* Fiche procédure simple (terrain) : titre, équipements, puis des étapes (texte + photos). Pas de rubriques ni de catégorie à gérer. */
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">
+  ${E.categorie==="Dépannage"?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
   <div class="eqs">${EQUIP.map(([k,l])=>selHtml(k,l)).join("")}</div>
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea>
