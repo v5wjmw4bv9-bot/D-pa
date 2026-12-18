@@ -311,6 +311,19 @@ const pa = await pg.evaluate(async () => { const r = [], f = modelOf("presence")
   await DB.del("fiches", f.id); await load(); S.client = null; S.ph = null; renderHome(); return r.join("|") });
 ok(pa === "true|true|1|1600|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false", "dossiers photos du client (" + pa + ")");
 
+// Anciennes fiches (enregistrées avant les dernières modifications, parfois incomplètes) : elles s'ouvrent, se modifient et donnent un PDF
+const anc = await pg.evaluate(async () => {
+  const F = [{ id: 777, titre: "Ancienne sans rubriques" },
+    { id: "anc-essai", titre: "Essai ancien", categorie: "Essai en charge", noEquip: true, sections: [{ type: "form", form: "ident", data: { client: "client ancien", repere: "GE 1" } }, { type: "paliers", form: "impact", rows: [{ ech: "0→50", um: "360/430", res: "OK" }] }] },
+    { id: "anc-pap", titre: "Pas à pas ancien", categorie: "Dépannage", automate: "APM 802", moteur: "Moteur X", sections: [{ type: "etapes", pap: 1, items: [{ t: "Tension", c: 1, b: 1, ck: "multimètre", cv: "24 V" }, { t: "Mesure", m: 1, mp: "borne", wl: "danger", wt: "attention" }] }, null] },
+    { id: "anc-cass", titre: "Rubriques cassées", sections: [{ type: "inconnu", items: [null, { t: null }], rows: "x" }] }];
+  for (const f of F) await DB.put("fiches", f); await load(); const r = [];
+  for (const f of F) { const id = String(f.id); try { openSheet(id); E = JSON.parse(JSON.stringify(cur())); edHtml(); E = null; CAP = []; S.cur = id; await toPdf(); r.push(CAP.length); CAP = null; closeSheet() } catch (e) { r.push("erreur " + e.message) } }
+  const g = S.fiches.find(f => f.id === "anc-essai").sections[1].rows[0]; r.push(g.umin + "-" + g.umax + "-" + g.res);
+  openAuto(1); r.push(/APM 802/.test($("#list").innerText));
+  for (const f of F) await DB.del("fiches", String(f.id)); await load(); goUp("a:Dépannage"); return r.join("|") });
+ok(anc === "1|1|1|1|360-430-Conforme|true", "anciennes fiches : ouverture, modification et PDF (" + anc + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

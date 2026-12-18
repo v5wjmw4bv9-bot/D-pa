@@ -41,11 +41,11 @@ const MODELES={
   essai:{nom:"Essai en charge sur banc de charge",titre:"Essai sur banc de charge",cat:"Essai en charge",noEquip:1,sections:[["form","Informations de l’intervention","ident"],["paliers","Montée en charge par paliers","montee"],["paliers","Relevés à 100 % pendant 2 heures (relevé toutes les 20 minutes)","essai"],["paliers","Essais d’impacts de charge et délestage","impact"],["form","Observations","concl"],["form","Signatures","sign"]]},
   iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
 };
-/* Étape « pas à pas » : ce qu'on contrôle, comment, ce qui est bon, puis si bon / si pas bon */
+/* Étape « pas à pas » (anciennes fiches de dépannage pas à pas) : ce qu'on contrôle, comment, ce qui est bon, puis si bon / si pas bon */
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 /* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={depannage:"🔧",pas:"🔎",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
+const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button><button class="ex" onclick="exPdfK('${k}')" aria-label="Voir un exemple">👁 Exemple</button></div>`).join("");tplThumbs()}
@@ -67,7 +67,7 @@ async function tplThumbs(){
 }
 async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&m.pap){s.pap=1;s.items=[papItem()]}else if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});return E}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
@@ -94,16 +94,7 @@ function exOf(k){
   const today=new Date().toISOString().slice(0,10);
   const signs=()=>Object.assign(F("sign").data,{tnom:"Exemple",tpre:"Technicien",cnom:"Exemple",cpre:"Client",date:today});
   f.automate="Automate X";f.moteur="Moteur Y";
-  if(k==="pas"){f.titre=EXN+"Défaut pression d’huile";
-    Object.assign(F("defaut").data,{aff:"Défaut pression huile (texte d’exemple)",quand:"Au démarrage, après quelques secondes",symp:"Le groupe démarre puis s’arrête en défaut"});
-    Object.assign(F("secu").data,{secu:"Groupe à l’arrêt, démarrage verrouillé pour les contrôles hors tension",etat:"Étapes 1 à 3 à l’arrêt, étape 4 en marche",outil:"Multimètre, jauge"});
-    f.sections.find(s=>s.pap).items=[
-      st("Niveau d’huile",{c:1,b:1,ck:"Moteur à l’arrêt depuis quelques minutes, lire la jauge",cv:"Entre le mini et le maxi",sok:"Étape suivante",snok:"Compléter le niveau et chercher une fuite"}),
-      st("Capteur de pression d’huile (contact sec)",{c:1,b:1,ck:"Voir la procédure « Contrôle capteur contact sec »",cv:"Le contact change d’état comme prévu",sok:"Étape suivante",snok:"Remplacer le capteur"}),
-      st("Câblage capteur → automate",{c:1,b:1,ck:"Contrôler les cosses et la continuité du fil jusqu’à l’entrée de l’automate",cv:"Fil continu, cosses serrées",sok:"Étape suivante",snok:"Refaire la connexion ou remplacer le fil"}),
-      st("Essai de démarrage",{c:1,b:1,ck:"Démarrer le groupe et le laisser tourner",cv:"Plus de défaut",sok:"Dépannage terminé",snok:"Contrôler la pression d’huile avec un manomètre mécanique"})];
-    S_("Cause trouvée et solution").texte="Exemple : cosse du capteur desserrée, resserrée. Essai OK."}
-  else if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";
+  if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";
     Object.assign(F("fhd").data,{num:"EX-001",ver:"V1"});
     Object.assign(F("defaut").data,{aff:"Manque préchauffage (texte d’exemple)",quand:"Groupe à l’arrêt, en attente",symp:"La température moteur ne monte pas"});
     S_("Causes probables (de la plus fréquente à la plus rare)").texte="1. Protection du préchauffage déclenchée\n2. Résistance coupée\n3. Thermostat défectueux";
@@ -114,10 +105,6 @@ function exOf(k){
     S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
   else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
     S_("Commentaire").texte="Texte d’exemple : décrire ici le contrôle et le remplacement de l’entrée, puis ajouter les photos en dessous."}
-  else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";
-    S_("Matériel").texte="Multimètre, pince ampèremétrique, ordinateur de paramétrage";
-    f.sections.find(s=>s.type==="etapes").items=[st("Contrôles visuels : niveaux, serrages, câblage"),st("Paramétrage de l’automate"),st("Démarrage à vide, contrôle tension et fréquence"),st("Essai en charge et essai de basculement")];
-    S_("Relevés").texte="Tension : … V\nFréquence : … Hz"}
   else if(k==="presence"||k==="presence2"){
     Object.assign(F("pres").data,{client:"Client Exemple",site:"Site Exemple",affaire:"AFF-EX-01",formation:"Formation exemple",fge:"GE Exemple 400 kVA",finst:"2 GE avec inverseur Normal/Secours",faut:"Automate Exemple",date:today});
     F("fsig").data.formateur="Formateur Exemple";
