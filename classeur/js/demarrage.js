@@ -3,6 +3,6 @@
   try{db=await openDb();await load();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);const sz=await DB.get("meta","snooze").catch(()=>null);S.snooze=!!(sz&&sz.v);await cleanup();await orgCleanup();
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null}
   renderHome();
-  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections){E=d.v;draftSnap=JSON.stringify(E);edOpen(true);toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
+  try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections&&fixFiche(d.v)){E=d.v;draftSnap=JSON.stringify(E);edOpen(true);toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
   if(db&&!(S.fiches&&S.fiches.length))openOv("restore");
 })();

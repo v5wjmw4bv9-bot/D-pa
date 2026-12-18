@@ -106,7 +106,7 @@ function galGo(i,j){PICK={i,j,q:0};const f=$("#file");f.accept="image/*";f.multi
 function edHtml(){
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
+  $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">
   ${E.noEquip?"":EQUIP.map(([k,l])=>selHtml(k,k==="automate"?"Modèle de l’automate":l)).join("")}
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>

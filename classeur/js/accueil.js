@@ -16,7 +16,7 @@ function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
 function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
-const procSel=(i,j,it)=>{const L=S.fiches.filter(f=>!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
+const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
 const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
 const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
@@ -200,8 +200,8 @@ async function fmDel(btn){if(!FM)return;
     t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);fmOpen(c.dataset.fid)},550)},{passive:true});
   document.addEventListener("touchmove",e=>{if(!t)return;const p=e.touches[0];if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10){clearTimeout(t);t=null}},{passive:true});
   const end=()=>{clearTimeout(t);t=null};document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
-  /* le relâchement après l'appui long n'ouvre pas la fiche */
-  document.addEventListener("click",e=>{if(fired&&card(e)){fired=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  /* le relâchement après l'appui long n'ouvre pas la fiche et ne referme pas le menu qui vient de s'ouvrir */
+  document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopImmediatePropagation()}},true);
   /* ordinateur : clic droit */
   document.addEventListener("contextmenu",e=>{const c=card(e);if(!c)return;e.preventDefault();if(!fired)fmOpen(c.dataset.fid)});
 })();

@@ -270,8 +270,9 @@ async function toPdf(){
   if(f.pres)return presPdf(f);
   if(f.iso)return isoPdf(f);
   if(f.noEquip)return bancPdf(f);
-  const cp=!!f.noEquip,land=!cp&&f.sections.some(s=>s.type==="paliers"&&frows(s).length);
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=cp?10:land?12:16,TW=cp?190:land?273:178,PB=cp?286:land?196:282;let y=M;
+  /* Autres fiches (procédures, dépannages, fiches libres) */
+  const land=f.sections.some(s=>s.type==="paliers"&&frows(s).length);
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=land?12:16,TW=land?273:178,PB=land?196:282;let y=M;
   const need=h=>{if(y+h>PB){doc.addPage();y=M}},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
@@ -334,13 +335,13 @@ async function toPdf(){
         if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
-  const WP=cp?[20,20,24,30,30,20,24]:[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
-  const WI=cp?[32,22,20,20,22,20,20]:[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
+  const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
+  const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
   const cell=(t,c)=>doc.splitTextToSize(String(t||"").replace(/’/g,"'").replace(/→/g,"->"),W[c]-2);
   const row=(vals,hd)=>{
-    doc.setFont("helvetica",hd?"bold":"normal");doc.setFontSize(cp?(hd?7:8):(hd?8:9));
-    const L=vals.map((v,c)=>cell(v,c)),lh=hd?3.6:4,h=Math.max(hd?(cp?7:9):(cp?6:7),Math.max(...L.map(a=>a.length))*lh+2.5);
+    doc.setFont("helvetica",hd?"bold":"normal");doc.setFontSize(hd?8:9);
+    const L=vals.map((v,c)=>cell(v,c)),lh=hd?3.6:4,h=Math.max(hd?9:7,Math.max(...L.map(a=>a.length))*lh+2.5);
     if(y+h>PB){doc.addPage();y=M;if(!hd){row(HD.map(c=>c[1]),true);doc.setFont("helvetica","normal");doc.setFontSize(9)}}
     let x=M;doc.setDrawColor(120);
     L.forEach((a,c)=>{if(hd)doc.setFillColor(232,232,232);doc.rect(x,y,W[c],h,hd?"FD":"S");x+=W[c]});
@@ -348,12 +349,7 @@ async function toPdf(){
     L.forEach((a,c)=>{a.forEach((l,n)=>doc.text(l,x+1,y+3.6+n*lh));x+=W[c]});
     y+=h;
   };
-  if(f.noEquip){const dt=(f.sections.find(s=>s.form==="sign")||{data:{}}).data.date,HC=[50,TW-100,50],HH=16;let x=M;doc.setDrawColor(0);doc.setLineWidth(.35);HC.forEach(w=>{doc.rect(x,y,w,HH);x+=w});
-    doc.setFont("helvetica","bold");doc.setFontSize(17);doc.setTextColor(37,99,235);brand(doc,M+HC[0]/2,y+HH/2+2.2,"center");
-    doc.setTextColor(0,0,0);let fz=16;doc.setFontSize(fz);while(doc.getTextWidth("ESSAI SUR BANC DE CHARGE")>HC[1]-6&&fz>10){fz-=.5;doc.setFontSize(fz)}doc.text("ESSAI SUR BANC DE CHARGE",M+HC[0]+HC[1]/2,y+HH/2+fz*.13,{align:"center"});
-    doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Date : "+(dt?fval("d",dt):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,{align:"center"});
-    y+=HH+4}
-  else if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
+  if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
      équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
     const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(0,0,0);
     doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
@@ -363,21 +359,15 @@ async function toPdf(){
     y+=8}
   else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
   for(const s of f.sections){
-    if(cp&&s.form==="concl"){y+=3;const t=String((s.data||{}).obs||"").trim();doc.setTextColor(0,0,0);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW):[];need(7);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Observations :",M,y+4);y+=6;doc.setFont("helvetica","normal");doc.setFontSize(10);L.forEach(l=>{need(4.6);y+=4.6;doc.text(l,M,y)});y+=t?2:4;continue}
-    if(cp&&s.form==="ident"){y+=2;const RP=String((s.data||{}).repere||"").trim(),BL=[["Information du : "+RP,"e"],["Client","c"]].map(([t,g])=>[t,fieldsOf(s).filter(x=>x[4]===g&&x[0]!=="pnom").map(([k,l,kd])=>{const Dd=s.data||{};if(k==="pkva"){const a=String(Dd.pkva||"").trim(),b=String(Dd.pnom||"").trim();return "Puissance : "+([a&&a+" kVA",b&&b+" kW"].filter(Boolean).join(" / ")||String(Dd.puissance||"").trim())+" (Essai à cos \u0001 = 1)"}return l+" : "+fval(kd,String(Dd[k]||"").trim())})]),lh=4.6,h=6+Math.max(...BL.map(b=>b[1].length))*lh+2;need(h);
-      BL.forEach(([t,L],c)=>{const x=M+c*TW/2;doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text(t,x,y+4);doc.setFont("helvetica","normal");doc.setFontSize(10);L.forEach((l,k)=>{const yy=y+9.5+k*lh;if(l.includes("\u0001")){const [a,b]=l.split("\u0001");doc.text(a,x,yy);let xx=x+doc.getTextWidth(a);doc.setFont("symbol","normal");doc.text("f",xx,yy);xx+=doc.getTextWidth("f");doc.setFont("helvetica","normal");doc.text(b.trimStart(),xx+doc.getTextWidth(" ")+.3,yy)}else doc.text(doc.splitTextToSize(l.replace(/’/g,"'"),TW/2-4)[0],x,yy)})});y+=h;continue}
-    if(!has(s)&&!(cp&&s.form==="sign"))continue;
+    if(!has(s))continue;
     if(s.form==="sign"){
-      const D=s.data||{},BH=(cp?0:7)+36+2;y+=cp?3:4;need(BH);if(cp)y=Math.max(y,PB-BH);if(!cp)para(s.titre,13,true,2);
+      const D=s.data||{},BH=7+36+2;y+=4;need(BH);para(s.titre,13,true,2);
       [["sigT","Signature du technicien",D.tpre,D.tnom],["sigC","Signature du client",D.cpre,D.cnom]].forEach(([k,t,pr,nm],n)=>{
-        const SW=cp?TW*.46:80,x=cp?(n?M+TW-SW:M):M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
+        const SW=80,x=M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
         doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
       y+=36;continue}
-    y+=cp?2:4;need(20);if(!(f.simple&&s.type==="etapes")&&!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,cp?12:13,true,cp?1:2);
-    if(cp&&s.form==="ident"){const it=fdata(s),half=Math.ceil(it.length/2);doc.setFont("helvetica","normal");doc.setFontSize(10);
-      for(let n=0;n<half;n++){const C=[it[n],it[n+half]].map(x=>x?doc.splitTextToSize((x[0]+" : "+x[1]).replace(/’/g,"'"),TW/2-4):[]),h=Math.max(C[0].length,C[1].length)*4.6+1.2;need(h);
-        C.forEach((a,c)=>a.forEach((l,k)=>doc.text(l,M+c*TW/2,y+4+k*4.6)));y+=h}}
-    else for(const [l,v] of fdata(s))para(l+" : "+v,11,false,1);
+    y+=4;need(20);if(!(f.simple&&s.type==="etapes")&&!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,13,true,2);
+    for(const [l,v] of fdata(s))para(l+" : "+v,11,false,1);
     const SG2=[["sigT","Signature du technicien"],["sigC","Signature du client"]].filter(([k])=>s.data&&s.data[k]);
     if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
       SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
