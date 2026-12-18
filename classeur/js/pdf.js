@@ -348,12 +348,12 @@ async function toPdf(){
     doc.setTextColor(0,0,0);let fz=16;doc.setFontSize(fz);while(doc.getTextWidth("ESSAI SUR BANC DE CHARGE")>HC[1]-6&&fz>10){fz-=.5;doc.setFontSize(fz)}doc.text("ESSAI SUR BANC DE CHARGE",M+HC[0]+HC[1]/2,y+HH/2+fz*.13,{align:"center"});
     doc.setFont("helvetica","normal");doc.setFontSize(11);doc.text("Date : "+(dt?fval("d",dt):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,{align:"center"});
     y+=HH+4}
-  else if(PROC){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras à gauche, sans cadre, trait fin dessous ; pas de « Procédures » ;
+  else if(PROC){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
      équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
     const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(0,0,0);
-    doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M,y)});y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
+    doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
     const EQ=[f.nature].concat(EQUIP.map(([k,l])=>String(f[k]||"").trim()&&l+" : "+String(f[k]).trim())).filter(Boolean);
-    if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M,y)});doc.setTextColor(0,0,0)}
+    if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0)}
     y+=8}
   else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
   for(const s of f.sections){
