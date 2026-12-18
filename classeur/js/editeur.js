@@ -120,15 +120,13 @@ function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun te
   N.forEach(n=>{if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + boutons 📷 / 🖼 : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
-    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i>${szSimple(f,`${i},${k},'${m}'`)}</div></div></div>`).join("")}
+    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div></div>`).join("")}
     <div class="row ph2"><button class="p" onclick="camGo(${i},'${m}')">📷 Photo</button><button onclick="galGo(${i},'${m}')">🖼 Galerie</button></div>`;
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
 const delSub=(i,j,n)=>{E.sections[i].items[j].subs.splice(n,1);edHtml()};
 /* 📷 ouvre directement l'appareil photo ; 🖼 choisit dans les photos (qualité normale, sans question) */
-/* Taille dans le PDF de la fiche simple : Grand (par défaut) ou Très grand (toute la largeur, ex. un schéma) */
-const szSimple=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value==='tg'?'tg':'n')"><option value="g">Grand</option><option value="tg"${x.sz==="tg"?" selected":""}>Très grand</option></select>`;
 function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
 /* Ancienne procédure (rubriques Texte / Photos / Étapes simples) → nouvelle fiche en étapes, sans rien perdre :
    chaque rubrique devient une étape (titre de la rubrique s'il n'est pas générique, texte, photos avec leurs dessins).

@@ -309,11 +309,12 @@ async function toPdf(){
   /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
   const SZ={p:[50,40],n:[80,60],g:[120,90]};
   const pic=async x=>{const P=await prep(x);if(!P)return;if(x.sz==="tg")return picTG(P);const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay);let [mw,mh]=SZ[x.sz]||SZ.n;
-    /* fiche simple : pleine largeur (moins la place des légendes), haute jusqu'à 8 cm, jamais réduite (choix de Gio) */
-    if(x.sz==="s"){mw=labs.length?TW-62:TW;mh=80}
-    const k=Math.min(mw/m.w,mh/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
+    /* fiche simple : la même taille partout (choix de Gio) : chaque photo dans un cadre de 10 × 7,5 cm, centrée, jamais réduite */
+    const FS=x.sz==="s";if(FS){mw=100;mh=75}
+    const k=Math.min(mw/m.w,mh/m.h),w=FS?mw:m.w*k,h=FS?mh:m.h*k,ox=FS?(mw-m.w*k)/2:0,oy=FS?(mh-m.h*k)/2:0;need(h+4);
+    if(FS){doc.setFillColor(245,245,245);doc.setDrawColor(210);doc.setLineWidth(.2);doc.rect(M,y,w,h,"FD");doc.setDrawColor(0)}doc.addImage(d,"JPEG",M+ox,y+oy,m.w*k,m.h*k);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;red();
-      labs.forEach(l=>{const px=M+l.ax*k+1.5,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
+      labs.forEach(l=>{const px=M+ox+l.ax*k+1.5,py=y+oy+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
         arrow(tx-2,ty,px,py);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});unred()}
     y+=h+5};
   /* Hauteur approximative de la première photo d'une étape : le titre de l'étape ne reste pas seul en bas de page */
@@ -329,8 +330,8 @@ async function toPdf(){
     y+=h+gapL+lab+5};
   /* Plusieurs photos de suite : les petites et normales côte à côte (jusqu'à 3), les grandes et très grandes chacune sur sa ligne */
   /* Fiche simple : une photo seule en grand ; plusieurs photos 2 par ligne, en grand aussi */
-  SZ.s=[TW,80];
-  const pics=async list=>{list=list.filter(Boolean);if(f.simple){for(const x of list){if(String(x.cap||"").trim()){need(40);para(x.cap,10.5,true,1.5)}await pic(Object.assign({},x,{sz:x.sz==="tg"?"tg":"s"}))}return}/* une photo par ligne, en grand, texte au-dessus (choix de Gio) */let run=[];
+  SZ.s=[100,75];
+  const pics=async list=>{list=list.filter(Boolean);if(f.simple){for(const x of list){if(String(x.cap||"").trim()){need(40);para(x.cap,10.5,true,1.5)}await pic(Object.assign({},x,{sz:"s"}))}return}/* une photo par ligne, en grand, texte au-dessus (choix de Gio) */let run=[];
     const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
     for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
   const grp=async(list,per=3,MH2)=>{
