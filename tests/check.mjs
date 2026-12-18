@@ -106,14 +106,20 @@ ok(eq.pdf, "PDF procédure : ligne des équipements sous le titre");
 ok(eq.okOld, "champs facultatifs : seul le régulateur rempli apparaît dans le PDF");
 ok(eq.srch, "recherche par automate, génératrice, moteur, régulateur (valeur ou mot « régulateur »)");
 
-// Ranger les procédures par automate / génératrice / moteur / régulateur
-const tri = await pg.evaluate(async () => {
-  const f = modelOf("procedure"); f.titre = "Test tri"; f.regulateur = "R450"; S.fiches.push(f); S.q = ""; openAuto(0);
-  const k1 = [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(",");
-  document.querySelector('.tri button[data-tri="regulateur"]').click();
-  const k2 = [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(",");
-  S.fiches = S.fiches.filter(x => x !== f); S.tri = "automate"; openAuto(null); return { k1, k2 } });
-ok(!tri.k1.includes("R450") && tri.k2.includes("R450") && tri.k2.includes("Sans régulateur"), "ranger par régulateur (" + tri.k2 + ")");
+// Dossiers automatiques par équipement : une fiche dans chaque dossier qui la concerne, « Tous » dans tous, sans copie
+const eqd = await pg.evaluate(async () => {
+  const mk = (t, o) => { const f = modelOf("procedure"); f.titre = t; Object.assign(f, o); S.fiches.push(f); return f };
+  const A = mk("Fiche A", { automate: "APM 802", regulateur: "R450" }), B = mk("Fiche B", { automate: "Tous" }), C = mk("Fiche C", {});
+  const n0 = S.fiches.length; S.q = ""; openAuto(0);
+  const names = [...document.querySelectorAll("#list .fgrid:not(#flds) .fold b")].map(x => x.textContent);
+  const tags = document.querySelectorAll("#list .card:not(.fold) .tag").length;
+  document.querySelector('.fold[data-ev="APM 802"]').click(); const inApm = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).sort().join(",");
+  openEq(); document.querySelector('.fold[data-ev="R450"]').click(); const inReg = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
+  openEq(); const autres = [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",");
+  S.fiches = S.fiches.filter(x => ![A, B, C].includes(x)); openAuto(null);
+  return { names: names.join(","), tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
+ok(eqd.names.includes("APM 802") && eqd.names.includes("R450") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
+  "dossiers automatiques APM 802 / R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
 
 // Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
 const oc = await pg.evaluate(async () => {
@@ -223,7 +229,7 @@ ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients,
 ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici » crée un sous-dossier dans Procédures de contrôle, et un dossier dans ce sous-dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
-const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
+const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
 ok(dark === "rgb(44, 44, 46)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");

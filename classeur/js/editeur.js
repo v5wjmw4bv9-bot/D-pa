@@ -26,7 +26,7 @@ async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
   if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
   else{
-    const f=S.listes[k].find(x=>norm(x)===norm(v));
+    const sq=x=>norm(x).replace(/\s+/g,""),f=S.listes[k].find(x=>sq(x)===sq(v));/* « APM802 » = « APM 802 » : pas de dossier en double */
     if(f)E[k]=f;
     else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));E[k]=v;await DB.put("meta",{k:"listes",v:S.listes})}
   }

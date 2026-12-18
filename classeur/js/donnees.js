@@ -6,7 +6,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",client:null,pd:null,auto:null,tri:"automate",back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
+const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
 let E=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}

@@ -168,10 +168,14 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   return (want!=null?`<div id="fup" data-lvl="${esc(want)}" class="card fold" style="display:none;border-style:dashed;text-align:center"><h2 style="justify-content:center">↑ Sortir de ce dossier</h2></div>`:"")+`<div id="flds" class="fgrid">${L.map(x=>x[1]).join("")}</div>`}
 /* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures de contrôle) */
 const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
-const openAuto=i=>{S.ph=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
+/* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
+const eqGroups=L=>EQUIP.map(([k,l])=>{const V=[...new Set(L.map(f=>String(f[k]||"").trim()).filter(v=>v&&v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
+  return [k,l,V.map(v=>[v,L.filter(f=>f[k]===v||f[k]==="Tous")])]}).filter(x=>x[2].length);
+const openEq=(k,v)=>{S.eq=k?[k,v]:null;renderHome();window.scrollTo(0,0)};
+const openAuto=i=>{S.ph=null;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.ph=null;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.ph=null;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
-const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}<span class="mut">${new Date(f.createdAt||f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Appui long sur une fiche d'une liste : menu « Partager » (le PDF, par le partage de l'iPhone) et « Supprimer » (avec confirmation).
    Le PDF est préparé dès l'ouverture du menu : Safari n'autorise le partage que juste après un toucher. */
 let FM=null,fmArm=false;
@@ -242,12 +246,17 @@ function renderHome(){
     el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
     +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(cardHtml).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
-  /* Procédures de contrôle / de dépannage : sous-dossiers, puis les fiches rangées par automate (ou génératrice, moteur, régulateur au choix) */
-  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),T={},[tk,tl]=EQUIP.find(x=>x[0]===S.tri)||EQUIP[0],SANS="Sans "+tl.toLowerCase();
-    L.forEach(f=>{const x=f[tk]||SANS;(T[x]=T[x]||[]).push(f)});
+  /* Procédures de contrôle / de dépannage : sous-dossiers, puis dossiers automatiques par équipement (un par Automate, Génératrice, Moteur, Régulateur rempli),
+     puis les fiches qui ne sont dans aucun de ces dossiers. Une fiche est dans chaque dossier qui la concerne (sans copie) ; « Tous » = dans tous les dossiers de ce type. */
+  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),G=eqGroups(L);
+    if(S.eq){const [ek,ev]=S.eq,g=(G.find(x=>x[0]===ek)||[,,[]])[2].find(x=>x[0]===ev);
+      if(g){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(EQUIP.find(x=>x[0]===ek)[1])}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
+    const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
-      +buildFD(base,k)+newHere(k)+(L.length?`<div class="tri">Ranger par ${EQUIP.map(([q,l])=>`<button${q===tk?' class="p"':""} data-tri="${q}" onclick="S.tri=this.dataset.tri;renderHome()">${l}</button>`).join("")}</div>`
-      +Object.keys(T).sort((x,y)=>x===SANS?1:y===SANS?-1:x.localeCompare(y,"fr")).map(x=>`<div class="k">${x==="Tous"?({automate:"Tous les automates",generatrice:"Toutes les génératrices",moteur:"Tous les moteurs",regulateur:"Tous les régulateurs"})[tk]:esc(x)}</div>`+T[x].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+      +buildFD(base,k)+newHere(k)
+      +G.map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div><div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`).join("")
+      +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+  S.eq=null;
   const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
   /* Navigation : Accueil → Clients → nom du client → fiches rangées par type */

@@ -76,7 +76,7 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
 /* Procédure de contrôle ou de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
-async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd}
+async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!E[S.eq[0]])E[S.eq[0]]=S.eq[1]/* créée dans le dossier « APM 802 » : automate déjà rempli */}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
 async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.v)return;
