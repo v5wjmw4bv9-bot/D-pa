@@ -293,8 +293,8 @@ async function toPdf(){
     if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d)}
     return {d,m,labs};
   };
-  const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2.6;doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
-  const red=()=>{doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.6);doc.setTextColor(0,0,0)};
+  const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2;doc.setFillColor(239,68,68);doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
+  const red=()=>{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.3);doc.setTextColor(0,0,0)};
   const unred=()=>{doc.setLineWidth(.2);doc.setDrawColor(0);doc.setTextColor(0,0,0);doc.setFont("helvetica","normal")};
   /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
   const SZ={p:[50,40],n:[80,60],g:[120,90]};
@@ -323,7 +323,7 @@ async function toPdf(){
     for(let i=0;i<list.length;i+=3){const G=(await Promise.all(list.slice(i,i+3).map(async x=>{const P=await prep(x);return P&&Object.assign(P,{sz:x.sz})}))).filter(Boolean);if(!G.length)continue;
       const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=n===2?60:48;
       G.forEach(g=>{g.k=Math.min(cw/g.m.w,MH/g.m.h);if(g.sz==="p")g.k=Math.min(g.k,SZ.p[0]/g.m.w,SZ.p[1]/g.m.h);g.w=g.m.w*g.k;g.h=g.m.h*g.k;g.labs.sort((p,q)=>p.bx-q.bx);
-        doc.setFont("helvetica","bold");doc.setFontSize(10);g.T=g.labs.map(l=>doc.splitTextToSize(String(l.s).replace(/’/g,"'"),cw));g.lh=g.T.reduce((a,t)=>a+t.length*4.3+2,0)});
+        doc.setFont("helvetica","normal");doc.setFontSize(10);g.T=g.labs.map(l=>doc.splitTextToSize(String(l.s).replace(/’/g,"'"),cw));g.lh=g.T.reduce((a,t)=>a+t.length*4.3+2,0)});
       const rh=Math.max(...G.map(g=>g.h)),lab=Math.max(...G.map(g=>g.lh)),gapL=lab?7:0;need(rh+gapL+lab+4);
       G.forEach((g,c)=>{const x0=M+c*(cw+gap);doc.addImage(g.d,"JPEG",x0,y,g.w,g.h);
         if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
