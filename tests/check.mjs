@@ -59,7 +59,7 @@ const on = id => pg.evaluate(i => document.getElementById(i).classList.contains(
 
 // PDF de tous les modèles
 const pdfs = await pg.evaluate(async () => { const out = [];
-  for (const k of Object.keys(MODELES)) for (const kind of ["vide", "exemple"]) { if (kind === "exemple" && k === "vierge") continue;
+  for (const k of Object.keys(MODELES)) for (const kind of ["vide", "exemple"]) {
     try { PREF = kind === "vide" ? modelOf(k) : exOf(k); CAP = []; await toPdf(); out.push([k + "/" + kind, CAP.length ? "" : "pas de PDF"]) }
     catch (e) { out.push([k + "/" + kind, e.message]) } finally { CAP = null; PREF = null } }
   return out });
