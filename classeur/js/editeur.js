@@ -24,7 +24,7 @@ function selHtml(k,l){
 function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
-  if(norm(v)==="tous"&&(k==="automate"||k==="moteur"))E[k]="Tous";
+  if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
   else{
     const f=S.listes[k].find(x=>norm(x)===norm(v));
     if(f)E[k]=f;
@@ -91,8 +91,9 @@ function secEditor(s,i){
 }
 function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")+selHtml("automate","Modèle de l’automate")+selHtml("moteur","Moteur")}
+  $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">
+  ${E.noEquip?"":EQUIP.map(([k,l])=>selHtml(k,k==="automate"?"Modèle de l’automate":l)).join("")}
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
   <div class="acts"><button onclick="openOv('addsec')">+ Ajouter une rubrique</button></div>`;

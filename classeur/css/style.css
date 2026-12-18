@@ -14,6 +14,7 @@ main{max-width:620px;margin:auto;padding:12px 14px}
 .card h2{margin:0 0 6px;font-size:1.1rem}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:.8rem;color:var(--mut);margin-bottom:6px}
 .k{font-weight:700;font-size:.85rem;color:var(--mut);margin:10px 0 2px}
+.tri{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.85rem;color:var(--mut);margin:12px 0 4px}.tri button{padding:6px 10px;font-size:.85rem}
 .v{white-space:pre-wrap;word-break:break-word}
 .sol{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px}
 .ph{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}

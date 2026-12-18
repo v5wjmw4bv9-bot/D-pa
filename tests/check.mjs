@@ -43,7 +43,7 @@ const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
   if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
   if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
   if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1};
-  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));return self}}});return self}};`;
+  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const pg = await browser.newPage({ viewport: { width: 400, height: 800 } });
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
@@ -89,6 +89,31 @@ const tz = await pg.evaluate(async () => {
   st.items = [{ t: "Étape", files: [{ fid: id, rid: id, shapes: [], sz: "p" }, { fid: id, rid: id, shapes: [], sz: "g" }, { fid: id, rid: id, shapes: sh, sz: "tg" }] }]; f.sections.push(st);
   PREF = f; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__imgs.map(a => Math.round(a[3])) });
 ok(tz.join(",") === "50,113,178", "tailles des photos dans le PDF : petit, grand, très grand (" + tz.join(", ") + " mm)");
+
+// Équipements sous le titre (Automate, Génératrice, Moteur, Régulateur) : éditeur, PDF, recherche, anciennes fiches
+const eq = await pg.evaluate(async () => {
+  E = modelOf("procedure"); edHtml(); const ed = EQUIP.every(([k]) => !!document.querySelector(`#edbody select[data-k="${k}"]`)); E = null;
+  const f = modelOf("procedure"); f.titre = "Test équipements"; Object.assign(f, { automate: "APM 802", generatrice: "LSA 46", moteur: "Volvo TAD", regulateur: "R450" });
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
+  const pdf = ["Automate : ", "Génératrice : ", "Moteur : ", "Régulateur : ", "LSA 46", "R450"].every(x => t.includes(x));
+  const old = modelOf("procedure"); old.titre = "Ancienne"; old.regulateur = "R450"; PREF = old; window.__txt = []; CAP = []; let okOld = true; try { await toPdf() } catch (e) { okOld = false } CAP = null; PREF = null;
+  const t2 = window.__txt.join("|"); okOld = okOld && t2.includes("Régulateur : ") && !t2.includes("Automate : ") && !t2.includes("Moteur : ");
+  const o2 = modelOf("procedure"); o2.titre = "Autre";
+  const srch = match(f, ["apm", "lsa", "r450"]) && match(f, ["volvo"]) && !match(f, ["r999"]) && match(f, [norm("régulateur")]) && match(f, ["generatrice"]) && !match(o2, ["regulateur"]);
+  return { ed, pdf, okOld, srch } });
+ok(eq.ed, "éditeur : menus Automate, Génératrice, Moteur, Régulateur");
+ok(eq.pdf, "PDF procédure : ligne des équipements sous le titre");
+ok(eq.okOld, "champs facultatifs : seul le régulateur rempli apparaît dans le PDF");
+ok(eq.srch, "recherche par automate, génératrice, moteur, régulateur (valeur ou mot « régulateur »)");
+
+// Ranger les procédures par automate / génératrice / moteur / régulateur
+const tri = await pg.evaluate(async () => {
+  const f = modelOf("procedure"); f.titre = "Test tri"; f.regulateur = "R450"; S.fiches.push(f); S.q = ""; openAuto(0);
+  const k1 = [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(",");
+  document.querySelector('.tri button[data-tri="regulateur"]').click();
+  const k2 = [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(",");
+  S.fiches = S.fiches.filter(x => x !== f); S.tri = "automate"; openAuto(null); return { k1, k2 } });
+ok(!tri.k1.includes("R450") && tri.k2.includes("R450") && tri.k2.includes("Sans régulateur"), "ranger par régulateur (" + tri.k2 + ")");
 
 // Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
 const oc = await pg.evaluate(async () => {

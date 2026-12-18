@@ -6,7 +6,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",client:null,pd:null,auto:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],moteur:[],dossier:[]}};
+const S={fiches:[],q:"",client:null,pd:null,auto:null,tri:"automate",back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
 let E=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -25,13 +25,15 @@ async function load(){
   S.fiches=(await DB.all("fiches")).map(fixFiche).filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
   const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};S.listes.photos=phFix(L.photos);
-  for(const k of ["nature","automate","moteur","dossier"]){
+  for(const k of ["nature",...EQUIP.map(x=>x[0]),"dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
     S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
     if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
   }
 }
-const eqTags=f=>[f.nature,f.automate&&"Automate : "+f.automate,f.moteur&&"Moteur : "+f.moteur].filter(Boolean);
+/* Équipements d'une fiche (ligne sous le titre) : clé, libellé. Génératrice et Régulateur ajoutés le 18/12/2026 (absents des anciennes fiches = vides). */
+const EQUIP=[["automate","Automate"],["generatrice","Génératrice"],["moteur","Moteur"],["regulateur","Régulateur"]];
+const eqTags=f=>[f.nature].concat(EQUIP.map(([k,l])=>f[k]&&l+" : "+f[k])).filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 async function cleanup(){
   const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&fixFiche(d.v)}catch(e){}

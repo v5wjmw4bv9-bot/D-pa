@@ -80,7 +80,7 @@ function stepOpt(i,j,k,on){const it=E.sections[i].items[j];
   else{if(on)it.b=1;else{delete it.b;delete it.sok;delete it.snok}}
   edHtml()}
 function match(f,words){
-  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.nature,f.automate,f.moteur,f.dossier].concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.dossier].concat(eqTags(f)).concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w));
 }
 /* Nom du GE (champ « Information du : ») et nom du client, lus dans les champs de la fiche */
@@ -242,11 +242,12 @@ function renderHome(){
     el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
     +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(cardHtml).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
-  /* Procédures de contrôle / de dépannage : sous-dossiers, puis les fiches rangées par automate */
-  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),T={};
-    L.forEach(f=>{const x=f.automate||"Sans automate";(T[x]=T[x]||[]).push(f)});
+  /* Procédures de contrôle / de dépannage : sous-dossiers, puis les fiches rangées par automate (ou génératrice, moteur, régulateur au choix) */
+  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),T={},[tk,tl]=EQUIP.find(x=>x[0]===S.tri)||EQUIP[0],SANS="Sans "+tl.toLowerCase();
+    L.forEach(f=>{const x=f[tk]||SANS;(T[x]=T[x]||[]).push(f)});
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
-      +buildFD(base,k)+newHere(k)+(L.length?Object.keys(T).sort((x,y)=>x==="Sans automate"?1:y==="Sans automate"?-1:x.localeCompare(y,"fr")).map(x=>`<div class="k">${x==="Tous"?"Tous les automates":esc(x)}</div>`+T[x].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+      +buildFD(base,k)+newHere(k)+(L.length?`<div class="tri">Ranger par ${EQUIP.map(([q,l])=>`<button${q===tk?' class="p"':""} data-tri="${q}" onclick="S.tri=this.dataset.tri;renderHome()">${l}</button>`).join("")}</div>`
+      +Object.keys(T).sort((x,y)=>x===SANS?1:y===SANS?-1:x.localeCompare(y,"fr")).map(x=>`<div class="k">${x==="Tous"?({automate:"Tous les automates",generatrice:"Toutes les génératrices",moteur:"Tous les moteurs",regulateur:"Tous les régulateurs"})[tk]:esc(x)}</div>`+T[x].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
   /* Navigation : Accueil → Clients → nom du client → fiches rangées par type */

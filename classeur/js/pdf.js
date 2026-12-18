@@ -353,7 +353,13 @@ async function toPdf(){
     while(doc.getTextWidth(T)>TW-8&&fz>12){fz-=.5;doc.setFontSize(fz)}
     const L=doc.splitTextToSize(T,TW-8),lh=fz*.43,HH=Math.max(16,L.length*lh+8);doc.setDrawColor(0);doc.setLineWidth(.35);doc.rect(M,y,TW,HH);doc.setTextColor(0,0,0);
     L.forEach((l,n)=>doc.text(l,M+TW/2,y+HH/2+fz*.13+(n-(L.length-1)/2)*lh,{align:"center"}));doc.setLineWidth(.2);y+=HH+1;
-    para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
+    para([f.categorie,f.nature].filter(Boolean).join("   |   "),10);
+    /* Ligne des équipements sous le titre (comme le croquis de Gio), entre deux traits : seulement les champs remplis (Automate, Génératrice, Moteur, Régulateur, tous facultatifs) */
+    const EQ=EQUIP.filter(([k])=>String(f[k]||"").trim()),CW=TW/Math.max(1,EQ.length),EL=EQ.map(([k,l])=>{doc.setFont("helvetica","bold");doc.setFontSize(10);const lb=l+" : ",w=doc.getTextWidth(lb);doc.setFont("helvetica","normal");
+      return {lb,w,v:doc.splitTextToSize(String(f[k]||"").replace(/’/g,"'"),Math.max(10,CW-w-2))}}),EH=Math.max(...EL.map(e=>e.v.length))*4.3+4;
+    if(EQ.length){doc.setDrawColor(0);doc.setLineWidth(.35);doc.line(M,y,M+TW,y);doc.setTextColor(0,0,0);doc.setFontSize(10);
+    EL.forEach((e,c)=>{const x=M+c*CW;doc.setFont("helvetica","bold");doc.text(e.lb,x,y+5.5);doc.setFont("helvetica","normal");e.v.forEach((l,n)=>doc.text(l,x+e.w,y+5.5+n*4.3))});
+    y+=EH;doc.line(M,y,M+TW,y);doc.setLineWidth(.2);y+=4}}
   else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
   for(const s of f.sections){
     if(cp&&s.form==="concl"){y+=3;const t=String((s.data||{}).obs||"").trim();doc.setTextColor(0,0,0);doc.setFont("helvetica","normal");doc.setFontSize(10);const L=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW):[];need(7);doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("Observations :",M,y+4);y+=6;doc.setFont("helvetica","normal");doc.setFontSize(10);L.forEach(l=>{need(4.6);y+=4.6;doc.text(l,M,y)});y+=t?2:4;continue}
