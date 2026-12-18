@@ -39,6 +39,7 @@ ok(dup.length === 0, "aucun identifiant en double" + (dup.length ? " : " + dup.j
 console.log("2. Test des fonctions principales");
 // faux module PDF : enregistre les appels sans dessiner (pas besoin d'internet)
 const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
+  if(k in t)return t[k];if(k==="getFont")return()=>({fontName:"helvetica",fontStyle:"normal"});
   if(k==="splitTextToSize")return s=>String(s).split("\\n");if(k==="getTextWidth")return s=>String(s).length*2;
   if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
   if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
@@ -150,6 +151,11 @@ const sst = await pg.evaluate(async () => {
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1 – Consignation", "1.1", "Ouvrir le disjoncteur"].every(x => window.__txt.includes(x)) } });
 ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
+
+// Ω dans le PDF (« 10 MΩ ») : écrit avec la police Symbol, plus de « M© »
+const om = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Ω"; f.sections[0].items = [{ t: "Attendre plus de 10 MΩ", files: [] }];
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__txt });
+ok(!om.some(t => t.includes("Ω")) && om.includes("Attendre plus de 10 M") && om.includes("W"), "symbole Ω dans le PDF (" + om.join("|") + ")");
 
 // Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
 const cvt = await pg.evaluate(() => {

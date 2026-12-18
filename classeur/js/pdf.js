@@ -60,6 +60,15 @@ async function bancPdf(f){
   doc.setTextColor(0,0,0);
   await dl(pdfName(f),doc.output("blob"));
 }
+/* Ω, ≥, ≤ (ex. « 10 MΩ ») : absents de la police Helvetica du PDF (s'affichaient « M© »). On les écrit avec la police Symbol, au même endroit. */
+const SYMC={"Ω":"W","≥":"\u00b3","≤":"\u00a3"};
+function symText(doc){const T=doc.text.bind(doc);
+  doc.text=(s,x,y,o)=>{if(typeof s!=="string"||!/[Ω≥≤]/.test(s))return T(s,x,y,o);
+    const F=doc.getFont(),sz=doc.getFontSize(),P=[];let cur="";for(const ch of s){if(SYMC[ch]){if(cur)P.push([cur,0]);P.push([SYMC[ch],1]);cur=""}else cur+=ch}if(cur)P.push([cur,0]);
+    const W=P.map(([t,sy])=>{if(sy)return (t==="W"?.768:.549)*sz*.3528+.25;/* largeur réelle des signes Symbol */doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);return doc.getTextWidth(t)}),al=o&&o.align;
+    let xx=al==="center"?x-W.reduce((a,b)=>a+b,0)/2:al==="right"?x-W.reduce((a,b)=>a+b,0):x;
+    P.forEach(([t,sy],n)=>{if(sy)doc.setFont("symbol","normal");else doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);T(t,xx,y);xx+=W[n]});doc.setFont(F.fontName,F.fontStyle);return doc};
+  return doc}
 async function isoPdf(f){
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),M=12,TW=186,PB=286;let y=12;
   const sec=k=>f.sections.find(s=>s.form===k),D=k=>(sec(k)||{data:{}}).data||{};
@@ -272,7 +281,7 @@ async function toPdf(){
   if(f.noEquip)return bancPdf(f);
   /* Autres fiches (procédures, dépannages, fiches libres) */
   const land=f.sections.some(s=>s.type==="paliers"&&frows(s).length);
-  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"}),M=land?12:16,TW=land?273:178,PB=land?196:282;let y=M;
+  const doc=symText(new window.jspdf.jsPDF({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"})),M=land?12:16,TW=land?273:178,PB=land?196:282;let y=M;
   const need=h=>{if(y+h>PB){doc.addPage();y=M}},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),TW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
