@@ -76,8 +76,8 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
-/* Procédure de contrôle : la fiche prend le dossier ouvert à l'accueil (les dossiers ne sont plus créés automatiquement). */
-async function orgPrep(k){if(k!=="procedure"||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd}
+/* Procédure de contrôle ou de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
+async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
 async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.v)return;

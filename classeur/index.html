@@ -7,14 +7,12 @@
 <title>Classeur dépannage</title>
 <meta name="claude:search" content="Classeur numérique de fiches techniques sur téléphone : dépannages, procédures, mises en service et formulaires d'intervention. On crée des fiches à rubriques avec étapes, photos annotées et signatures, on les range par catégorie et par dossier automatique, on les relie entre elles et on les exporte en PDF ou en ZIP. Interface sobre pensée pour iPhone, proche d'un carnet de terrain.">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<link rel="stylesheet" href="css/style.css?v=20261215k">
+<link rel="stylesheet" href="css/style.css?v=20261218a">
 </head>
 <body>
 <header>
-  <div class="row"><h1>Classeur</h1><button onclick="openMenu()">Sauvegarde</button></div>
-  <input id="q" type="search" placeholder="Rechercher une fiche, un mot…" oninput="S.q=this.value;renderHome()">
-  <div id="chips" class="chips"></div>
-  <div id="dirs" class="chips"></div>
+  <div class="hb"><div class="ht"><span class="hl">🛠️</span><div><h1>Classeur dépannage</h1><small>Clients · Contrôles · Dépannages</small></div></div><button class="hsv" onclick="openMenu()"><span>💾</span>Sauvegarde</button></div>
+  <input id="q" type="search" placeholder="🔍 Rechercher une fiche, un mot…" oninput="S.q=this.value;renderHome()">
 </header>
 <main id="home">
   <div id="nb" class="nb"><span>Pense à exporter ton classeur pour ne rien perdre.</span><button class="p" onclick="exportAll()">Exporter</button><button onclick="snooze()">Plus tard</button></div>
@@ -60,13 +58,6 @@
   <div class="acts"><button onclick="closeOv('menu')">Fermer</button></div>
 </div></div>
 
-<div id="dirsov" class="ov"><div class="box">
-  <h2>Mes dossiers</h2>
-  <p class="mut">Crée tes propres dossiers, puis range une fiche dedans avec le menu « Dossier » de la fiche. Supprimer un dossier ne supprime pas ses fiches.</p>
-  <div class="row"><input id="dnew" placeholder="Nom du nouveau dossier" onkeydown="if(event.key==='Enter')dirAdd()"><button class="p" onclick="dirAdd()">Créer</button></div>
-  <div id="dirsl"></div>
-  <div class="acts"><button onclick="closeOv('dirsov')">Fermer</button></div>
-</div></div>
 
 <div id="restore" class="ov"><div class="box">
   <h2>Classeur vide</h2>
@@ -87,12 +78,12 @@
 <div id="clsave" class="ov" onclick="if(event.target===this)clSaveClose()"><div class="box"><h2 id="clst"></h2><p class="mut" id="clsm"></p><div class="acts"><button class="p" id="clsb" onclick="clSaveGo()" disabled>Enregistrer</button><button onclick="clSaveClose()">Annuler</button></div></div></div>
 <div id="pv" class="ov"><div class="box"><div class="fh"><button id="pvEd" onclick="pvEdit()" style="display:none">Modifier</button><button onclick="pdfSave()">Envoyer</button><button class="p" onclick="pdfClose()" style="margin-left:auto">Fermer</button></div><div class="acts" id="pvq" style="display:none;margin:0 0 10px;flex-wrap:wrap"></div><div class="acts" id="pvs" style="display:none;margin:0 0 10px"><p class="mut" style="margin:0">Lisez le document en entier, puis appuyez sur « J’ai lu, je signe » en bas.</p></div><div id="pvpages"></div><div class="acts" id="pvs2" style="display:none"><button onclick="pdfClose()">Retour</button><button class="p" onclick="sigPvGo()">✍ J’ai lu, je signe</button></div></div></div>
 
-<script src="js/outils.js?v=20261215k"></script>
-<script src="js/donnees.js?v=20261215k"></script>
-<script src="js/modeles.js?v=20261215k"></script>
-<script src="js/accueil.js?v=20261215k"></script>
-<script src="js/editeur.js?v=20261215k"></script>
-<script src="js/pdf.js?v=20261215k"></script>
-<script src="js/demarrage.js?v=20261215k"></script>
+<script src="js/outils.js?v=20261218a"></script>
+<script src="js/donnees.js?v=20261218a"></script>
+<script src="js/modeles.js?v=20261218a"></script>
+<script src="js/accueil.js?v=20261218a"></script>
+<script src="js/editeur.js?v=20261218a"></script>
+<script src="js/pdf.js?v=20261218a"></script>
+<script src="js/demarrage.js?v=20261218a"></script>
 </body>
 </html>

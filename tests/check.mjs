@@ -181,6 +181,27 @@ await pg.mouse.up(); await wait(300);
 const ord = await pg.evaluate(() => [...document.querySelectorAll("#flds .fold")].map(x => x.dataset.key).filter(k => k.startsWith("d:")).join(","));
 ok(ord === "d:B,d:Z,d:A", "glisser un dossier change l'ordre (" + ord + ")");
 
+// Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
+const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
+  const big = [...document.querySelectorAll("#flds .fold.big")].map(x => x.dataset.key).join(",");
+  const r = { big, chips: !!document.querySelector(".chip,#chips,#dirs") };
+  openAuto(0); r.btn = !!document.querySelector(".nhb"); document.getElementById("dhere").value = "APM802 test"; await dirHere("a:Procédures");
+  r.sub = [...document.querySelectorAll("#flds .fold.sf")].map(x => x.dataset.key).join(",");
+  const f = S.fiches.find(x => x.categorie === "Procédures" && !clientOf(x));
+  if (f) { f.dossier = "APM802 test"; renderHome(); r.out = !document.getElementById("list").innerText.includes(f.titre); openPdN("APM802 test"); r.in = document.getElementById("list").innerText.includes(f.titre); delete f.dossier } r.f = !!f;
+  openPdN("APM802 test"); document.querySelector(".nhb").click(); document.getElementById("dhere").value = "Moteur d'APM"; document.querySelector(".nh .p").click(); await new Promise(z => setTimeout(z, 200));
+  r.nest = S.listes.parent["d:Moteur d'APM"] === "d:APM802 test";
+  goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = !!document.querySelector(".dh.t-c");
+  goUp("c"); r.home = document.querySelectorAll("#flds .fold.big").length;
+  S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
+ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients, Procédures de contrôle, Procédures de dépannage, sans filtres (" + acc.big + ")");
+ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici » crée un sous-dossier dans Procédures de contrôle, et un dossier dans ce sous-dossier");
+ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
+ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
+  const res = r ? r.backgroundColor + "|" + r.color : "aucune fiche"; delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res });
+ok(dark === "rgb(255, 255, 255)|rgb(17, 17, 17)", "mode sombre : les fiches restent blanches, texte noir (" + dark + ")");
+
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
   const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; const c = cv.getContext("2d");

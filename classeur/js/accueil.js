@@ -1,7 +1,4 @@
-/* ---------- 4. ACCUEIL : liste, recherche, catégories ---------- */
-const setCat=i=>{S.cat=i?CATS[i-1]:"";renderHome()};
-/* Dossiers automatiques : un dossier par automate (📁) et par moteur (⚙️), d'après les menus de la fiche */
-const setDir=i=>{S.dir=i?DIRS[i-1]:null;renderHome()};
+/* ---------- 4. ACCUEIL : recherche, trois grands dossiers et sous-dossiers ---------- */
 function openFromList(id){S.back=[];openFiche(id)}
 /* Fiche signée (verte) : on ouvre directement l'aperçu PDF, recréé à la volée (rien n'est stocké) */
 let QUICK=false;
@@ -114,7 +111,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 (()=>{let T=null,D=null,sy=0,grab=0,justDragged=false;
   const list=()=>document.getElementById("flds");
   const stop=()=>{clearTimeout(T);T=null};
-  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c)return;sy=e.clientY;stop();
+  document.addEventListener("pointerdown",e=>{const c=e.target.closest&&e.target.closest("#flds .fold");if(!c||c.classList.contains("big"))return;sy=e.clientY;stop();
     T=setTimeout(()=>{T=null;D=c;grab=sy-c.getBoundingClientRect().top;c.classList.add("drag");c.style.transform="scale(1.03)";const u=document.getElementById("fup");if(u){u.style.display="block"}if(navigator.vibrate)navigator.vibrate(15)},450)});
   let TG=null;const tgt=o=>{if(TG===o)return;if(TG)TG.classList.remove("tgt");TG=o;if(o)o.classList.add("tgt")};
   document.addEventListener("pointermove",e=>{if(T&&Math.abs(e.clientY-sy)>8)stop();if(!D)return;
@@ -122,7 +119,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
     const u=document.getElementById("fup");if(u){const r=u.getBoundingClientRect();if(e.clientY>=r.top&&e.clientY<=r.bottom){tgt(u);D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`;return}}
     const ov=others.find(o=>{const r=o.getBoundingClientRect();return e.clientY>r.top+r.height*.25&&e.clientY<r.bottom-r.height*.25});
     tgt(ov||null);
-    if(!ov)for(const o of others){const r=o.getBoundingClientRect(),mid=r.top+r.height/2;
+    if(!ov)for(const o of others.filter(x=>!x.classList.contains("big"))){const r=o.getBoundingClientRect(),mid=r.top+r.height/2;
       if(e.clientY<mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_FOLLOWING){L.insertBefore(D,o);break}
       if(e.clientY>mid&&o.compareDocumentPosition(D)&Node.DOCUMENT_POSITION_PRECEDING){L.insertBefore(D,o.nextSibling)}}
     D.style.transform="";const top=D.getBoundingClientRect().top;D.style.transform=`translateY(${e.clientY-grab-top}px) scale(1.03)`});
@@ -141,34 +138,45 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
   document.addEventListener("click",e=>{if(justDragged&&e.target.closest&&e.target.closest("#flds")){e.preventDefault();e.stopImmediatePropagation()}},true);
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
 })();
-/* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" } */
+/* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
+   Les trois grands dossiers de l'accueil (Clients, Procédures de contrôle, Procédures de dépannage) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
-const par=k=>{const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
+const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]));
+const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
+/* Couleur d'un dossier : celle du grand dossier qui le contient (bleu Clients, vert Contrôle, orange Dépannage, violet sinon) */
+const TONE={"c":"t-c","a:Procédures":"t-g","a:Dépannage":"t-o"};
+const tone=k=>{let x=k,n=0;while(par(x)&&n++<50)x=par(x);return TONE[x]||"t-v"};
+/* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
+const inSub=(f,k)=>!!f.dossier&&S.listes.dossier.includes(f.dossier)&&isIn(par("d:"+f.dossier),k);
 const keyName=k=>k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
 const openKey=k=>{if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAuto(AUTO.findIndex(a=>"a:"+a[0]===k));else openPdN(k.slice(2))};
 const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
 const goUp=k=>{const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
 const upLbl=k=>{const p=par(k);return "← "+(p?esc(keyName(p)):"Accueil")};
+const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
+/* Tuile de dossier : grande à l'accueil (big), moyenne dans un dossier (sf) */
+const tile=(k,ic,nm,info,click,extra)=>`<div class="card fold ${FIXK.includes(k)?"big":"sf"} ${tone(k)}" data-key="${esc(k)}"${extra||""} onclick="${click}"><span class="ic">${ic}</span><span class="tx"><b>${esc(nm)}</b><small>${info}</small></span><span class="chev">›</span></div>`;
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
-  const cnt=(n,k)=>{const d=sub(k);return [n||!d?`${n} fiche${n>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")};
-  if(nc||sub("c")){const d=sub("c");FD.push(["c",`<div class="card fold" data-key="c" onclick="openClient(ALLC)"><h2><span>📁 Clients</span><small>${[nc?`${nc} client${nc>1?"s":""}`:"",d?`${d} dossier${d>1?"s":""}`:""].filter(Boolean).join(" · ")}</small></h2></div>`])}
-  AUTO.forEach((a,i)=>{const n=base.filter(f=>autoOf(f)===a).length;if(n||sub("a:"+a[0]))FD.push(["a:"+a[0],`<div class="card fold" data-key="${esc("a:"+a[0])}" onclick="openAuto(${i})"><h2><span>${a[1]} ${esc(a[2])}</span><small>${cnt(n,"a:"+a[0])}</small></h2></div>`])});
-  S.listes.dossier.forEach((v,i)=>{const n=base.filter(f=>f.dossier===v).length;FD.push(["d:"+v,`<div class="card fold" data-key="${esc("d:"+v)}" onclick="openPd(${i})"><h2><span>🗂️ ${esc(v)}</span><small>${cnt(n,"d:"+v)}</small></h2></div>`])});
-  const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i};L.forEach((x,i)=>x.i=i);L.sort((a,b)=>pos(a[0])-pos(b[0])||a.i-b.i);
+  const cnt=(n,k)=>{const d=sub(k);return [n?plural(n,"fiche"):"",d?plural(d,"dossier"):""].filter(Boolean).join(" · ")||"Vide"};
+  {const d=sub("c");FD.push(["c",tile("c","👥","Clients",[nc?plural(nc,"client"):"",d?plural(d,"dossier"):""].filter(Boolean).join(" · ")||"Vide","openClient(ALLC)")])}
+  AUTO.forEach((a,i)=>{const k="a:"+a[0],n=base.filter(f=>autoOf(f)===a&&!inSub(f,k)).length;FD.push([k,tile(k,a[1],a[2],cnt(n,k),`openAuto(${i})`)])});
+  S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,"📂",v,cnt(n,k),`openPd(${i})`)])});
+  const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return i<0?99:i};
+  L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
   return (want!=null?`<div id="fup" data-lvl="${esc(want)}" class="card fold" style="display:none;border-style:dashed;text-align:center"><h2 style="justify-content:center">⬆ Sortir de ce dossier</h2></div>`:"")+`<div id="flds">${L.map(x=>x[1]).join("")}</div>`}
+/* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures de contrôle) */
+const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
 const openAuto=i=>{S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
 const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
-function dirsOpen(){$("#dnew").value="";dirsList();openOv("dirsov")}
-function dirsList(){const L=S.listes.dossier;$("#dirsl").innerHTML=L.length?L.map((v,i)=>{const n=S.fiches.filter(f=>f.dossier===v).length;return `<div class="edsec"><div class="row"><input id="dr${i}" value="${esc(v)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button></div><div class="row" style="margin-top:6px"><span class="mut grow">${n} fiche${n>1?"s":""}</span><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div></div>`}).join(""):'<p class="mut" style="margin-top:12px">Aucun dossier pour l’instant.</p>'}
-async function dirsSave(){await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);dirsList();renderHome()}
-async function dirAdd(){
-  const v=($("#dnew").value||"").trim();if(!v)return;
-  if(S.listes.dossier.some(x=>norm(x)===norm(v))){toast("Ce dossier existe déjà.");return}
-  try{S.listes.dossier.push(v);S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));$("#dnew").value="";await dirsSave();toast("Dossier créé.")}
+async function dirsSave(){await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);renderHome()}
+async function dirHere(k){
+  const v=(($("#dhere")||{}).value||"").trim();if(!v)return;
+  if(S.listes.dossier.some(x=>norm(x)===norm(v))){toast("Un dossier porte déjà ce nom dans le classeur.");return}
+  try{S.listes.dossier.push(v);S.listes.dossier.sort((a,b)=>a.localeCompare(b,"fr"));S.listes.parent=S.listes.parent||{};S.listes.parent["d:"+v]=k;await dirsSave();toast("Dossier « "+v+" » créé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
 async function dirRen(i){
@@ -194,46 +202,35 @@ async function dirDel(i,btn){
 function renderHome(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
-  /* Catégories : seulement celles des fiches sans client (les autres sont rangées dans Clients) */
-  CATS=[...new Set(S.fiches.filter(f=>!clientOf(f)).map(f=>f.categorie).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
-  if(S.cat&&!CATS.includes(S.cat))S.cat="";
-  $("#chips").innerHTML=(CATS.length?["Toutes"].concat(CATS):[]).map((c,i)=>`<button class="chip${(i?CATS[i-1]:"")===S.cat?" on":""}" onclick="setCat(${i})">${esc(c)}</button>`).join("");
-  const words=norm(S.q).split(/\s+/).filter(Boolean);
-  DIRS=[];["automate","moteur"].forEach(k=>[...new Set(S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous"))].sort((a,b)=>a.localeCompare(b,"fr")).forEach(v=>DIRS.push({k,v})));
-  if(S.dir&&!DIRS.some(d=>d.k===S.dir.k&&d.v===S.dir.v))S.dir=null;
-  const isDir=d=>S.dir&&S.dir.k===d.k&&S.dir.v===d.v;
-  $("#dirs").innerHTML=(DIRS.length?`<button class="chip${S.dir?"":" on"}" onclick="setDir(0)">Tous les dossiers</button>`+DIRS.map((d,i)=>`<button class="chip${isDir(d)?" on":""}" onclick="setDir(${i+1})">${d.k==="dossier"?"🗂️":d.k==="automate"?"📁":"⚙️"} ${esc(d.v)}</button>`).join(""):"");
-  const base=S.fiches.filter(f=>(!S.dir||f[S.dir.k]===S.dir.v||f[S.dir.k]==="Tous")&&match(f,words));
-  /* Le filtre de catégorie ne touche que les fiches sans client */
-  const list=base.filter(f=>!S.cat||f.categorie===S.cat||(clientOf(f)&&!words.length));
-  /* Dossier personnel ouvert : ses fiches, avec Renommer / Supprimer */
+  const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>match(f,words));
+  /* Recherche : liste à plat de toutes les fiches trouvées */
+  if(words.length){S.client=null;el.innerHTML=base.length?base.map(cardHtml).join(""):'<div class="empty">Aucune fiche ne correspond.</div>';return}
+  /* Dossier personnel ouvert : ses sous-dossiers, ses fiches, avec Renommer / Supprimer */
   const PD=S.listes.dossier;if(S.pd!=null&&!PD.includes(S.pd))S.pd=null;
-  if(S.pd!=null&&!words.length){const i=PD.indexOf(S.pd),L=base.filter(f=>f.dossier===S.pd);
-    const SUB=buildFD(base,"d:"+S.pd),hasSub=SUB.includes('data-key');
-    el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl("d:"+S.pd)}</button><h2>🗂️ ${esc(S.pd)}</h2></div>
+  if(S.pd!=null){const i=PD.indexOf(S.pd),k="d:"+S.pd,L=base.filter(f=>f.dossier===S.pd);
+    const SUB=buildFD(base,k),hasSub=SUB.includes('data-key');
+    el.innerHTML=`<div class="dh ${tone(k)}"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>📂 ${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
-    +SUB+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length||hasSub?L.map(cardHtml).join(""):'<div class="empty">Ce dossier est vide.<br>Pour y ranger une fiche, ouvre-la, touche « Modifier » et choisis ce dossier dans le menu « Dossier ».</div>');return}
-  if(S.auto!=null&&!words.length){const a=AUTO.find(x=>x[0]===S.auto);if(a){const L=base.filter(f=>autoOf(f)===a),T={};
-    L.forEach(f=>{const k=f.automate||"Sans automate";(T[k]=T[k]||[]).push(f)});
-    el.innerHTML=`<div class="dh"><button onclick="goUp('a:'+S.auto)">${upLbl("a:"+S.auto)}</button><h2>${a[1]} ${esc(a[2])}</h2></div>`
-      +buildFD(base,"a:"+a[0])+(L.length?Object.keys(T).sort((x,y)=>x==="Sans automate"?1:y==="Sans automate"?-1:x.localeCompare(y,"fr")).map(k=>`<div class="k">${k==="Tous"?"Tous les automates":esc(k)}</div>`+T[k].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
-  const home=!words.length&&!S.client;
-  if(!list.length&&!(home&&PD.length)){el.innerHTML='<div class="empty">'+(S.fiches.length?"Aucune fiche ne correspond.":"Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.")+"</div>";return}
-  /* Recherche : liste à plat. Sinon : un dossier par client, puis les fiches sans client */
-  if(words.length){S.client=null;el.innerHTML=list.map(cardHtml).join("");return}
-  const G={};list.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
+    +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(cardHtml).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
+  /* Procédures de contrôle / de dépannage : sous-dossiers, puis les fiches rangées par automate */
+  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),T={};
+    L.forEach(f=>{const x=f.automate||"Sans automate";(T[x]=T[x]||[]).push(f)});
+    el.innerHTML=`<div class="dh ${tone(k)}"><button onclick="goUp('${esc(k)}')">← Accueil</button><h2>${a[1]} ${esc(a[2])}</h2></div>`
+      +buildFD(base,k)+newHere(k)+(L.length?Object.keys(T).sort((x,y)=>x==="Sans automate"?1:y==="Sans automate"?-1:x.localeCompare(y,"fr")).map(x=>`<div class="k">${x==="Tous"?"Tous les automates":esc(x)}</div>`+T[x].map(cardHtml).join("")).join(""):'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+  const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
-  /* Navigation : Accueil → 📁 Clients → 📁 nom du client → fiches rangées par type */
-  if(S.client&&S.client!==ALLC&&!G[S.client])S.client=keys.length?ALLC:null;
-  if(S.client===ALLC&&!keys.length&&!Object.keys(S.listes.parent||{}).some(x=>par(x)==="c"))S.client=null;
+  /* Navigation : Accueil → Clients → nom du client → fiches rangées par type */
+  if(S.client&&S.client!==ALLC&&!G[S.client])S.client=ALLC;
   if(S.client&&S.client!==ALLC){const g=G[S.client],T={};g.f.forEach(f=>{const c=f.categorie||"Autres";(T[c]=T[c]||[]).push(f)});
-    el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
-  const loose=list.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!(autoOf(f)&&!S.cat));
-  if(S.client!==ALLC){
-    el.innerHTML=buildFD(base,null)
-      +`<div class="acts" style="margin:0 0 12px"><button onclick="dirsOpen()">+ Nouveau dossier</button></div>`
-      +(keys.length&&loose.length?'<div class="k">Autres fiches</div>':"")+loose.map(cardHtml).join("");return}
-  el.innerHTML=`<div class="dh"><button onclick="goUp('c')">${upLbl("c")}</button><h2>📁 Clients</h2></div>`+buildFD(base,"c")+keys.map(k=>`<div class="card fold" data-cl="${esc(k)}" onclick="openClient(this.dataset.cl)"><h2><span>📁 ${esc(G[k].nom)}${(()=>{const v=G[k].f.map(signedOf).filter(x=>x!==null);return v.length&&v.every(Boolean)?'<span class="okd" title="Tout est signé">✔</span>':""})()}</span><small>${G[k].f.length} fiche${G[k].f.length>1?"s":""}</small></h2></div>`).join("");
+    el.innerHTML=`<div class="dh t-c"><button onclick="openClient(ALLC)">← Clients</button><h2>📁 ${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(cardHtml).join("")).join("");return}
+  if(S.client===ALLC){
+    el.innerHTML=`<div class="dh t-c"><button onclick="goUp('c')">← Accueil</button><h2>👥 Clients</h2></div>`+buildFD(base,"c")
+      +(keys.length?keys.map(k=>{const v=G[k].f.map(signedOf).filter(x=>x!==null),ok=v.length&&v.every(Boolean);return `<div class="card fold sf t-c" data-cl="${esc(k)}" onclick="openClient(this.dataset.cl)"><span class="ic">📁</span><span class="tx"><b>${esc(G[k].nom)}${ok?'<span class="okd" title="Tout est signé">✔</span>':""}</b><small>${plural(G[k].f.length,"fiche")}</small></span><span class="chev">›</span></div>`}).join("")
+        :'<div class="empty">Aucun client pour l’instant.<br>Les rapports (essais sur banc de charge, PV…) où le nom du client est rempli se rangent ici tout seuls.</div>');return}
+  /* Accueil : les trois grands dossiers, les autres dossiers, puis les fiches rangées nulle part */
+  const loose=base.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!autoOf(f));
+  el.innerHTML=buildFD(base,null)+(loose.length?'<div class="k">Autres fiches</div>'+loose.map(cardHtml).join(""):"")
+    +(S.fiches.length?"":'<div class="empty">Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.</div>');
 }
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */

@@ -3,8 +3,8 @@
 :root[data-theme="dark"]{--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#1e3a8a;z-index:10}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);padding:0 0 10px}
 .row{display:flex;gap:8px;align-items:center}
 h1{margin:0 0 8px;font-size:1.25rem;flex:1}
 input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
@@ -62,9 +62,6 @@ summary{cursor:pointer;padding:8px 0;list-style-position:inside}
 .fh h2{flex:1;font-size:1.1rem}
 
 #addsec{z-index:34}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px}
-.chip{white-space:nowrap;padding:6px 14px;border-radius:20px;font-size:.9rem}
-.chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 .card{cursor:pointer}
 .fold{border-left-color:var(--mut);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.fold.tgt{outline:3px solid var(--acc);outline-offset:-3px;background:color-mix(in srgb,var(--acc) 18%,var(--card))}#fup.tgt{outline:3px solid var(--acc)}.fold.drag{position:relative;z-index:20;transform-origin:center;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:.95;transition:none}#flds .fold{transition:transform .12s}.fold h2{display:flex;justify-content:space-between;gap:8px}.fold h2 small{color:var(--mut);font-weight:600;font-size:.85rem;white-space:nowrap}
 .dh{display:flex;gap:8px;align-items:center;margin-bottom:12px}
@@ -107,3 +104,33 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 .sg{display:block;max-width:100%;height:90px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px;margin-top:6px}
 .tr{align-items:stretch}.tr .th{flex:0 0 64px;min-height:64px;padding:3px;display:flex;align-items:center;justify-content:center;font-size:24px;background:#fff}.th img{max-width:100%;max-height:58px;display:block;border-radius:2px}.tr button:last-child{flex:1}.tr button.nm{flex:1}.tr button.ex{flex:0 0 auto;font-size:.85rem;padding-left:10px;padding-right:10px}#pv{z-index:45}.pvw{position:relative;margin-bottom:10px}.pvw canvas{margin-bottom:0!important}.sgz{position:absolute;margin:0;padding:2px;min-height:0;border:3px dashed #2563eb;background:rgba(37,99,235,.15);color:#1d4ed8;font-weight:700;font-size:13px;border-radius:4px;box-sizing:border-box}#pvpages canvas{width:100%;height:auto;display:block;background:#fff;margin-bottom:10px;border:1px solid var(--line);border-radius:4px}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
+
+/* ---------- Accueil coloré : bandeau, grandes tuiles de dossier ---------- */
+.hb{display:flex;align-items:center;gap:10px;padding:12px 14px 28px;background:linear-gradient(135deg,#1e3a8a 0%,#2563eb 50%,#7c3aed 100%);color:#fff;border-radius:0 0 22px 22px;box-shadow:0 6px 18px rgba(30,58,138,.25)}
+.ht{display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.hl{font-size:26px;width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.18);border-radius:14px}
+.hb h1{margin:0;font-size:1.15rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;line-height:1.2;color:#fff}
+.ht>div{min-width:0}.hb small{display:block;font-size:.78rem;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb button{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.4);color:#fff;border-radius:20px;padding:7px 10px;font-size:.8rem;white-space:nowrap;flex:none}
+.hb .hsv{display:flex;flex-direction:column;align-items:center;gap:1px;border-radius:14px;padding:5px 8px;font-size:.68rem}.hsv span{font-size:20px;line-height:1}
+header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:-22px auto 0;position:relative;border-radius:14px;border:0;box-shadow:0 4px 14px rgba(0,0,0,.15);padding:13px 14px}
+.t-c{--tc:#2563eb;--tc2:#1d4ed8;--tl:#dbeafe}.t-g{--tc:#16a34a;--tc2:#15803d;--tl:#dcfce7}.t-o{--tc:#f97316;--tc2:#ea580c;--tl:#ffedd5}.t-v{--tc:#8b5cf6;--tc2:#7c3aed;--tl:#ede9fe}
+.fold.big,.fold.sf{display:flex;align-items:center;gap:14px;border:0;color:#fff}
+.fold.big{min-height:96px;padding:16px 18px;border-radius:22px;margin-bottom:14px;background:linear-gradient(135deg,var(--tc),var(--tc2));box-shadow:0 8px 20px color-mix(in srgb,var(--tc) 35%,transparent)}
+.fold.sf{min-height:64px;padding:10px 14px;border-radius:16px;background:var(--card);color:var(--ink);border:2px solid var(--tc)}
+.fold .ic{flex:none;display:flex;align-items:center;justify-content:center;border-radius:18px}
+.fold.big .ic{width:62px;height:62px;font-size:36px;background:rgba(255,255,255,.22)}
+.fold.sf .ic{width:44px;height:44px;font-size:24px;border-radius:12px;background:var(--tl)}
+.fold .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.fold .tx b{font-size:1.15rem;line-height:1.25}.fold.big .tx b{font-size:1.25rem;font-weight:800}
+.fold .tx small{font-size:.85rem;font-weight:600;opacity:.85}.fold.sf .tx small{color:var(--mut);opacity:1}
+.fold .chev{font-size:30px;line-height:1;opacity:.7}.fold.sf .chev{color:var(--tc)}
+.fold.big.tgt,.fold.sf.tgt{outline:4px solid var(--acc);outline-offset:2px}
+.dh[class*="t-"]{background:linear-gradient(135deg,var(--tc),var(--tc2));color:#fff;border-radius:16px;padding:8px}
+.dh[class*="t-"] button{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.45);color:#fff}
+.nh{margin:2px 0 14px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
+.nhb{width:100%;border:2px dashed var(--mut);background:transparent;color:var(--ink);border-radius:16px;padding:12px}
+button.p{background:linear-gradient(135deg,#2563eb,#7c3aed);border-color:transparent;color:#fff}
+.fab.p{background:linear-gradient(135deg,#f97316,#db2777)}
+/* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
+#sheet,#ed .box,#pv .box,#isoproc .box,#list .card:not(.fold){--bg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
