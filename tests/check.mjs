@@ -95,7 +95,7 @@ const eq = await pg.evaluate(async () => {
   E = modelOf("procedure"); edHtml(); const ed = EQUIP.every(([k]) => !!document.querySelector(`#edbody select[data-k="${k}"]`)); E = null;
   const f = modelOf("procedure"); f.titre = "Test équipements"; Object.assign(f, { automate: "APM 802", generatrice: "LSA 46", moteur: "Volvo TAD", regulateur: "R450" });
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
-  const pdf = ["Automate : ", "Génératrice : ", "Moteur : ", "Régulateur : ", "LSA 46", "R450"].every(x => t.includes(x));
+  const pdf = ["Automate : APM 802", "Génératrice : LSA 46", "Moteur : Volvo TAD", "Régulateur : R450"].every(x => t.includes(x)) && !window.__txt.includes("Procédures");
   const old = modelOf("procedure"); old.titre = "Ancienne"; old.regulateur = "R450"; PREF = old; window.__txt = []; CAP = []; let okOld = true; try { await toPdf() } catch (e) { okOld = false } CAP = null; PREF = null;
   const t2 = window.__txt.join("|"); okOld = okOld && t2.includes("Régulateur : ") && !t2.includes("Automate : ") && !t2.includes("Moteur : ");
   const o2 = modelOf("procedure"); o2.titre = "Autre";
