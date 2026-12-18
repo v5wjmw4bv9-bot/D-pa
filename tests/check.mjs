@@ -201,7 +201,7 @@ ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle,
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
   const res = r ? r.backgroundColor + "|" + r.color : "aucune fiche"; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
-ok(dark === "rgb(0, 122, 255)|rgb(255, 255, 255)|rgb(242, 241, 238)", "mode sombre : fiches en bleu dans les listes, fenêtre de la fiche claire (" + dark + ")");
+ok(dark === "rgb(44, 44, 46)|rgb(236, 234, 230)|rgb(242, 241, 238)", "mode sombre : fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
 
 // Appui long sur une fiche : menu Partager (PDF prêt) / Supprimer (deux touchers)
 const lp = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Fiche à supprimer"; await DB.put("fiches", f); await load(); S.auto = null; S.pd = null; S.client = null; S.q = "supprimer"; renderHome();
