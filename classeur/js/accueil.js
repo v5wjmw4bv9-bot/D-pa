@@ -155,9 +155,11 @@ const goUp=k=>{S.ph=null;const p=par(k);if(p)openKey(p);else{S.auto=null;S.clien
 const upLbl=k=>{const p=par(k);return "‹ "+(p?esc(keyName(p)):"Accueil")};
 const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
-const FSVG='<svg viewBox="0 0 64 50" aria-hidden="true"><path class="fb" d="M3 8a5 5 0 0 1 5-5h15.5l5.5 5.5h27a5 5 0 0 1 5 5V44a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path class="ff" d="M3 17a5 5 0 0 1 5-5h48a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/></svg>';
-const ftile=(nm,info,click,attrs)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${FSVG}<b>${nm}</b><small>${info}</small></div>`;
-const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""));
+/* Petit dessin blanc sur les trois grands dossiers : personnes (Clients), coche (Contrôle), clé (Dépannage) */
+const FGLY={"c":'<circle cx="32" cy="25" r="5"/><path d="M22 41c1-6 5-9 10-9s9 3 10 9"/>',"a:Procédures":'<path d="M23 31l6 6 12-12"/>',"a:Dépannage":'<path d="M39 21a6 6 0 0 0-7.5 7.5L22 38l3 3 9.5-9.5A6 6 0 0 0 42 24l-3.5 3.5-3-1-1-3z"/>'};
+const FSVG=g=>`<svg viewBox="0 0 64 50" aria-hidden="true"><path class="fb" d="M3 8a5 5 0 0 1 5-5h15.5l5.5 5.5h27a5 5 0 0 1 5 5V44a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path class="ff" d="M3 17a5 5 0 0 1 5-5h48a5 5 0 0 1 5 5v27a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/>${g?`<g class="fg">${g}</g>`:""}</svg>`;
+const ftile=(nm,info,click,attrs,g)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${FSVG(g)}<b>${nm}</b><small>${info}</small></div>`;
+const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),FGLY[k]);
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>{const d=sub(k);return [n?plural(n,"fiche"):"",d?plural(d,"dossier"):""].filter(Boolean).join(" · ")||"Vide"};
   {const d=sub("c");FD.push(["c",tile("c","Clients",[nc?plural(nc,"client"):"",d?plural(d,"dossier"):""].filter(Boolean).join(" · ")||"Vide","openClient(ALLC)")])}
