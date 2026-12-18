@@ -335,6 +335,9 @@ async function toPdf(){
         if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
+  /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé, le texte et la 1re photo restent sur la même page */
+  const sblk=async(lab,sz,it,gap)=>{const F=it.files||[],fh=await firstH(F.length?[Object.assign({},F[0],{sz:F[0].sz==="tg"?"tg":"s"})]:[]);doc.setFont("helvetica","normal");doc.setFontSize(11);
+    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(fh+th+14,PB-M));y+=gap;para(lab,sz,true,1);if(t)para(t,11,false,2.5);await pics(F)};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
@@ -375,8 +378,9 @@ async function toPdf(){
     if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
-      else if(f.simple){/* Fiche simple : « Étape N » en gras, puis le texte, puis les photos en grand */
-        const fh=await firstH(it.files.length?[Object.assign({},it.files[0],{sz:it.files[0].sz==="tg"?"tg":"s"})]:[]);doc.setFont("helvetica","normal");doc.setFontSize(11);const th=String(it.t||"").trim()?doc.splitTextToSize(String(it.t).replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(fh+th+14,PB-M));y+=i?4:0;para("Étape "+(i+1),12.5,true,1);/* titre, texte et 1re photo restent ensemble */if(String(it.t||"").trim())para(it.t,11,false,2.5)}
+      else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
+        const ti=String(it.ti||"").trim();await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,i?4:0);
+        for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2);continue}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
         const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
         doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});

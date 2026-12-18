@@ -141,6 +141,16 @@ const dep = await pg.evaluate(async () => {
   return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
 ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
 
+// Fiche simple : titre d'étape facultatif et sous-étapes (1.1) avec texte et photos
+const sst = await pg.evaluate(async () => {
+  E = modelOf("procedure"); E.titre = "T"; edHtml(); const tiIn = document.querySelector('#edbody input[data-k="ti"]'); tiIn.value = "Consignation"; ein(tiIn);
+  addSub(0, 0); const ta = document.querySelector('#edbody .ssub textarea'); ta.value = "Ouvrir le disjoncteur"; ein(ta);
+  E.sections[0].items[0].subs[0].files.push({ fid: "z", rid: "z", shapes: [] }); edHtml(); capIn(0, 0, "0.0", "Disjoncteur"); delFile(0, 0, "0.0");
+  const it = JSON.parse(JSON.stringify(E.sections[0].items[0])); const f = E; E = null;
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
+  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1 – Consignation", "1.1", "Ouvrir le disjoncteur"].every(x => window.__txt.includes(x)) } });
+ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
+
 // Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
 const cvt = await pg.evaluate(() => {
   const f = modelOf("procedure"); delete f.simple; f.titre = "Ancienne"; const a = newSection("texte", "Commentaire"); a.texte = "Shémas génératrice"; a.files = [{ fid: "x1", rid: "x1", shapes: [{ t: "c", x: 1, y: 1, r: 5, c: "Rotor" }] }];

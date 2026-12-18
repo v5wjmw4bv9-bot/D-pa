@@ -139,3 +139,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .sst textarea{min-height:70px;margin-top:6px}
 .ph2{gap:8px;margin-top:8px}.ph2 button{flex:1;padding:14px 8px;font-size:1.05rem}
 .sph{margin-top:10px}.sph .thumbs{margin-top:6px}
+.sst input.stt{margin-top:6px;font-weight:600}
+.ssub{border-left:3px solid var(--line);padding-left:10px;margin:12px 0 0 4px}

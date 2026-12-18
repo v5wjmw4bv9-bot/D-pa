@@ -95,10 +95,19 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   ${E.categorie==="Dépannage"?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
   <div class="eqs">${EQUIP.map(([k,l])=>selHtml(k,l)).join("")}</div>
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
-    <textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea>
-    ${it.files.map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},${j},this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i>${szSimple(f,`${i},${k},${j}`)}</div></div></div>`).join("")}
-    <div class="row ph2"><button class="p" onclick="camGo(${i},${j})">📷 Photo</button><button onclick="galGo(${i},${j})">🖼 Galerie</button></div></div>`).join("")}
+    <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
+    ${blkHtml(i,String(j),it)}
+    ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}</div>`).join("")}
+    <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>`}
+/* Texte + photos (avec texte au-dessus) + boutons 📷 / 🖼 : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
+const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
+    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i>${szSimple(f,`${i},${k},'${m}'`)}</div></div></div>`).join("")}
+    <div class="row ph2"><button class="p" onclick="camGo(${i},'${m}')">📷 Photo</button><button onclick="galGo(${i},'${m}')">🖼 Galerie</button></div>`;
+/* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
+const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
+const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
+const delSub=(i,j,n)=>{E.sections[i].items[j].subs.splice(n,1);edHtml()};
 /* 📷 ouvre directement l'appareil photo ; 🖼 choisit dans les photos (qualité normale, sans question) */
 /* Taille dans le PDF de la fiche simple : Grand (par défaut) ou Très grand (toute la largeur, ex. un schéma) */
 const szSimple=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value==='tg'?'tg':'n')"><option value="g">Grand</option><option value="tg"${x.sz==="tg"?" selected":""}>Très grand</option></select>`;
@@ -145,18 +154,18 @@ function autoCalc(si,ri,k){
   else if(k==="kw"){r._m=1;const w=nb(r.kw);set("charge",w==null?"":f1(w/P*100))}
 }
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
-function ein(el){const d=el.dataset,k=d.k;if(d.s==null)E[k]=el.value;else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else E.sections[d.s].items[d.j][k]=el.value}
+function ein(el){const d=el.dataset,k=d.k;if(d.s==null)E[k]=el.value;else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value}
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{E.sections.splice(i,1);edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
 const addItem=i=>{const s=E.sections[i],it=s.pap?papItem():{t:"",files:[]};if(s.diag&&!s.pap)it.b=1;s.items.push(it);edHtml()};
 const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
-const delFile=(i,j,m)=>{(m==null?E.sections[i].files:E.sections[i].items[m].files).splice(j,1);edHtml()};
+const delFile=(i,j,m)=>{(m==null?E.sections[i].files:itemOf(i,m).files).splice(j,1);edHtml()};
 /* Taille d'une photo dans le PDF : p = petit (5 cm), n = normal (8 cm, par défaut), g = grand (12 cm), tg = très grand (toute la largeur) */
 const PHSZ=[["p","Petit"],["n","Normal"],["g","Grand"],["tg","Très gd"]];
 const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value)">${PHSZ.map(([v,l])=>`<option value="${v}"${(x.sz||"n")===v?" selected":""}>${l}</option>`).join("")}</select>`;
 function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(v==="n")delete ph.sz;else ph.sz=v}
-const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:E.sections[i].items[m].files[j];
+const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 60 %) ou « document à lire » (2500 px, JPEG 85 %, gardée dans la photo : q=85) */
 function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
@@ -166,7 +175,7 @@ const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.6)};
   im.onerror=()=>ok(file);im.src=u});
 async function onFiles(e){
-  const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?sec.items[T.j]:null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
+  const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
   for(const file of [...e.target.files]){
     const id=uid(),blob=ph?await shrink(file,T.q):file;
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
