@@ -123,5 +123,10 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
-#sheet,#ed .box,#pv .box,#isoproc .box,#list .card:not(.fold){--bg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
+#sheet,#ed .box,#pv .box,#isoproc .box{--bg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
+/* Fiches dans les listes : cartes bleues, comme les dossiers */
+#list .card:not(.fold){background:#007aff;border:0;color:#fff;border-radius:14px}
+#list .card:not(.fold) .tag{color:#fff;border-color:rgba(255,255,255,.55)}
+#list .card:not(.fold) .mut,#list .card:not(.fold) .sub{color:rgba(255,255,255,.85)}
+#list .card:not(.fold) .okb{background:#fff;color:#15803d}

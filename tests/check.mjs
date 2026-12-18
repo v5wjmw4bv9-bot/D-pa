@@ -199,8 +199,9 @@ ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
-  const res = r ? r.backgroundColor + "|" + r.color : "aucune fiche"; delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res });
-ok(dark === "rgb(255, 255, 255)|rgb(17, 17, 17)", "mode sombre : les fiches restent blanches, texte noir (" + dark + ")");
+  const res = r ? r.backgroundColor + "|" + r.color : "aucune fiche"; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
+  pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
+ok(dark === "rgb(0, 122, 255)|rgb(255, 255, 255)|rgb(242, 241, 238)", "mode sombre : fiches en bleu dans les listes, fenêtre de la fiche claire (" + dark + ")");
 
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
