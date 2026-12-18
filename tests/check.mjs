@@ -71,7 +71,7 @@ const ph = await pg.evaluate(async () => {
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), ids = [];
   for (let i = 0; i < 4; i++) { const id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob }); ids.push(id) }
   const sh = [{ t: "r", x: 300, y: 400, rx: 80, ry: 60, c: "Entrée automate" }, { t: "t", x: 500, y: 700, s: "Légende" }, { t: "c", x: 600, y: 200, r: 50, c: "Borne" }];
-  const f = modelOf("procedure"); f.titre = "Test procédure"; f.automate = "APM 802";
+  const f = modelOf("procedure"); f.titre = "Test procédure"; f.automate = "APM 802"; delete f.simple; f.sections = [newSection("texte", "Commentaire"), newSection("photos", "Photos")]; /* ancien modèle */
   f.sections[0].files = [{ fid: ids[0], rid: ids[0], shapes: sh }];
   const p = f.sections.find(s => s.type === "photos") || f.sections[1]; p.files = ids.map(id => ({ fid: id, rid: id, shapes: sh }));
   const c2 = document.createElement("canvas"); c2.width = 800; c2.height = 1000; drawShapes(c2.getContext("2d"), sh, 800);
@@ -84,7 +84,7 @@ ok(ph.rows === 1, "3 photos côte à côte sur une ligne");
 const tz = await pg.evaluate(async () => {
   const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 800; const c = cv.getContext("2d"); c.fillStyle = "#456"; c.fillRect(0, 0, 1000, 800);
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
-  const f = modelOf("procedure"); f.titre = "Test tailles"; const st = newSection("etapes", "Étapes numérotées");
+  const f = modelOf("procedure"); f.titre = "Test tailles"; delete f.simple; const st = newSection("etapes", "Étapes numérotées");
   const sh = [{ t: "r", x: 300, y: 300, rx: 80, ry: 60, c: "Zone A" }, { t: "r", x: 700, y: 400, rx: 80, ry: 60, c: "Zone B" }];
   st.items = [{ t: "Étape", files: [{ fid: id, rid: id, shapes: [], sz: "p" }, { fid: id, rid: id, shapes: [], sz: "g" }, { fid: id, rid: id, shapes: sh, sz: "tg" }] }]; f.sections.push(st);
   PREF = f; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__imgs.map(a => Math.round(a[3])) });
@@ -120,6 +120,19 @@ const eqd = await pg.evaluate(async () => {
   return { names: names.join(","), tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
 ok(eqd.names.includes("APM 802") && eqd.names.includes("R450") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
   "dossiers automatiques APM 802 / R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
+
+// Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
+const smp = await pg.evaluate(async () => {
+  E = modelOf("procedure"); edHtml(); const b = document.getElementById("edbody");
+  const ui = { simple: !!E.simple, rub: b.textContent.includes("Ajouter une rubrique"), cat: !!b.querySelector('[data-k="categorie"]'), cam: !!b.querySelector('button[onclick^="camGo"]'), capture: document.getElementById("cam").getAttribute("capture") };
+  addItem(0); ui.steps = document.querySelectorAll("#edbody .sst").length; E = null;
+  const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  const f = modelOf("procedure"); f.titre = "Simple"; const st = f.sections[0]; st.items = [{ t: "Couper le groupe", files: [{ fid: id, rid: id, shapes: [], cap: "Entrée APM – Menu 55" }] }, { t: "Deux photos", files: [{ fid: id, rid: id, shapes: [], cap: "Gauche" }, { fid: id, rid: id, shapes: [] }] }];
+  PREF = f; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
+  return { ...ui, w: window.__imgs.map(a => Math.round(a[3])).join(","), txt: ["Étape 1", "Étape 2", "Couper le groupe", "Entrée APM - Menu 55", "Gauche"].filter(x => !window.__txt.some(t => t.replace(/[–’]/g, m => m === "–" ? "-" : "'").includes(x))) } });
+ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.capture === "environment" && smp.steps === 2, "fiche procédure simple : étapes + bouton Photo, sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
+ok(smp.w === "120,86,86" && smp.txt.length === 0, "PDF simple : étapes numérotées, texte au-dessus des photos, photos en grand (" + smp.w + " | manque : " + smp.txt + ")");
 
 // Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
 const oc = await pg.evaluate(async () => {

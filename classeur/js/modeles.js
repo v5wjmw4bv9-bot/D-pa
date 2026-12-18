@@ -34,7 +34,7 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 
 const MODELES={
   depannage:{nom:"Procédure de dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Déroulé du dépannage (lier les procédures de contrôle)"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
-  procedure:{nom:"Procédure de contrôle",cat:"Procédures",sections:[["texte","Commentaire"],["photos","Photos"]]},
+  procedure:{nom:"Procédure de contrôle",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -67,7 +67,7 @@ async function tplThumbs(){
 }
 async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&m.pap){s.pap=1;s.items=[papItem()]}else if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});return E}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&m.pap){s.pap=1;s.items=[papItem()]}else if(s.type==="etapes"&&(k==="procedure"||k==="depannage")){if(m.diag)s.diag=1;s.items=[{t:"",files:[],b:m.diag?1:undefined}]}});return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
@@ -113,7 +113,7 @@ function exOf(k){
       st("Vérifier le thermostat",{b:1,sok:"Fin du parcours",snok:"Remplacer le thermostat"})];
     S_("Cause trouvée et solution").texte="Exemple : protection déclenchée, réarmée.";S_("Vérification finale").texte="La température moteur remonte."}
   else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
-    S_("Commentaire").texte="Texte d’exemple : décrire ici le contrôle et le remplacement de l’entrée, puis ajouter les photos en dessous."}
+    f.sections.find(s=>s.type==="etapes").items=[{t:"Couper le groupe et consigner",files:[]},{t:"Débrancher l’ancien capteur et noter le repère du fil",files:[]},{t:"Brancher le capteur sur l’entrée libre et faire un essai",files:[]}]}
   else if(k==="mise"){f.titre=EXN+"Mise en service d’un groupe";
     S_("Matériel").texte="Multimètre, pince ampèremétrique, ordinateur de paramétrage";
     f.sections.find(s=>s.type==="etapes").items=[st("Contrôles visuels : niveaux, serrages, câblage"),st("Paramétrage de l’automate"),st("Démarrage à vide, contrôle tension et fréquence"),st("Essai en charge et essai de basculement")];

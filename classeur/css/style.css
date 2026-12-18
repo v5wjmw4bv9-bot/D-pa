@@ -132,3 +132,11 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #list .card:not(.fold) .tag{color:#0a84ff;border-color:color-mix(in srgb,#0a84ff 45%,transparent)}
 #list .card.done:not(.fold){border-left-color:var(--ok)}
 #list [data-fid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#fmenu{z-index:38}#fmt{font-size:1.1rem;margin-bottom:6px}
+
+/* Fiche procédure simple : grosses cases et gros boutons photo */
+#edbody input.big{font-size:1.15rem;font-weight:600}
+.sst{border:1px solid var(--bd,#ddd);border-radius:14px;padding:12px;margin:12px 0}
+.sst b{font-size:1.05rem}
+.sst textarea{min-height:70px;margin-top:6px}
+.ph2{gap:8px;margin-top:8px}.ph2 button{flex:1;padding:14px 8px;font-size:1.05rem}
+.sph{margin-top:10px}.sph .thumbs{margin-top:6px}

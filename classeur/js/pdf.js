@@ -316,15 +316,20 @@ async function toPdf(){
     if(L.length){red();L.forEach(o=>{const ty=y+h+gapL+off[o.r];arrow(o.ax,ty-1.5,o.ax,y+o.l.by*k+1.2);o.T.forEach((ln,n)=>doc.text(ln,o.tx,ty+2.5+n*4.3))});unred()}
     y+=h+gapL+lab+5};
   /* Plusieurs photos de suite : les petites et normales côte à côte (jusqu'à 3), les grandes et très grandes chacune sur sa ligne */
-  const pics=async list=>{list=list.filter(Boolean);let run=[];
+  /* Fiche simple : une photo seule en grand ; plusieurs photos 2 par ligne, en grand aussi */
+  SZ.s=[120,110];
+  const pics=async list=>{list=list.filter(Boolean);if(f.simple){if(list.length===1){if(String(list[0].cap||"").trim()){need(40);para(list[0].cap,10.5,true,1.5)}await pic(Object.assign({},list[0],{sz:"s"}))}else if(list.length)await grp(list,2,95);return}let run=[];
     const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
     for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
-  const grp=async list=>{
-    for(let i=0;i<list.length;i+=3){const G=(await Promise.all(list.slice(i,i+3).map(async x=>{const P=await prep(x);return P&&Object.assign(P,{sz:x.sz})}))).filter(Boolean);if(!G.length)continue;
-      const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=n===2?60:48;
+  const grp=async(list,per=3,MH2)=>{
+    for(let i=0;i<list.length;i+=per){const G=(await Promise.all(list.slice(i,i+per).map(async x=>{const P=await prep(x);return P&&Object.assign(P,{sz:x.sz,cap:String(x.cap||"").trim()})}))).filter(Boolean);if(!G.length)continue;
+      const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=MH2||(n===2?60:48);
       G.forEach(g=>{g.k=Math.min(cw/g.m.w,MH/g.m.h);if(g.sz==="p")g.k=Math.min(g.k,SZ.p[0]/g.m.w,SZ.p[1]/g.m.h);g.w=g.m.w*g.k;g.h=g.m.h*g.k;g.labs.sort((p,q)=>p.bx-q.bx);
         doc.setFont("helvetica","normal");doc.setFontSize(10);g.T=g.labs.map(l=>doc.splitTextToSize(String(l.s).replace(/’/g,"'"),cw));g.lh=g.T.reduce((a,t)=>a+t.length*4.3+2,0)});
-      const rh=Math.max(...G.map(g=>g.h)),lab=Math.max(...G.map(g=>g.lh)),gapL=lab?7:0;need(rh+gapL+lab+4);
+      /* texte au-dessus de chaque photo (facultatif) */
+      doc.setFont("helvetica","bold");doc.setFontSize(10.5);G.forEach(g=>g.C=g.cap?doc.splitTextToSize(g.cap.replace(/’/g,"'"),cw):[]);const ch=Math.max(...G.map(g=>g.C.length))*4.5;
+      const rh=Math.max(...G.map(g=>g.h)),lab=Math.max(...G.map(g=>g.lh)),gapL=lab?7:0;need(ch+(ch?1.5:0)+rh+gapL+lab+4);
+      if(ch){doc.setTextColor(0,0,0);G.forEach((g,c)=>g.C.forEach((l,n)=>doc.text(l,M+c*(cw+gap),y+3.6+n*4.5)));y+=ch+1.5}doc.setFont("helvetica","normal");
       G.forEach((g,c)=>{const x0=M+c*(cw+gap);doc.addImage(g.d,"JPEG",x0,y,g.w,g.h);
         if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
@@ -367,7 +372,7 @@ async function toPdf(){
         const SW=cp?TW*.46:80,x=cp?(n?M+TW-SW:M):M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
         doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
       y+=36;continue}
-    y+=cp?2:4;need(20);if(!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,cp?12:13,true,cp?1:2);
+    y+=cp?2:4;need(20);if(!(f.simple&&s.type==="etapes")&&!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,cp?12:13,true,cp?1:2);
     if(cp&&s.form==="ident"){const it=fdata(s),half=Math.ceil(it.length/2);doc.setFont("helvetica","normal");doc.setFontSize(10);
       for(let n=0;n<half;n++){const C=[it[n],it[n+half]].map(x=>x?doc.splitTextToSize((x[0]+" : "+x[1]).replace(/’/g,"'"),TW/2-4):[]),h=Math.max(C[0].length,C[1].length)*4.6+1.2;need(h);
         C.forEach((a,c)=>a.forEach((l,k)=>doc.text(l,M+c*TW/2,y+4+k*4.6)));y+=h}}
@@ -379,6 +384,8 @@ async function toPdf(){
     if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
+      else if(f.simple){/* Fiche simple : « Étape N » en gras, puis le texte, puis les photos en grand */
+        const fh=await firstH(it.files.length===1?[Object.assign({},it.files[0],{sz:"s"})]:it.files);need(Math.min(fh+16,PB-M));y+=i?4:0;para("Étape "+(i+1),12.5,true,1);if(String(it.t||"").trim())para(it.t,11,false,2.5)}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
         const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
         doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});

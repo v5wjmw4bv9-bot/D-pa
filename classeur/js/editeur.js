@@ -89,7 +89,21 @@ function secEditor(s,i){
   const ph=s.type==="photos";
   return `<div class="thumbs">${s.files.map((f,j)=>ph?`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${j})">×</b><i onclick="annOpen(${i},${j})">✎</i>${szSel(f,`${i},${j},null`)}</div>`:`<div class="doc">📄 ${esc(f.name)}<b onclick="delFile(${i},${j})">×</b></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">${ph?"+ Photo ou schéma":"+ Document"}</button></div>`;
 }
+/* Fiche procédure simple (terrain) : titre, équipements, puis des étapes (texte + photos). Pas de rubriques ni de catégorie à gérer. */
+function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
+  return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">
+  <div class="eqs">${EQUIP.map(([k,l])=>selHtml(k,l)).join("")}</div>
+  ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
+    <textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea>
+    ${it.files.map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},${j},this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div></div></div>`).join("")}
+    <div class="row ph2"><button class="p" onclick="camGo(${i},${j})">📷 Photo</button><button onclick="galGo(${i},${j})">🖼 Galerie</button></div></div>`).join("")}
+  <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>`}
+/* 📷 ouvre directement l'appareil photo ; 🖼 choisit dans les photos (qualité normale, sans question) */
+function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
+function camGo(i,j){PICK={i,j,q:0};$("#cam").click()}
+function galGo(i,j){PICK={i,j,q:0};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 function edHtml(){
+  if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
   $("#edbody").innerHTML=`${selHtml("dossier",E.categorie==="Procédures"?"Dossier (où sur le groupe : moteur, cuve gasoil…)":"Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">
