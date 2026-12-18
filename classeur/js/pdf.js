@@ -309,9 +309,9 @@ async function toPdf(){
   /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
   const SZ={p:[50,40],n:[80,60],g:[120,90]};
   const pic=async x=>{const P=await prep(x);if(!P)return;if(x.sz==="tg")return picTG(P);const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay);let [mw,mh]=SZ[x.sz]||SZ.n;
-    /* fiche simple : pleine largeur (moins la place des légendes), haute jusqu'à 12 cm ; s'il reste assez de place en bas de page, la photo est un peu réduite au lieu de laisser un grand blanc */
+    /* fiche simple : pleine largeur (moins la place des légendes), haute jusqu'à 12 cm, jamais réduite (choix de Gio) */
     if(x.sz==="s"){mw=labs.length?TW-62:TW;mh=120}
-    let k=Math.min(mw/m.w,mh/m.h);if(x.sz==="s"){const av=PB-y-5;if(m.h*k>av&&av>=Math.max(60,m.h*k*.5))k=av/m.h}const w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
+    const k=Math.min(mw/m.w,mh/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;red();
       labs.forEach(l=>{const px=M+l.ax*k+1.5,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
         arrow(tx-2,ty,px,py);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});unred()}
@@ -346,9 +346,9 @@ async function toPdf(){
         if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
-  /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé, le texte et la 1re photo restent sur la même page */
-  const sblk=async(lab,sz,it,gap,ex=0)=>{const F=it.files||[],fh=await firstH(F.length?[Object.assign({},F[0],{sz:F[0].sz==="tg"?"tg":"s"})]:[]);doc.setFont("helvetica","normal");doc.setFontSize(11);
-    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(Math.min(fh,60)+th+14+ex,PB-M));/* ex : garder le titre avec sa 1re sous-étape */y+=gap;para(lab,sz,true,1);if(t)para(t,11,false,2.5);await pics(F)};
+  /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
+  const sblk=async(lab,sz,it,gap,ex=0)=>{const F=it.files||[];doc.setFont("helvetica","normal");doc.setFontSize(11);
+    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */y+=gap;para(lab,sz,true,1);if(t)para(t,11,false,2.5);await pics(F)};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
