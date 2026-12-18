@@ -15,14 +15,14 @@ const lightJpg=blob=>new Promise(ok=>{const u=URL.createObjectURL(blob),im=new I
 async function phSave(){S.listes.photos=phFix(S.listes.photos);await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}
 
 /* Carte « 📷 Photos » en haut du dossier client */
-function phCard(k){const L=phDirs(k),n=L.reduce((s,d)=>s+d.ids.length,0);
-  return `<div class="fgrid">${ftile("Photos",L.length?`${L.length} dossier${L.length>1?"s":""} · ${n} photo${n>1?"s":""}`:"Créer un dossier photos","phOpen(null)")}</div>`}
+function phCard(k){const L=phDirs(k);
+  return `<div class="fgrid">${ftile("Photos",plural(L.length,"élément"),"phOpen(null)")}</div>`}
 const phOpen=a=>{S.ph={k:S.client,a};renderHome();window.scrollTo(0,0)};
 function phView(nom){
   const k=S.ph.k,L=phDirs(k);if(S.ph.a!=null&&!L[S.ph.a])S.ph.a=null;
   if(S.ph.a==null)return `<div class="dh"><button onclick="openClient(S.client)">‹ ${esc(nom)}</button><h2>Photos</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="phnew" placeholder="Nouveau dossier (ex. Armoire TGBT)" onkeydown="if(event.key==='Enter')phAdd()"><button class="p" onclick="phAdd()">Créer</button></div>`
-    +(L.length?'<div class="fgrid">'+L.map((d,i)=>ftile(esc(d.n),`${d.ids.length} photo${d.ids.length>1?"s":""}`,`phOpen(${i})`)).join("")+'</div>'
+    +(L.length?'<div class="fgrid">'+L.map((d,i)=>ftile(esc(d.n),plural(d.ids.length,"élément"),`phOpen(${i})`)).join("")+'</div>'
       :'<div class="empty">Aucun dossier photos pour ce client.<br>Écris un nom ci-dessus et touche « Créer ».</div>');
   const i=S.ph.a,d=L[i];
   return `<div class="dh"><button onclick="phOpen(null)">‹ Photos</button><h2>${esc(d.n)}</h2></div>
