@@ -33,7 +33,6 @@ const frows=s=>(s.rows||[]).filter(r=>colsOf(s).some(([k])=>String(r[k]||"").tri
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
 const MODELES={
-  vierge:{nom:"Feuille vierge",cat:"",sections:[]},
   depannage:{nom:"Procédure de dépannage",cat:"Dépannage",diag:1,sections:[["form","Référence","fhd"],["form","Défaut","defaut"],["texte","Causes probables (de la plus fréquente à la plus rare)"],["etapes","Déroulé du dépannage (lier les procédures de contrôle)"],["texte","Cause trouvée et solution"],["texte","Vérification finale"],["photos","Photos"]]},
   procedure:{nom:"Procédure de contrôle",cat:"Procédures",sections:[["texte","Commentaire"],["photos","Photos"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
@@ -46,10 +45,10 @@ const MODELES={
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 /* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={vierge:"📄",depannage:"🔧",pas:"🔎",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
+const TICO={depannage:"🔧",pas:"🔎",mise:"⚡",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button>${k==="vierge"?"":`<button class="ex" onclick="exPdfK('${k}')" aria-label="Voir un exemple">👁 Exemple</button>`}</div>`).join("");tplThumbs()}
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button><button class="ex" onclick="exPdfK('${k}')" aria-label="Voir un exemple">👁 Exemple</button></div>`).join("");tplThumbs()}
 let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;

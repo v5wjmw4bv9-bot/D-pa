@@ -59,7 +59,7 @@ const on = id => pg.evaluate(i => document.getElementById(i).classList.contains(
 
 // PDF de tous les modèles
 const pdfs = await pg.evaluate(async () => { const out = [];
-  for (const k of Object.keys(MODELES)) for (const kind of ["vide", "exemple"]) { if (kind === "exemple" && k === "vierge") continue;
+  for (const k of Object.keys(MODELES)) for (const kind of ["vide", "exemple"]) {
     try { PREF = kind === "vide" ? modelOf(k) : exOf(k); CAP = []; await toPdf(); out.push([k + "/" + kind, CAP.length ? "" : "pas de PDF"]) }
     catch (e) { out.push([k + "/" + kind, e.message]) } finally { CAP = null; PREF = null } }
   return out });
@@ -247,6 +247,20 @@ const nm = await pg.evaluate(() => { const r = [], e = modelOf("essai"); e.secti
   const p = modelOf("pv"); p.sections.find(s => s.form === "pv").data = { repere: "GE-1 et GE-2" }; r.push(pdfName(p));
   r.push(pdfName(modelOf("presence"))); r.push(pdfName({ titre: "Test TGBT : 2/3", sections: [] })); return r.join("|") });
 ok(nm === "GE-2 essai sur banc de charge.pdf|GE-1 et GE-2 procès verbal de réception d’installation.pdf|feuille de présence.pdf|test TGBT 2 3.pdf", "nom des PDF (" + nm + ")");
+
+// Dossiers photos du client : création, ajout (photo allégée 1600 px), gardés après rechargement et nettoyage, enregistrement en ZIP
+const pa = await pg.evaluate(async () => { const r = [], f = modelOf("presence"); f.sections.find(s => s.form === "pres").data.client = "Client Photos"; await DB.put("fiches", f); await load();
+  openClient("client photos"); r.push(!!document.querySelector(`#list [onclick="phOpen(null)"]`)); phOpen(null);
+  $("#phnew").value = "Armoire TGBT"; await phAdd(); r.push(S.ph.a === 0);
+  const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; cv.getContext("2d").fillRect(0, 0, 10, 10);
+  const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9));
+  await phFiles({ target: { files: [new File([blob], "a.jpg", { type: "image/jpeg" })], value: "" } });
+  await load(); await cleanup(); const ids = phDirs("client photos")[0].ids, rec = ids.length && await DB.get("fichiers", ids[0]);
+  const im = rec && await createImageBitmap(rec.blob); r.push(ids.length, im && im.width);
+  const z = await clientPhotoEntries("client photos", clientFiches("client photos"), "Photos Client Photos/"); r.push(z.map(x => x.n).join(","));
+  const del = document.querySelector('#list .dh + .row button.d'); await phDel(del); await phDel(del); r.push(phDirs("client photos").length, !!(await DB.get("fichiers", ids[0])));
+  await DB.del("fiches", f.id); await load(); S.client = null; S.ph = null; renderHome(); return r.join("|") });
+ok(pa === "true|true|1|1600|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false", "dossiers photos du client (" + pa + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

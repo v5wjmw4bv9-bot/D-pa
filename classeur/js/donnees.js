@@ -24,7 +24,7 @@ function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return nu
 async function load(){
   S.fiches=(await DB.all("fiches")).map(fixFiche).filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
-  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};
+  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};S.listes.photos=phFix(L.photos);
   for(const k of ["nature","automate","moteur","dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
     S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
@@ -36,6 +36,7 @@ const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`
 async function cleanup(){
   const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&fixFiche(d.v)}catch(e){}
   S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
+  phIds().forEach(id=>used.add(id));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
 async function setDirty(v){S.dirty=v;S.snooze=false;try{await DB.put("meta",{k:"dirty",v});await DB.put("meta",{k:"snooze",v:false})}catch(e){}banner()}
@@ -94,7 +95,7 @@ async function allPdfs(){
       try{await toPdf()}catch(e){}
       const b=CAP[0];CAP=null;if(!b)continue;
       const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f),dirs=[];
-      const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(c.charAt(0).toUpperCase()+c.slice(1)));
+      const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(capName(c)));
       if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
       if(!dirs.length)dirs.push("PDF/Autres fiches");
       for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
@@ -111,6 +112,9 @@ async function exportAll(){
     }
     if(window.jspdf){toast("Préparation des PDF…");for(const x of await allPdfs())zf.push(x)}
     else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
+    /* photos allégées de chaque client : PDF/Clients/<client>/Photos/<dossier photos>/ et …/Photos/Fiches/<fiche>/ */
+    {const C={};S.fiches.forEach(f=>{const c=clientOf(f);if(c)(C[norm(c)]=C[norm(c)]||{nom:capName(c),L:[]}).L.push(f)});
+      for(const k in C)for(const x of await clientPhotoEntries(k,C[k].L,"PDF/Clients/"+safeDir(C[k].nom)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
     await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf));await setDirty(false);
@@ -136,21 +140,36 @@ async function clientPdfFiles(k){
   }finally{CAP=null;S.cur=keep;PDFV=enc}
   return out;
 }
+const capName=c=>c.charAt(0).toUpperCase()+c.slice(1);
 async function clSaveOpen(k){
   if(!k)return;
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
   const L=clientFiches(k);if(!L.length){toast("Aucune fiche pour ce client.");return}
-  const nom=clientOf(L[0]),me={k,files:null};CLS=me;
-  $("#clst").textContent="📁 "+nom.charAt(0).toUpperCase()+nom.slice(1);
-  $("#clsm").textContent="Préparation des PDF…";
-  const b=$("#clsb");b.disabled=true;b.textContent="Enregistrer";
+  const nom=capName(clientOf(L[0])),me={k,files:null,photos:null};CLS=me;
+  $("#clst").textContent="📁 "+nom;
+  $("#clsm").textContent="Préparation des PDF…";$("#clsp").textContent="";
+  const b=$("#clsb"),bp=$("#clspb");b.disabled=true;b.textContent="Enregistrer";bp.disabled=true;bp.textContent="📷 Photos allégées";
   openOv("clsave");
   let files=[];try{files=await clientPdfFiles(k)}catch(e){}
   if(CLS!==me)return;
   me.files=files;
-  if(!files.length){$("#clsm").textContent="Aucun PDF n’a pu être créé pour ce client.";return}
-  $("#clsm").textContent=files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.";
-  b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false;
+  $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":"Aucun PDF n’a pu être créé pour ce client.";
+  if(files.length){b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false}
+  $("#clsp").textContent="Préparation des photos allégées…";
+  let ph=[];try{ph=await clientPhotoEntries(k,L,"Photos "+safeDir(nom)+"/")}catch(e){}
+  if(CLS!==me)return;
+  if(!ph.length){$("#clsp").textContent="Aucune photo pour ce client.";return}
+  const z=zip(ph),mo=(z.size/1048576).toLocaleString("fr-FR",{maximumFractionDigits:1});
+  me.photos=new File([z],"Photos "+safeDir(nom)+".zip",{type:"application/zip"});
+  $("#clsp").textContent=ph.length+" photo"+(ph.length>1?"s":"")+" allégée"+(ph.length>1?"s":"")+" ("+mo+" Mo) : tes dossiers photos, et un dossier par fiche. Dans Fichiers, touche le ZIP : il devient le dossier « Photos "+nom+" ».";
+  bp.textContent="📷 Photos allégées ("+ph.length+")";bp.disabled=false;
+}
+async function clPhotosGo(){
+  const f=CLS&&CLS.photos;if(!f)return;
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});clSaveClose();return}}
+  catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
+  const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
+  clSaveClose();
 }
 function clSaveClose(){CLS=null;closeOv("clsave")}
 async function clSaveGo(){

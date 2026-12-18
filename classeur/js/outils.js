@@ -7,6 +7,7 @@
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client
+   photos.js    dossiers photos du client (photos allégées)
    demarrage.js lancement du classeur (toujours en dernier)
    Tous les fichiers partagent les mêmes variables : un nom ne doit être déclaré qu'une fois.
    Modèle de données (schema 6) :
