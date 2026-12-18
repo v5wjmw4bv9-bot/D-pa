@@ -1,6 +1,6 @@
 :root{--bg:#f2f1ee;--card:#fff;--ink:#1d2227;--mut:#66707a;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#15181b;--card:#1f2428;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--boxbg:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--boxbg:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -26,7 +26,7 @@ button.d{color:var(--bad)}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;padding:15px 22px;border-radius:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .ov{display:none;position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
 .ov.on{display:block}
-.box{background:var(--bg);border-radius:12px;padding:16px;max-width:560px;margin:10px auto}
+.box{background:var(--boxbg,var(--bg));border-radius:12px;padding:16px;max-width:560px;margin:10px auto}
 .box h2{margin:0 0 4px}
 label{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:14px 0 5px;font-size:.95rem}
 label button{padding:4px 10px;font-size:.85rem}
@@ -123,7 +123,7 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
-#sheet,#ed .box,#pv .box,#isoproc .box{--bg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
+#sheet,#ed .box,#pv .box,#isoproc .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Fiches dans les listes : carte sobre (blanche en mode clair, gris foncé en mode sombre) avec une fine barre bleue et des étiquettes bleues */
 #list .card:not(.fold){--fc:#fff;background:var(--fc);border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
