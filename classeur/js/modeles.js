@@ -48,7 +48,7 @@ const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],file
 const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button><button class="ex" onclick="exPdfK('${k}')" aria-label="Voir un exemple">👁 Exemple</button></div>`).join("");tplThumbs()}
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("");tplThumbs()}
 let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
@@ -119,8 +119,6 @@ function exOf(k){
   if(!f.titre)f.titre=EXN+(MODELES[k].titre||MODELES[k].nom);
   else if(!f.titre.startsWith(EXN))f.titre=EXN+f.titre;
   return f}
-/* Bouton « Exemple » : ouvre directement le PDF de l'exemple (rien n'est enregistré) */
-async function exPdfK(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=exOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
 async function demo(){
   const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
   f.sections[0].texte="Ceci est une fiche d’exemple, entièrement fictive. Elle ne contient aucune information technique.";
