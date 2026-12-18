@@ -142,3 +142,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .sst input.stt{margin-top:6px;font-weight:600}
 .ssub{border-left:3px solid var(--line);padding-left:10px;margin:12px 0 0 4px}
 .pst{margin-top:10px}
+/* Nouvelle fiche : cases des modèles plus compactes (Gio) */
+#tplbtns .acts{margin-top:8px}#tplbtns .th{flex:0 0 48px;min-height:48px;font-size:20px}#tplbtns .th img{max-height:44px}#tplbtns .nm{padding:8px 10px;font-size:.95rem;min-height:0}
