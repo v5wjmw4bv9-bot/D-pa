@@ -309,12 +309,11 @@ async function toPdf(){
   /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
   const SZ={p:[50,40],n:[80,60],g:[120,90]};
   const pic=async x=>{const P=await prep(x);if(!P)return;if(x.sz==="tg")return picTG(P);const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay);let [mw,mh]=SZ[x.sz]||SZ.n;
-    /* fiche simple : la même taille partout (choix de Gio) : chaque photo dans un cadre de 10 × 7,5 cm, centrée, jamais réduite */
-    const FS=x.sz==="s";if(FS){mw=100;mh=75}
-    const k=Math.min(mw/m.w,mh/m.h),w=FS?mw:m.w*k,h=FS?mh:m.h*k,ox=FS?(mw-m.w*k)/2:0,oy=FS?(mh-m.h*k)/2:0;need(h+4);
-    if(FS){doc.setFillColor(245,245,245);doc.setDrawColor(210);doc.setLineWidth(.2);doc.rect(M,y,w,h,"FD");doc.setDrawColor(0)}doc.addImage(d,"JPEG",M+ox,y+oy,m.w*k,m.h*k);
+    /* fiche simple : la même taille partout (choix de Gio) : chaque photo tient dans 10 × 7,5 cm, sans cadre, jamais réduite */
+    if(x.sz==="s"){mw=100;mh=75}
+    const k=Math.min(mw/m.w,mh/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;red();
-      labs.forEach(l=>{const px=M+ox+l.ax*k+1.5,py=y+oy+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
+      labs.forEach(l=>{const px=M+l.ax*k+1.5,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
         arrow(tx-2,ty,px,py);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});unred()}
     y+=h+5};
   /* Hauteur approximative de la première photo d'une étape : le titre de l'étape ne reste pas seul en bas de page */
