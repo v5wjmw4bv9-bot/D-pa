@@ -32,7 +32,7 @@ async function addList(k){
   }
   adding=null;edHtml();toast("Ajouté à la liste.");
 }
-function editSheet(){E=JSON.parse(JSON.stringify(cur()));edOpen()}
+function editSheet(){E=JSON.parse(JSON.stringify(cur()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
 const fld=(i,k)=>`data-s="${i}" data-k="${k}" oninput="ein(this)"`;
 const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="c"?`<select ${a} onchange="ein(this)">${["","Conforme","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="mm"?`<div class="ph3">${[0,1].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" data-j2="1" placeholder="${n?"max":"min"}" value="${esc(String(v||"").split("/")[n]?.trim()||"")}" oninput="numIn(this)">`).join("")}</div>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)">`:kd==="ph"?`<div class="ph3">${[0,1,2].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" placeholder="L${n+1}" value="${esc(String(v||"").split("/")[n]||"")}" oninput="numIn(this)">`).join("")}</div>`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}">`;
 /* Fonction du stagiaire : menu déroulant + « Autre » en texte libre */
@@ -96,11 +96,23 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   <div class="eqs">${EQUIP.map(([k,l])=>selHtml(k,l)).join("")}</div>
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <textarea data-s="${i}" data-j="${j}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t)}</textarea>
-    ${it.files.map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},${j},this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i></div></div></div>`).join("")}
+    ${it.files.map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},${j},this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},${j})">×</b><i onclick="annOpen(${i},${k},${j})">✎</i>${szSimple(f,`${i},${k},${j}`)}</div></div></div>`).join("")}
     <div class="row ph2"><button class="p" onclick="camGo(${i},${j})">📷 Photo</button><button onclick="galGo(${i},${j})">🖼 Galerie</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>`}
 /* 📷 ouvre directement l'appareil photo ; 🖼 choisit dans les photos (qualité normale, sans question) */
+/* Taille dans le PDF de la fiche simple : Grand (par défaut) ou Très grand (toute la largeur, ex. un schéma) */
+const szSimple=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value==='tg'?'tg':'n')"><option value="g">Grand</option><option value="tg"${x.sz==="tg"?" selected":""}>Très grand</option></select>`;
 function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
+/* Ancienne procédure (rubriques Texte / Photos / Étapes simples) → nouvelle fiche en étapes, sans rien perdre :
+   chaque rubrique devient une étape (titre de la rubrique s'il n'est pas générique, texte, photos avec leurs dessins).
+   Fait à l'ouverture de « Modifier » ; rien n'est enregistré avant « Enregistrer » : « Retour » annule. */
+const GENT=["commentaire","texte","photos","photos et schemas","etapes","etapes numerotees"];
+const toSimpleOk=e=>!e.simple&&!e.noEquip&&["Procédures","Dépannage"].includes(e.categorie)&&e.sections.every(s=>["texte","photos","etapes"].includes(s.type)&&!s.pap&&s.items.every(it=>!["c","m","sok","snok","proc","wl","wt","ck","cv"].some(k=>it[k])));
+function toSimple(){if(!toSimpleOk(E))return;const st=newSection("etapes","Étapes"),fix=x=>Object.assign({},x);
+  E.sections.forEach(s=>{const ti=String(s.titre||"").trim(),txt=[GENT.includes(norm(ti))?"":ti,String(s.texte||"").trim()].filter(Boolean).join("\n");
+    if(s.type==="etapes"){if(txt)st.items.push({t:txt,files:[]});s.items.forEach(it=>st.items.push({t:it.t||"",files:(it.files||[]).map(fix)}));if(s.files.length)st.items.push({t:"",files:s.files.map(fix)})}
+    else if(txt||s.files.length)st.items.push({t:txt,files:s.files.map(fix)})});
+  if(!st.items.length)st.items.push({t:"",files:[]});E.sections=[st];E.simple=true}
 function camGo(i,j){PICK={i,j,q:0};$("#cam").click()}
 function galGo(i,j){PICK={i,j,q:0};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 function edHtml(){

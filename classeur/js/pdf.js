@@ -319,7 +319,7 @@ async function toPdf(){
   /* Plusieurs photos de suite : les petites et normales côte à côte (jusqu'à 3), les grandes et très grandes chacune sur sa ligne */
   /* Fiche simple : une photo seule en grand ; plusieurs photos 2 par ligne, en grand aussi */
   SZ.s=[120,110];
-  const pics=async list=>{list=list.filter(Boolean);if(f.simple){for(const x of list){if(String(x.cap||"").trim()){need(40);para(x.cap,10.5,true,1.5)}await pic(Object.assign({},x,{sz:"s"}))}return}/* une photo par ligne, en grand, texte au-dessus (choix de Gio) */let run=[];
+  const pics=async list=>{list=list.filter(Boolean);if(f.simple){for(const x of list){if(String(x.cap||"").trim()){need(40);para(x.cap,10.5,true,1.5)}await pic(Object.assign({},x,{sz:x.sz==="tg"?"tg":"s"}))}return}/* une photo par ligne, en grand, texte au-dessus (choix de Gio) */let run=[];
     const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
     for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
   const grp=async(list,per=3,MH2)=>{
@@ -376,7 +376,7 @@ async function toPdf(){
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
       else if(f.simple){/* Fiche simple : « Étape N » en gras, puis le texte, puis les photos en grand */
-        const fh=await firstH(it.files.length?[Object.assign({},it.files[0],{sz:"s"})]:[]);doc.setFont("helvetica","normal");doc.setFontSize(11);const th=String(it.t||"").trim()?doc.splitTextToSize(String(it.t).replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(fh+th+14,PB-M));y+=i?4:0;para("Étape "+(i+1),12.5,true,1);/* titre, texte et 1re photo restent ensemble */if(String(it.t||"").trim())para(it.t,11,false,2.5)}
+        const fh=await firstH(it.files.length?[Object.assign({},it.files[0],{sz:it.files[0].sz==="tg"?"tg":"s"})]:[]);doc.setFont("helvetica","normal");doc.setFontSize(11);const th=String(it.t||"").trim()?doc.splitTextToSize(String(it.t).replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(fh+th+14,PB-M));y+=i?4:0;para("Étape "+(i+1),12.5,true,1);/* titre, texte et 1re photo restent ensemble */if(String(it.t||"").trim())para(it.t,11,false,2.5)}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
         const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
         doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});

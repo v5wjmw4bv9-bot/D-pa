@@ -141,6 +141,16 @@ const dep = await pg.evaluate(async () => {
   return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
 ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
 
+// Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
+const cvt = await pg.evaluate(() => {
+  const f = modelOf("procedure"); delete f.simple; f.titre = "Ancienne"; const a = newSection("texte", "Commentaire"); a.texte = "Shémas génératrice"; a.files = [{ fid: "x1", rid: "x1", shapes: [{ t: "c", x: 1, y: 1, r: 5, c: "Rotor" }] }];
+  const p = newSection("photos", "Photos"); p.files = [{ fid: "x2", rid: "x2", shapes: [], sz: "tg" }]; const t = newSection("texte", "Sécurité"); t.texte = "Consigner"; f.sections = [a, p, t, newSection("photos", "Photos")];
+  S.fiches.push(f); S.cur = f.id; editSheet(); const st = E.sections[0];
+  const r = { simple: E.simple, n: E.sections.length, steps: st.items.map(i => i.t + ":" + i.files.length).join("|"), shape: st.items[0].files[0].shapes[0].c, ui: !!document.querySelector("#edbody .sst"), tg: st.items[1].files[0].sz, saved: !cur().simple };
+  closeOv("ed"); edOn = false; S.fiches = S.fiches.filter(x => x !== f);
+  E = modelOf("depannage"); delete E.simple; E.sections = [newSection("form", "Défaut", "defaut")]; r.keepOld = !toSimpleOk(E); E = null; return r });
+ok(cvt.simple && cvt.n === 1 && cvt.steps === "Shémas génératrice:1|:1|Sécurité\nConsigner:0" && cvt.shape === "Rotor" && cvt.ui && cvt.tg === "tg" && cvt.saved && cvt.keepOld, "ancienne procédure ouverte au nouveau format sans rien perdre (" + JSON.stringify(cvt) + ")");
+
 // Anciens dossiers automatiques (Moteur, Cuve gasoil…) : retirés une seule fois, seulement s'ils sont vides
 const oc = await pg.evaluate(async () => {
   const keep = S.listes.dossier.slice(); S.listes.dossier.push("Moteur", "Cuve gasoil"); const f = modelOf("procedure"); f.titre = "Dans Moteur"; f.dossier = "Moteur"; S.fiches.push(f);
@@ -197,6 +207,8 @@ ok(await on("ed") && (await pg.evaluate(() => document.querySelector("#ed .acts 
 await pg.evaluate(() => edCancel(document.querySelector("#ed .acts button"))); await wait(300);
 ok(!(await on("ed")) && (await pg.evaluate(id => S.fiches.find(f => f.id === id).titre, ph.id)) === "Test procédure", "les modifications effacées ne sont pas gardées");
 await pg.evaluate(() => pvEdit()); await wait(200);
+await pg.evaluate(async () => { await edSave() }); await wait(300); /* 1er enregistrement : l'ancienne fiche passe au nouveau format (vrai changement) */
+await pg.evaluate(async () => { S.dirty = false; await setDirty(false); pvEdit() }); await wait(200);
 await pg.evaluate(async () => { await edSave() }); await wait(300);
 ok(await pg.evaluate(() => !S.dirty), "enregistrer sans rien changer : pas de bandeau Exporter");
 await pg.evaluate(() => pvEdit()); await wait(200);
