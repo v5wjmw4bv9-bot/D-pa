@@ -119,7 +119,7 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .fold.fi.tgt{outline:2px solid var(--acc);outline-offset:0;background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .fold.fi.drag{background:var(--card);box-shadow:0 8px 22px rgba(0,0,0,.25)}
 .dh{flex-wrap:wrap;margin-bottom:10px}.dh h2{order:2;flex-basis:100%;font-size:1.7rem;font-weight:800;letter-spacing:-.01em;margin-top:2px}
-.dh button{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}.dh button+button{margin-left:auto}
+.dh button{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}.dh h2~button{margin-left:auto;order:1}
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
