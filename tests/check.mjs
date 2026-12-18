@@ -203,6 +203,16 @@ const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = 
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
 ok(dark === "rgb(0, 122, 255)|rgb(255, 255, 255)|rgb(242, 241, 238)", "mode sombre : fiches en bleu dans les listes, fenêtre de la fiche claire (" + dark + ")");
 
+// Appui long sur une fiche : menu Partager (PDF prêt) / Supprimer (deux touchers)
+const lp = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Fiche à supprimer"; await DB.put("fiches", f); await load(); S.auto = null; S.pd = null; S.client = null; S.q = "supprimer"; renderHome();
+  const c = document.querySelector(`#list [data-fid="${f.id}"]`); c.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+  for (let i = 0; i < 30 && document.getElementById("fmsh").disabled; i++) await new Promise(z => setTimeout(z, 100));
+  const r = { open: document.getElementById("fmenu").classList.contains("on"), share: !document.getElementById("fmsh").disabled && !!(FM && FM.file && /\.pdf$/.test(FM.file.name)) };
+  const b = document.getElementById("fmdel"); await fmDel(b); r.still = S.fiches.some(x => x.id === f.id); await fmDel(b);
+  r.gone = !S.fiches.some(x => x.id === f.id) && !document.getElementById("fmenu").classList.contains("on"); S.q = ""; renderHome(); return r });
+ok(lp.open && lp.share, "appui long sur une fiche : menu avec « Partager le PDF »");
+ok(lp.still && lp.gone, "« Supprimer » demande un 2e toucher puis supprime la fiche");
+
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
   const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; const c = cv.getContext("2d");

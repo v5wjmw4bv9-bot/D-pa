@@ -171,7 +171,36 @@ const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick
 const openAuto=i=>{S.ph=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.ph=null;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.ph=null;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
-const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" onclick="openFromList('${esc(f.id)}')"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}<span class="mut">${new Date(f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+/* Appui long sur une fiche d'une liste : menu « Partager » (le PDF, par le partage de l'iPhone) et « Supprimer » (avec confirmation).
+   Le PDF est préparé dès l'ouverture du menu : Safari n'autorise le partage que juste après un toucher. */
+let FM=null,fmArm=false;
+async function fmOpen(id){const f=S.fiches.find(x=>same(x.id,id));if(!f)return;const me={id:f.id,file:null};FM=me;
+  $("#fmt").textContent=geOf(f)?geOf(f)+" · "+f.titre:f.titre;const sh=$("#fmsh"),dl_=$("#fmdel");sh.disabled=true;sh.textContent="Préparation du PDF…";dl_.textContent="Supprimer la fiche";fmArm=false;openOv("fmenu");
+  const keep=S.cur,enc=PDFV;PDFV=false;let b=null;
+  try{CAP=[];S.cur=f.id;await toPdf();b=CAP[0]}catch(e){}finally{CAP=null;S.cur=keep;PDFV=enc}
+  if(FM!==me)return;
+  if(b){me.file=new File([b],pdfName(f),{type:"application/pdf"});sh.textContent="Partager le PDF";sh.disabled=false}else sh.textContent="PDF indisponible (hors connexion ?)"}
+function fmClose(){FM=null;closeOv("fmenu")}
+async function fmShare(){const f=FM&&FM.file;if(!f)return;
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});fmClose();return}}
+  catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
+  await dl(f.name,f);fmClose()}
+async function fmDel(btn){if(!FM)return;
+  if(!fmArm){fmArm=true;btn.textContent="Toucher encore pour confirmer";setTimeout(()=>{if(fmArm){fmArm=false;btn.textContent="Supprimer la fiche"}},4000);return}
+  fmArm=false;const id=FM.id;fmClose();
+  try{await DB.del("fiches",id);await load();await cleanup();await setDirty(true);renderHome();toast("Fiche supprimée.")}catch(e){toast("Échec de la suppression.")}}
+(()=>{let t=null,x=0,y=0,fired=false;
+  const card=e=>e.target.closest&&e.target.closest("#list [data-fid]");
+  document.addEventListener("touchstart",e=>{fired=false;const c=card(e);if(!c)return;const p=e.touches[0];x=p.clientX;y=p.clientY;clearTimeout(t);
+    t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);fmOpen(c.dataset.fid)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!t)return;const p=e.touches[0];if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10){clearTimeout(t);t=null}},{passive:true});
+  const end=()=>{clearTimeout(t);t=null};document.addEventListener("touchend",end);document.addEventListener("touchcancel",end);
+  /* le relâchement après l'appui long n'ouvre pas la fiche */
+  document.addEventListener("click",e=>{if(fired&&card(e)){fired=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  /* ordinateur : clic droit */
+  document.addEventListener("contextmenu",e=>{const c=card(e);if(!c)return;e.preventDefault();if(!fired)fmOpen(c.dataset.fid)});
+})();
 /* Dossiers personnels : créés par l'utilisateur, une fiche peut être rangée dans un dossier (champ « dossier ») */
 async function dirsSave(){await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);renderHome()}
 async function dirHere(k){

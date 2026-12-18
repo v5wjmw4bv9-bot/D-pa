@@ -130,3 +130,4 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #list .card:not(.fold) .tag{color:#fff;border-color:rgba(255,255,255,.55)}
 #list .card:not(.fold) .mut,#list .card:not(.fold) .sub{color:rgba(255,255,255,.85)}
 #list .card:not(.fold) .okb{background:#fff;color:#15803d}
+#list [data-fid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#fmenu{z-index:38}#fmt{font-size:1.1rem;margin-bottom:6px}
