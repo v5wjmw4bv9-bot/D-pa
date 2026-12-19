@@ -18,7 +18,8 @@ function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return nu
   f.sections=arr(f.sections).filter(s=>s&&typeof s==="object");
   f.sections.forEach(s=>{if(!s.id)s.id=uid();if(!TYPES[s.type])s.type="texte";if(s.titre==null)s.titre="";if(!s.data||typeof s.data!=="object")s.data={};
     s.rows=arr(s.rows).filter(r=>r&&typeof r==="object");s.files=arr(s.files).filter(x=>x&&x.fid);
-    s.items=arr(s.items).filter(it=>it&&typeof it==="object");s.items.forEach(it=>{if(it.t==null)it.t="";it.files=arr(it.files).filter(x=>x&&x.fid)});
+    s.items=arr(s.items).filter(it=>it&&typeof it==="object");s.items.forEach(it=>{if(it.t==null)it.t="";it.files=arr(it.files).filter(x=>x&&x.fid);
+      if(it.subs!=null){it.subs=arr(it.subs).filter(u=>u&&typeof u==="object");it.subs.forEach(u=>{if(u.t==null)u.t="";u.files=arr(u.files).filter(x=>x&&x.fid)})}});
     s.rows.forEach(r=>{if(r.files)r.files=arr(r.files).filter(x=>x&&x.fid)})});
   return f}
 async function load(){
@@ -37,9 +38,11 @@ const EQUIP=[["automate","Automate"],["generatrice","Génératrice"],["moteur","
 const eqVals=(f,k)=>String((f&&f[k])||"").split(",").map(v=>v.trim()).filter(Boolean);
 const eqTags=f=>[f.nature].concat(EQUIP.map(([k,l])=>f[k]&&l+" : "+f[k])).filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
+/* Toutes les photos et documents d'une rubrique : rubrique, étapes, sous-étapes (1.1, 1.2…) et lignes de tableau */
+const secFiles=s=>s.files.concat(...s.items.flatMap(it=>[it.files||[]].concat((it.subs||[]).map(u=>u.files||[]))),...(s.rows||[]).map(r=>r.files||[]));
 async function cleanup(){
   const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&fixFiche(d.v)}catch(e){}
-  S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[])).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
+  S.fiches.concat(dr?[dr]:[]).forEach(f=>f.sections.forEach(s=>secFiles(s).forEach(x=>{used.add(x.fid);used.add(x.rid)})));
   phIds().forEach(id=>used.add(id));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }

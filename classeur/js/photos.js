@@ -69,7 +69,7 @@ async function phFiles(e){
 
 /* Pour « Enregistrer » (dossier client) et l'export : les dossiers photos tels quels,
    puis les photos des fiches (annotées comprises), allégées de la même façon, un dossier par fiche. */
-const fichePhotos=f=>f.sections.filter(s=>s.type!=="docs").flatMap(s=>s.files.concat(...s.items.map(it=>it.files),...(s.rows||[]).map(r=>r.files||[]))).filter(x=>x&&x.rid);
+const fichePhotos=f=>f.sections.filter(s=>s.type!=="docs").flatMap(secFiles).filter(x=>x&&x.rid);
 async function clientPhotoEntries(k,L,pre){
   const out=[],used=new Set(),uniq=b=>{let n=b,i=2;while(used.has(n.toLowerCase()))n=b+" ("+(i++)+")";used.add(n.toLowerCase());return n};
   for(const d of phDirs(k)){const dr=uniq(pre+safeDir(d.n));let n=0;

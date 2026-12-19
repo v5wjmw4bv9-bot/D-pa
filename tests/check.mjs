@@ -403,6 +403,17 @@ const anc = await pg.evaluate(async () => {
   openAuto(1); openEq("automate"); r.push(/APM 802/.test($("#list").innerText));
   for (const f of F) await DB.del("fiches", String(f.id)); await load(); goUp("a:Dépannage"); return r.join("|") });
 ok(anc === "1|1|1|1|360-430-Conforme|true", "anciennes fiches : ouverture, modification et PDF (" + anc + ")");
+// Photos des sous-étapes (1.1, 1.2…) : gardées par le ménage des fichiers, copiées par « Dupliquer »
+const sub = await pg.evaluate(async () => {
+  const fid = uid(); await DB.put("fichiers", { id: fid, name: "photo.jpg", type: "image/jpeg", blob: new Blob(["x"], { type: "image/jpeg" }) });
+  const f = modelOf("procedure"); f.titre = "Test sous-étape photo"; f.sections[0].items = [{ t: "a", files: [], subs: [{ t: "sous", files: [{ fid, rid: fid, shapes: [] }] }] }];
+  await DB.put("fiches", f); await load(); await cleanup(); const kept = !!(await DB.get("fichiers", fid));
+  S.cur = f.id; await dupSheet(); closeOv("ed"); const c = S.fiches.find(x => x.titre === "Test sous-étape photo (copie)"), cf = c && c.sections[0].items[0].subs[0].files[0];
+  const copied = !!(cf && cf.fid !== fid && await DB.get("fichiers", cf.fid));
+  for (const x of [f, c]) if (x) await DB.del("fiches", x.id); await load(); await cleanup(); renderHome();
+  return kept + "|" + copied;
+});
+ok(sub === "true|true", "photos des sous-étapes gardées et copiées par Dupliquer (" + sub + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
