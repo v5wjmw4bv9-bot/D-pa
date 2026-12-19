@@ -15,7 +15,8 @@ function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.tit
 function edBack(){if(!(E&&JSON.stringify(E)!==E0)){edCancel();return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
-async function edDup(){if(!E)return;S.cur=E.id;dropDraft();closeOv("ed");await dupSheet()}
+/* la copie reprend ce qui est à l'écran (même pas encore enregistré) */
+async function edDup(){if(!E)return;const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
@@ -131,7 +132,7 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   ${adding==="__eq"?`<div class="row" style="margin-top:6px"><input id="neweq" placeholder="Ex : Inverseur, Batterie, Disjoncteur…" onkeydown="if(event.key==='Enter')eqNewOk()"><button class="p" onclick="eqNewOk()">Ajouter</button></div>`:`<div class="acts"><button onclick="showAdd('__eq')">+ Autre équipement</button></div>`}
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
-    ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (bouton 📘 en haut de la fiche ouverte) */}
+    ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (« Procédure : X » à côté de l'étape dans le PDF) */}
     ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}</div>`).join("")}
     <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>
@@ -143,17 +144,19 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
    Les photos déjà là restent : étape N garde les photos de l'ancienne étape N (sous-étapes aussi), le surplus va à la dernière étape. */
 function parseSteps(txt){const R=[];let cur=null,su=null;
   String(txt||"").split(/\r?\n/).forEach(l0=>{const l=l0.trim();if(!l)return;
-    const h=l.replace(/^\*+|\*+$/g,"").trim().match(/^[ÉéEe]tape\s*\d+\s*(?:[–—:-]\s*(.*))?$/);
-    if(h){cur={ti:(h[1]||"").trim(),t:"",files:[],subs:[]};su=null;R.push(cur);return}
-    const m=l.match(/^\d+\.\d+\.?\s+(.*)$/);if(!cur){cur={ti:"",t:"",files:[],subs:[]};R.push(cur)}
-    if(m){su={t:m[1].trim(),files:[]};cur.subs.push(su);return}
+    const h=l.replace(/^\*+|\*+$/g,"").trim().match(/^[ÉéEe]tape\s*(\d+)\s*(?:[–—:-]\s*(.*))?$/);
+    if(h){cur={ti:(h[2]||"").trim(),t:"",files:[],subs:[],n:+h[1]};su=null;R.push(cur);return}
+    if(!cur){cur={ti:"",t:"",files:[],subs:[]};R.push(cur)}
+    /* « 3.1 », « 3.2 »… ne sont des sous-étapes que dans l'étape 3 et dans l'ordre : « 1.5 V environ » reste du texte */
+    const m=l.match(/^(\d+)\.(\d+)\.?\s+(.*)$/);
+    if(m&&+m[1]===(cur.n||R.length)&&+m[2]===cur.subs.length+1){su={t:m[3].trim(),files:[]};cur.subs.push(su);return}
     const o=su||cur;o.t=o.t?o.t+"\n"+l:l});
   return R}
 function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun texte à coller.");return}
   const O=E.sections[i].items;O.forEach((o,k)=>{const n=N[Math.min(k,N.length-1)],same=k<N.length;n.files=n.files.concat(o.files||[]);
     (o.subs||[]).forEach((u,q)=>{if(same&&n.subs[q])n.subs[q].files=n.subs[q].files.concat(u.files||[]);else n.files=n.files.concat(u.files||[])})});
-  N.forEach(n=>{if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
-/* Texte + photos (avec texte au-dessus) + boutons 📷 / 🖼 : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
+  N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
+/* Texte + photos (avec texte au-dessus) + bouton « Ajouter une photo » : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
     ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div></div>`).join("")}
     <div class="row ph2"><button class="p" onclick="galGo(${i},'${m}')">Ajouter une photo</button></div>`;
@@ -161,7 +164,6 @@ const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninpu
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
 const delSub=(i,j,n)=>{E.sections[i].items[j].subs.splice(n,1);edHtml()};
-/* 📷 ouvre directement l'appareil photo ; 🖼 choisit dans les photos (qualité normale, sans question) */
 function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
 /* Ancienne procédure (rubriques Texte / Photos / Étapes simples) → nouvelle fiche en étapes, sans rien perdre :
    chaque rubrique devient une étape (titre de la rubrique s'il n'est pas générique, texte, photos avec leurs dessins).
@@ -209,7 +211,7 @@ function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="ti
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{E.sections.splice(i,1);edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
-const addItem=i=>{const s=E.sections[i],it=s.pap?papItem():{t:"",files:[]};if(s.diag&&!s.pap)it.b=1;s.items.push(it);edHtml()};
+const addItem=i=>{const s=E.sections[i];s.items.push(s.pap?papItem():{t:"",files:[]});edHtml()};
 const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
 const delFile=(i,j,m)=>{(m==null?E.sections[i].files:itemOf(i,m).files).splice(j,1);edHtml()};
 /* Taille d'une photo dans le PDF : p = petit (5 cm), n = normal (8 cm, par défaut), g = grand (12 cm), tg = très grand (toute la largeur) */

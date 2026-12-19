@@ -168,6 +168,11 @@ const pst = await pg.evaluate(() => {
   const I = E.sections[0].items, r = I.map(x => (x.ti || "") + "|" + x.t + "|" + x.files.length + "|" + (x.subs || []).map(u => u.t).join("/")).join(" # "); E = null; return r });
 ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjoncteur.\n– Retirer la barrette.|0| # Stator||1|Réglage : 500 V DC/Branchement : pince rouge sur U/Action : plus de 10 MΩ", "coller un texte : étapes, titres, sous-étapes, photos gardées (" + JSON.stringify(pst) + ")");
 
+// Coller un texte : « 1.5 V » au début d'une ligne reste du texte (seuls 1.1, 1.2… dans l'étape 1 sont des sous-étapes)
+const pst2 = await pg.evaluate(() => { const R = parseSteps("Étape 1 – Mesurer\nRégler à\n1.5 V environ\n1.1 Couper\n1.2 Remettre\nÉtape 2\n2.1 Brancher");
+  return R.map(x => x.t + "|" + x.subs.map(u => u.t).join("/")).join(" # ") });
+ok(pst2 === "Régler à\n1.5 V environ|Couper/Remettre # |Brancher", "coller un texte : un nombre comme 1.5 V n'est pas pris pour une sous-étape (" + JSON.stringify(pst2) + ")");
+
 // Fiche « Génératrice : Tous » sans aucun modèle : le dossier Génératrice se crée et la fiche est dedans (pas dans « Autres fiches »)
 const tous = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre = "Iso Tous"; f.generatrice = "Tous"; S.fiches.push(f); S.q = ""; openAuto(0);
   const t = document.querySelector('#list .fold[data-eqf="generatrice"]'), out = [...document.querySelectorAll("#list .card:not(.fold) h2")].some(x => x.textContent === "Iso Tous");
@@ -265,6 +270,13 @@ const rz = await pg.evaluate(async () => {
   await DB.del("fiches", "z1"); await load(); return { before, after, ok2 } });
 ok(rz.before > 0 && rz.after === rz.before, "restauration ZIP qui échoue : rien n'est effacé (" + rz.after + "/" + rz.before + " fiches)");
 ok(rz.ok2, "restauration ZIP normale");
+// « Ajouter des fiches » avec une sauvegarde ZIP : refusé, rien n'est effacé
+const az = await pg.evaluate(async () => {
+  const before = (await DB.all("fiches")).length, enc = new TextEncoder();
+  const z = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ app: "classeur-depannage", schema: 6, fiches: [{ id: "z2", titre: "Z2", sections: [] }], manifest: [], listes: {} })) }]);
+  IMPADD = true; await importFile({ target: { files: [new File([z], "s.zip")], value: "" } });
+  return { before, after: (await DB.all("fiches")).length, z2: !!(await DB.get("fiches", "z2")), reset: IMPADD === false } });
+ok(az.after === az.before && !az.z2 && az.reset, "« Ajouter des fiches » avec un ZIP : refusé, le classeur n'est pas remplacé (" + JSON.stringify(az) + ")");
 
 // Ouvrir une fiche => PDF, Modifier, Retour sans modification, Retour avec modification, Enregistrer
 await pg.evaluate(async () => { await setDirty(false) });
@@ -458,6 +470,15 @@ const sub = await pg.evaluate(async () => {
   return kept + "|" + copied;
 });
 ok(sub === "true|true", "photos des sous-étapes gardées et copiées par Dupliquer (" + sub + ")");
+
+// « Dupliquer la fiche » depuis l'écran Modifier : la copie garde ce qui est écrit, même pas encore enregistré
+const dupEd = await pg.evaluate(async () => {
+  const f = modelOf("procedure"); f.titre = "Dup écran"; f.sections[0].items = [{ t: "avant", files: [] }]; await DB.put("fiches", f); await load();
+  E = JSON.parse(JSON.stringify(f)); edOpen(); E.sections[0].items[0].t = "modifié"; await edDup(); closeOv("ed");
+  const c = S.fiches.find(x => x.titre === "Dup écran (copie)"), o = await DB.get("fiches", f.id);
+  for (const x of [f, c]) if (x) await DB.del("fiches", x.id); await dropDraft(); E = null; await load(); renderHome();
+  return (c && c.sections[0].items[0].t) + "|" + o.sections[0].items[0].t + "|" + (PREF === null) });
+ok(dupEd === "modifié|avant|true", "Dupliquer depuis Modifier garde le texte à l'écran (" + dupEd + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

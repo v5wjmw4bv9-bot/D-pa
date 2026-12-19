@@ -273,7 +273,7 @@ function pvDraw(f,K){
 }
 let PLNK=[];
 /* Photos des fiches simples : "B" = à droite du texte, 8 cm (choix de Gio 19/12) ; "" = 10 × 7,5 cm sous le texte ; "A" = 8 × 6 cm sous le texte */
-let PHL="B";const PCW=80;
+const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
   const f=cur();if(!f)return;PLNK=[];
@@ -315,8 +315,6 @@ async function toPdf(){
   /* Taille choisie pour chaque photo : p = petit 5 cm, n = normal 8 cm (par défaut), g = grand 12 cm, tg = très grand (toute la largeur) */
   const SZ={p:[50,40],n:[80,60],g:[120,90]};
   const pic=async x=>{const P=await prep(x);if(!P)return;if(x.sz==="tg")return picTG(P);const {d,m}=P,labs=P.labs.sort((p,q)=>p.ay-q.ay);let [mw,mh]=SZ[x.sz]||SZ.n;
-    /* fiche simple : la même taille partout (choix de Gio) : chaque photo tient dans 10 × 7,5 cm, sans cadre, jamais réduite */
-    if(x.sz==="s"){mw=PHL==="A"?80:100;mh=PHL==="A"?60:75}
     const k=Math.min(mw/m.w,mh/m.h),w=m.w*k,h=m.h*k;need(h+4);doc.addImage(d,"JPEG",M,y,w,h);
     if(labs.length){const tx=M+w+22,tw=TW-w-24;let last=y-10;red();
       labs.forEach(l=>{const px=M+l.ax*k+1.5,py=y+l.ay*k,T=doc.splitTextToSize(String(l.s).replace(/’/g,"'"),tw);let ty=Math.max(py,last+6,y+2);ty=Math.min(ty,y+h);last=ty+(T.length-1)*4.3;
@@ -358,7 +356,7 @@ async function toPdf(){
     const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
-  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F=(it.files||[]).filter(Boolean),B=PHL==="B"&&F.length;if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F=(it.files||[]).filter(Boolean),B=F.length>0;if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
       const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}

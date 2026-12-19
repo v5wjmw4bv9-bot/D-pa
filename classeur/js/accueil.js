@@ -245,7 +245,7 @@ async function dirDel(i,btn){
   dArm=-1;const old=S.listes.dossier[i];if(old==null)return;
   try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;await DB.put("fiches",f)}
     {const P=S.listes.parent||{},up=P["d:"+old]||null;delete P["d:"+old];for(const x in P)if(P[x]==="d:"+old){if(up)P[x]=up;else delete P[x]}}
-    S.listes.dossier.splice(i,1);if(S.pd===old)S.pd=null;
+    S.listes.dossier.splice(i,1);S.listes.ordre=(S.listes.ordre||[]).filter(x=>x!=="d:"+old);if(S.pd===old)S.pd=null;
     await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }

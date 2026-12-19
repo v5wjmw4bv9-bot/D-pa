@@ -217,8 +217,11 @@ async function fromOld(o){
   }
   return f;
 }
+/* true = bouton « Ajouter des fiches » : une sauvegarde ZIP choisie là n'efface jamais le classeur */
+let IMPADD=false;
 async function importFile(e){
-  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const f=e.target.files[0],add=IMPADD;e.target.value="";IMPADD=false;if(!f)return;
+  if(add&&/\.zip$/i.test(f.name)){toast("Ce fichier est une sauvegarde complète : pour la remettre, utilise « Restaurer une sauvegarde ».");return}
   try{
     if(/\.zip$/i.test(f.name)){
       const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
