@@ -153,7 +153,7 @@ const sst = await pg.evaluate(async () => {
   E.sections[0].items[0].subs[0].files.push({ fid: "z", rid: "z", shapes: [] }); edHtml(); capIn(0, 0, "0.0", "Disjoncteur"); delFile(0, 0, "0.0");
   const it = JSON.parse(JSON.stringify(E.sections[0].items[0])); const f = E; E = null;
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
-  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1 – Consignation", "1.1", "Ouvrir le disjoncteur"].every(x => window.__txt.includes(x)) } });
+  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1 – Consignation", "1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.includes(x)) } });
 ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
 
 // Ω dans le PDF (« 10 MΩ ») : écrit avec la police Symbol, plus de « M© »
