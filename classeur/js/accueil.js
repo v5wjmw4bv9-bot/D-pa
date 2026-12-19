@@ -169,8 +169,8 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
 /* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures) */
 const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
 /* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
-const eqGroups=L=>EQUIP.map(([k,l])=>{const V=[...new Set(L.map(f=>String(f[k]||"").trim()).filter(v=>v&&v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
-  return [k,l,V.map(v=>[v,L.filter(f=>f[k]===v||f[k]==="Tous")])]}).filter(x=>x[2].length);
+const eqGroups=L=>EQUIP.map(([k,l])=>{const V=[...new Set(L.flatMap(f=>eqVals(f,k)).filter(v=>v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
+  return [k,l,V.map(v=>[v,L.filter(f=>{const X=eqVals(f,k);return X.includes(v)||X.includes("Tous")})])]}).filter(x=>x[2].length);
 const openEq=(k,v)=>{S.eq=k?[k,v]:null;renderHome();window.scrollTo(0,0)};
 const openAuto=i=>{S.ph=null;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.ph=null;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
@@ -253,7 +253,7 @@ function renderHome(){
       if(g){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(EQUIP.find(x=>x[0]===ek)[1])}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
     const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
-      +buildFD(base,k)+newHere(k)
+      +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
       +G.map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div><div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`).join("")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;

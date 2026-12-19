@@ -27,12 +27,14 @@ async function load(){
   const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};S.listes.photos=phFix(L.photos);
   for(const k of ["nature",...EQUIP.map(x=>x[0]),"dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
-    S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.map(f=>f[k]).filter(v=>v&&v!=="Tous")))];
+    S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.flatMap(f=>eqVals(f,k)).filter(v=>v&&v!=="Tous")))];
     if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
   }
 }
 /* Équipements d'une fiche (ligne sous le titre) : clé, libellé. Génératrice et Régulateur ajoutés le 18/12/2026 (absents des anciennes fiches = vides). */
 const EQUIP=[["automate","Automate"],["generatrice","Génératrice"],["moteur","Moteur"],["regulateur","Régulateur"]];
+/* Plusieurs valeurs possibles par équipement (ex. 2 automates) : gardées dans le même champ, séparées par « , » (les anciennes fiches à une valeur restent valables) */
+const eqVals=(f,k)=>String((f&&f[k])||"").split(",").map(v=>v.trim()).filter(Boolean);
 const eqTags=f=>[f.nature].concat(EQUIP.map(([k,l])=>f[k]&&l+" : "+f[k])).filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 async function cleanup(){

@@ -21,14 +21,20 @@ function selHtml(k,l){
   const v=E[k]||"",opts=(k==="nature"||k==="dossier"?[]:["Tous"]).concat(S.listes[k]);if(v&&!opts.includes(v))opts.push(v);
   return `<label>${l}</label><div class="row"><select data-k="${k}" onchange="ein(this)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
 }
+/* Automate à plusieurs valeurs (ex. APM 802, APM 202 ; seulement l'automate, choix de Gio) : une pastille par valeur (× pour l'enlever), un menu pour en ajouter une, « + » pour une nouvelle */
+function eqHtml(k,l){const V=eqVals(E,k),opts=["Tous"].concat(S.listes[k]).filter(o=>!V.includes(o));
+  return `<label>${l}</label><div class="chips">${V.map((v,n)=>`<span class="chip">${esc(v)}<b onclick="eqDel('${k}',${n})" aria-label="Enlever">×</b></span>`).join("")}</div><div class="row"><select data-k="${k}" onchange="eqAdd('${k}',this.value)"><option value="">${V.length?"+ Ajouter un autre":"—"}</option>${opts.map(o=>`<option>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`}
+function eqAdd(k,v){if(!v)return;const V=eqVals(E,k);if(!V.includes(v))V.push(v);E[k]=V.join(", ");edHtml()}
+function eqDel(k,n){const V=eqVals(E,k);V.splice(n,1);E[k]=V.join(", ");edHtml()}
 function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
   if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
   else{
     const sq=x=>norm(x).replace(/\s+/g,""),f=S.listes[k].find(x=>sq(x)===sq(v));/* « APM802 » = « APM 802 » : pas de dossier en double */
-    if(f)E[k]=f;
-    else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));E[k]=v;await DB.put("meta",{k:"listes",v:S.listes})}
+    const put=x=>{if(k==="automate"&&E.simple){const V=eqVals(E,k);if(!V.includes(x))V.push(x);E[k]=V.join(", ")}else E[k]=x};/* automate : ajouté aux autres */
+    if(f)put(f);
+    else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));put(v);await DB.put("meta",{k:"listes",v:S.listes})}
   }
   adding=null;edHtml();toast("Ajouté à la liste.");
 }
@@ -93,7 +99,7 @@ function secEditor(s,i){
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">
   ${E.categorie==="Dépannage"?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
-  <div class="eqs">${EQUIP.map(([k,l])=>selHtml(k,l)).join("")}</div>
+  <div class="eqs">${EQUIP.map(([k,l])=>k==="automate"?eqHtml(k,l):selHtml(k,l)).join("")}</div>
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}

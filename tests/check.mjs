@@ -164,6 +164,16 @@ const pst = await pg.evaluate(() => {
   const I = E.sections[0].items, r = I.map(x => (x.ti || "") + "|" + x.t + "|" + x.files.length + "|" + (x.subs || []).map(u => u.t).join("/")).join(" # "); E = null; return r });
 ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjoncteur.\n– Retirer la barrette.|0| # Stator||1|Réglage : 500 V DC/Branchement : pince rouge sur U/Action : plus de 10 MΩ", "coller un texte : étapes, titres, sous-étapes, photos gardées (" + JSON.stringify(pst) + ")");
 
+// Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
+const mau = await pg.evaluate(async () => {
+  E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
+  const chips = document.querySelectorAll("#edbody .chip").length, val = E.automate, multiOther = !document.querySelector('#edbody .chip ~ * select[onchange^="eqAdd(\'moteur"]');
+  eqDel("automate", 0); const afterDel = E.automate; eqAdd("automate", "APM 802"); const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0);
+  const names = [...document.querySelectorAll('#list .fold[data-ek="automate"]')].map(x => x.dataset.ev + ":" + x.querySelector("small").textContent).join(",");
+  const nh = !!document.querySelector("#list .nhb"); S.fiches = S.fiches.filter(x => x !== f); openAuto(null);
+  return { chips, val, afterDel, names, nh } });
+ok(mau.chips === 2 && mau.val === "APM 802, APM 202" && mau.afterDel === "APM 202" && mau.names.includes("APM 202:1 fiche") && /APM 802:\d+ fiche/.test(mau.names) && !mau.nh, "plusieurs automates sur une fiche, dans chaque dossier ; pas de « Nouveau dossier ici » (" + JSON.stringify(mau) + ")");
+
 // Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
 const cvt = await pg.evaluate(() => {
   const f = modelOf("procedure"); delete f.simple; f.titre = "Ancienne"; const a = newSection("texte", "Commentaire"); a.texte = "Shémas génératrice"; a.files = [{ fid: "x1", rid: "x1", shapes: [{ t: "c", x: 1, y: 1, r: 5, c: "Rotor" }] }];
@@ -270,8 +280,8 @@ ok(ord === "d:B,d:Z,d:A", "glisser un dossier change l'ordre (" + ord + ")");
 // Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
 const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
   const big = [...document.querySelectorAll("#flds [data-fix]")].map(x => x.dataset.key).join(",");
-  const r = { big, chips: !!document.querySelector(".chip,#chips,#dirs") };
-  openAuto(0); r.btn = !!document.querySelector(".nhb"); document.getElementById("dhere").value = "APM802 test"; await dirHere("a:Procédures");
+  const r = { big, chips: !!document.querySelector("#list .chip,#chips,#dirs") };
+  openAuto(0); r.btn = !!document.querySelector(".nhb"); S.listes.dossier.push("APM802 test"); S.listes.parent["d:APM802 test"] = "a:Procédures"; await dirsSave(); openAuto(0);
   r.sub = [...document.querySelectorAll("#flds .fold:not([data-fix])")].map(x => x.dataset.key).join(",");
   const f = S.fiches.find(x => x.categorie === "Procédures" && !clientOf(x));
   if (f) { f.dossier = "APM802 test"; renderHome(); r.out = !document.getElementById("list").innerText.includes(f.titre); openPdN("APM802 test"); r.in = document.getElementById("list").innerText.includes(f.titre); delete f.dossier } r.f = !!f;
@@ -281,7 +291,7 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
 ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, sans filtres (" + acc.big + ")");
-ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici » crée un sous-dossier dans Procédures, et un dossier dans ce sous-dossier");
+ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
