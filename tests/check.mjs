@@ -331,8 +331,15 @@ const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = 
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
 ok(dark === "rgb(44, 44, 46)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
 
+// Barre de recherche : cachée sur l'accueil et dans Clients, visible dans Procédures et Dépannage, et ne cherche que dans ce dossier
+const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Zorglub proc"; const d = modelOf("depannage"); d.titre = "Zorglub dep"; S.fiches.push(p, d);
+  S.q = ""; openAuto(null); const q = document.getElementById("q"), r = { home: q.style.display === "none" }; openClient(ALLC); r.cl = q.style.display === "none";
+  openAuto(1); r.dep = q.style.display !== "none"; S.q = "zorglub"; q.value = "zorglub"; renderHome(); r.found = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
+  qClear(); openAuto(null); r.cleared = !S.q && q.style.display === "none"; S.fiches = S.fiches.filter(x => x !== p && x !== d); return r });
+ok(rq.home && rq.cl && rq.dep && rq.found === "Zorglub dep" && rq.cleared, "recherche seulement dans Procédures / Dépannage, limitée à ce dossier (" + JSON.stringify(rq) + ")");
+
 // Appui long sur une fiche : menu Partager (PDF prêt) / Supprimer (deux touchers)
-const lp = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Fiche à supprimer"; await DB.put("fiches", f); await load(); S.auto = null; S.pd = null; S.client = null; S.q = "supprimer"; renderHome();
+const lp = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Fiche à supprimer"; await DB.put("fiches", f); await load(); S.auto = "Procédures"; S.pd = null; S.client = null; S.q = "supprimer"; renderHome();
   const c = document.querySelector(`#list [data-fid="${f.id}"]`); c.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
   for (let i = 0; i < 30 && document.getElementById("fmsh").disabled; i++) await new Promise(z => setTimeout(z, 100));
   const r = { open: document.getElementById("fmenu").classList.contains("on"), share: !document.getElementById("fmsh").disabled && !!(FM && FM.file && /\.pdf$/.test(FM.file.name)) };

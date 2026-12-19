@@ -257,12 +257,16 @@ function renderHome(){renderList();
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
     back.style.display="none";h.style.display="none";if(![...dh.children].some(x=>x.style.display!=="none"))dh.style.display="none"}
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
+function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
+  /* Barre de recherche seulement dans Procédures et Procédures de dépannage (choix de Gio 19/12) : elle cherche dans ce dossier */
+  const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
+  if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>match(f,words));
-  /* Recherche : liste à plat de toutes les fiches trouvées */
-  if(words.length){S.client=null;el.innerHTML=base.length?base.map(cardHtml).join(""):'<div class="empty">Aucune fiche ne correspond.</div>';return}
+  /* Recherche : liste à plat des fiches trouvées dans ce dossier */
+  if(words.length&&qa){const R=base.filter(f=>autoOf(f)===qa);el.innerHTML=`<div class="dh"><button onclick="qClear()">‹ ${esc(qa[2])}</button><h2>${esc(qa[2])}</h2></div>`+(R.length?R.map(cardHtml).join(""):'<div class="empty">Aucune fiche ne correspond.</div>');return}
   /* Dossier personnel ouvert : ses sous-dossiers, ses fiches, avec Renommer / Supprimer */
   const PD=S.listes.dossier;if(S.pd!=null&&!PD.includes(S.pd))S.pd=null;
   if(S.pd!=null){const i=PD.indexOf(S.pd),k="d:"+S.pd,L=base.filter(f=>f.dossier===S.pd);
