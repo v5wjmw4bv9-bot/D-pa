@@ -151,3 +151,4 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .hback svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .hb h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb h1.in{font-size:1.45rem;font-weight:700}
 .fh .hback{width:40px;height:40px}.fh #pvEd{margin-left:auto}
+#edq{z-index:39}

@@ -10,11 +10,11 @@ function edCancel(){const id=E&&E.id;dropDraft();closeOv("ed");
   if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
 /* En haut de la fiche : son titre, ou le nom du modèle tant qu'elle n'a pas de titre */
 function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.titre||"").trim()||(Object.values(MODELES).find(m=>m.cat===E.categorie)||{}).nom||"Nouvelle fiche"}
-/* Flèche retour en haut de la fiche : s'il y a des modifications, un 2e toucher est demandé pour quitter sans enregistrer */
-let bArm=0;
-function edBack(){const ch=E&&JSON.stringify(E)!==E0;
-  if(ch&&!bArm){bArm=1;toast("Modifications non enregistrées : touche encore la flèche pour quitter sans enregistrer.");setTimeout(()=>{bArm=0},3000);return}
-  bArm=0;edCancel()}
+/* Flèche retour en haut de la fiche : sans modification, on part tout de suite ;
+   sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
+function edBack(){if(!(E&&JSON.stringify(E)!==E0)){edCancel();return}
+  const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
+function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 async function edDup(){if(!E)return;S.cur=E.id;dropDraft();closeOv("ed");await dupSheet()}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
