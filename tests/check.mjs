@@ -195,6 +195,16 @@ const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.ti
   S.fiches = S.fiches.filter(x => x !== p); return r });
 ok(!plk.e && plk.txt && plk.n === 1 && plk.id, "PDF : lien vers la procédure à côté de l'étape (" + JSON.stringify(plk) + ")");
 
+// Gio ajoute lui-même un type d'équipement (ex. Inverseur) : menu dans la fiche, dossier automatique dans Procédures, ligne du PDF, gardé après rechargement
+const eqx = await pg.evaluate(async () => { E = modelOf("procedure"); E.titre = "Fiche inverseur"; edHtml(); const b = [...document.querySelectorAll("#edbody button")].find(x => x.textContent.includes("Autre équipement"));
+  const r = { btn: !!b }; if (!b) return r; b.click(); document.getElementById("neweq").value = "Inverseur"; await eqNewOk();
+  const k = (EQUIP.find(x => x[1] === "Inverseur") || [])[0]; r.k = k; r.sel = !!document.querySelector(`#edbody select[data-k="${k}"]`);
+  E[k] = "ATS 40"; const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); r.fold = !!document.querySelector(`#list .fold[data-eqf="${k}"]`);
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.some(t => String(t).includes("Inverseur : ATS 40"));
+  S.fiches = S.fiches.filter(x => x !== f); const n = EQUIP.length; await load(); r.kept = EQUIP.length === n && EQUIP.some(x => x[0] === k);
+  S.listes.eqx = []; EQUIP.splice(4); await DB.put("meta", { k: "listes", v: S.listes }); openAuto(null); return r });
+ok(eqx.btn && eqx.sel && eqx.fold && eqx.pdf && eqx.kept, "équipement ajouté par l'utilisateur : menu, dossier, PDF, gardé (" + JSON.stringify(eqx) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");

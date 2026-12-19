@@ -29,7 +29,13 @@ function eqHtml(k,l){const V=eqVals(E,k),opts=["Tous"].concat(S.listes[k]).filte
   return `<label>${l}</label><div class="chips">${V.map((v,n)=>`<span class="chip">${esc(v)}<b onclick="eqDel('${k}',${n})" aria-label="Enlever">×</b></span>`).join("")}</div><div class="row"><select data-k="${k}" onchange="eqAdd('${k}',this.value)"><option value="">${V.length?"+ Ajouter un autre":"—"}</option>${opts.map(o=>`<option>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`}
 function eqAdd(k,v){if(!v)return;const V=eqVals(E,k);if(!V.includes(v))V.push(v);E[k]=V.join(", ");edHtml()}
 function eqDel(k,n){const V=eqVals(E,k);V.splice(n,1);E[k]=V.join(", ");edHtml()}
-function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$("#newv");if(e)e.focus()},50)}
+function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$(k==="__eq"?"#neweq":"#newv");if(e)e.focus()},50)}
+/* Nouveau type d'équipement ajouté par Gio (ex. Inverseur) : même menu, même dossier automatique que Génératrice ou Moteur ; gardé dans S.listes.eqx */
+async function eqNewOk(){const l=($("#neweq").value||"").trim();if(!l)return;
+  if(EQUIP.some(x=>norm(x[1])===norm(l))){toast("« "+l+" » existe déjà.");return}
+  const b="x_"+(norm(l).replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")||"eq");let k=b,n=2;while(EQUIP.some(x=>x[0]===k))k=b+"_"+n++;
+  S.listes.eqx=(S.listes.eqx||[]).concat([[k,l]]);EQUIP.push([k,l]);S.listes[k]=[];adding=null;
+  try{await DB.put("meta",{k:"listes",v:S.listes});toast("« "+l+" » ajouté.")}catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}edHtml()}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
   if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
@@ -114,7 +120,7 @@ function ppDraw(){const F=procList(),card=f=>`<div class="card ppc" data-id="${e
   else{const a=AUTO.find(x=>x[0]===PP.cat),L=F.filter(f=>norm(f.categorie||"")===norm(a[0])),G=eqGroups(L),gr=PP.ek&&G.find(x=>x[0]===PP.ek);
     if(!gr){t=a[2];back="{cat:null}";const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3])));
       h=(G.length?`<div class="fgrid">${G.map(([ek,l,V,T])=>ftile(esc(l),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`ppGo({ek:'${ek}',ev:null})`,` data-pe="${ek}"`)).join("")}</div>`:"")+cards(G.length?"Autres fiches":"",L.filter(f=>!inF.has(f)))}
-    else if(PP.ev==null){t=eqLbl(PP.ek);back="{ek:null}";h=`<div class="fgrid">${gr[2].map(([v,X])=>ftile(esc(v),plural(X.length,"fiche"),"ppGo({ev:this.dataset.v})",` data-v="${esc(v)}"`)).join("")}</div>`+cards(EQTOUS[PP.ek],gr[3])}
+    else if(PP.ev==null){t=eqLbl(PP.ek);back="{ek:null}";h=`<div class="fgrid">${gr[2].map(([v,X])=>ftile(esc(v),plural(X.length,"fiche"),"ppGo({ev:this.dataset.v})",` data-v="${esc(v)}"`)).join("")}</div>`+cards(EQTOUS[PP.ek]||"Pour tous",gr[3])}
     else{const g=gr[2].find(x=>x[0]===PP.ev);t=PP.ev;back="{ev:null}";h=cards("",g?g[1]:[])}
     if(!h)h='<div class="empty">Aucune procédure ici.</div>'}
   $("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button>`:""}<h2>${esc(t)}</h2></div>`+h}
@@ -122,6 +128,7 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">
   ${E.categorie==="Dépannage"?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
   <div class="eqs">${EQUIP.map(([k,l])=>k==="automate"?eqHtml(k,l):selHtml(k,l)).join("")}</div>
+  ${adding==="__eq"?`<div class="row" style="margin-top:6px"><input id="neweq" placeholder="Ex : Inverseur, Batterie, Disjoncteur…" onkeydown="if(event.key==='Enter')eqNewOk()"><button class="p" onclick="eqNewOk()">Ajouter</button></div>`:`<div class="acts"><button onclick="showAdd('__eq')">+ Autre équipement</button></div>`}
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (bouton 📘 en haut de la fiche ouverte) */}
