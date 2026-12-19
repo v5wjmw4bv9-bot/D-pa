@@ -156,5 +156,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #ppick .card.ppc{background:var(--card);border-left:4px solid #007aff;border-radius:12px;cursor:pointer}
 #ppick .fh{background:var(--boxbg,var(--card))}
 .plk{position:absolute;margin:0;padding:0;min-height:0;border:0;border-radius:4px;background:rgba(0,102,204,.08);cursor:pointer}
-/* Icônes des grands dossiers (carré blanc arrondi) */
+/* Icônes des grands dossiers (carré bleu arrondi) */
 .fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
