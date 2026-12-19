@@ -1,17 +1,15 @@
 /* ---------- 6. ÉDITEUR : rubriques libres ---------- */
 let adding=null;
 let E0="";
-function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";openOv("ed")}
+function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
 async function dropDraft(){edOn=false;draftSnap="";try{await DB.del("meta","draft")}catch(e){}}
-let cArm=0;
-/* Retour : sans modification on ferme tout de suite ; sinon on demande « Effacer les modifications ? » */
-function edCancel(btn){const changed=E&&JSON.stringify(E)!==E0;
-  if(changed&&btn&&!cArm){cArm=1;btn.textContent="Effacer les modifications ?";setTimeout(()=>{if(cArm){cArm=0;btn.textContent="Retour"}},3000);return}
-  cArm=0;if(btn)btn.textContent="Retour";const id=E&&E.id;dropDraft();closeOv("ed");
+function edCancel(){const id=E&&E.id;dropDraft();closeOv("ed");
   if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
+/* En haut de la fiche : son titre, ou le nom du modèle tant qu'elle n'a pas de titre */
+function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.titre||"").trim()||(Object.values(MODELES).find(m=>m.cat===E.categorie)||{}).nom||"Nouvelle fiche"}
 /* Flèche retour en haut de la fiche : s'il y a des modifications, un 2e toucher est demandé pour quitter sans enregistrer */
 let bArm=0;
 function edBack(){const ch=E&&JSON.stringify(E)!==E0;
@@ -181,7 +179,7 @@ function autoCalc(si,ri,k){
   else if(k==="kw"){r._m=1;const w=nb(r.kw);set("charge",w==null?"":f1(w/P*100))}
 }
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
-function ein(el){const d=el.dataset,k=d.k;if(d.s==null)E[k]=el.value;else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value}
+function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="titre")edTitle()}else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value}
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{E.sections.splice(i,1);edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};

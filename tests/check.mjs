@@ -232,12 +232,13 @@ ok(await on("pv"), "une fiche s'ouvre directement en PDF");
 ok(await pg.evaluate(() => getComputedStyle(document.getElementById("pvEd")).display !== "none"), "bouton Modifier visible sur le PDF");
 await pg.evaluate(() => pvEdit()); await wait(200);
 ok(await on("ed"), "Modifier ouvre la fiche");
-await pg.evaluate(() => edCancel(document.querySelector("#ed .acts button"))); await wait(300);
+await pg.evaluate(() => edBack()); await wait(300);
 ok(!(await on("ed")) && await on("pv"), "Retour sans modification : ferme directement et revient au PDF");
 await pg.evaluate(() => pvEdit()); await wait(200);
-await pg.evaluate(() => { E.titre = "Test modifié"; edCancel(document.querySelector("#ed .acts button")) }); await wait(100);
-ok(await on("ed") && (await pg.evaluate(() => document.querySelector("#ed .acts button").textContent)).includes("Effacer les modifications"), "Retour après modification : demande « Effacer les modifications ? »");
-await pg.evaluate(() => edCancel(document.querySelector("#ed .acts button"))); await wait(300);
+const edt = await pg.evaluate(() => document.getElementById("edt").textContent);
+await pg.evaluate(() => { E.titre = "Test modifié"; edBack() }); await wait(100);
+ok(edt === "Test procédure" && await on("ed") && await pg.evaluate(() => !document.querySelector("#ed .box > .acts:not(#edx) button:not(.p)")), "titre de la fiche en haut, plus de Retour en bas ; retour après modification : 2e toucher demandé");
+await pg.evaluate(() => edBack()); await wait(300);
 ok(!(await on("ed")) && (await pg.evaluate(id => S.fiches.find(f => f.id === id).titre, ph.id)) === "Test procédure", "les modifications effacées ne sont pas gardées");
 await pg.evaluate(() => pvEdit()); await wait(200);
 await pg.evaluate(async () => { await edSave() }); await wait(300); /* 1er enregistrement : l'ancienne fiche passe au nouveau format (vrai changement) */
@@ -321,6 +322,10 @@ const eb = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   E.titre = "modifié"; edBack(); r.first = document.getElementById("ed").classList.contains("on"); edBack(); r.closed = !document.getElementById("ed").classList.contains("on");
   r.pv = !!document.querySelector("#pv .fh #pvBack"); return r });
 ok(eb.vis && eb.first && eb.closed && eb.pv, "flèche retour en haut de la fiche (2e toucher si modifiée) et du PDF");
+
+// Nouvelle fiche vide, rien touché : la flèche retour part tout de suite (un seul toucher), pour chaque modèle
+const nb = await pg.evaluate(async () => { const bad = []; for (const k of Object.keys(MODELES)) { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); await useModel(k); await new Promise(z => setTimeout(z, 50)); edBack(); if (document.getElementById("ed").classList.contains("on")) { bad.push(k); edBack() } } return bad.join(",") });
+ok(nb === "", "nouvelle fiche non modifiée : la flèche retour part sans message" + (nb ? " (bloqué : " + nb + ")" : ""));
 
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
