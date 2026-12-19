@@ -117,13 +117,13 @@ const eqd = await pg.evaluate(async () => {
   const n0 = S.fiches.length; S.q = ""; openAuto(0);
   const names = [...document.querySelectorAll("#list .fgrid:not(#flds) .fold b")].map(x => x.textContent);
   const tags = document.querySelectorAll("#list .card:not(.fold) .tag").length;
-  document.querySelector('.fold[data-ev="APM 802"]').click(); const inApm = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).sort().join(",");
+  const top = [...document.querySelectorAll('#list .fold[data-eqf]')].map(x => x.dataset.eqf).join(","); openEq("automate"); document.querySelector('.fold[data-ev="APM 802"]').click(); const inApm = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).sort().join(",");
   openEq(); document.querySelector('.fold[data-eqf="regulateur"]').click(); const regIn = [...document.querySelectorAll("#list .fold b")].map(x => x.textContent).join(",") + "|" + document.querySelector(".dh h2").textContent;
   document.querySelector('.fold[data-ev="R450"]').click(); const back = document.querySelector(".dh button").textContent; const inReg = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
   openEq(); const autres = [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",");
   S.fiches = S.fiches.filter(x => ![A, B, C].includes(x)); openAuto(null);
-  return { names: names.join(","), regIn, back, tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
-ok(eqd.names.includes("APM 802") && eqd.names.includes("Régulateur de tension") && !eqd.names.includes("R450") && eqd.regIn === "R450|Régulateur de tension" && eqd.back.includes("Régulateur de tension") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
+  return { names: names.join(","), top, regIn, back, tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
+ok(eqd.top === "automate,regulateur" && eqd.names.includes("Automate") && !eqd.names.includes("APM 802") && eqd.names.includes("Régulateur de tension") && !eqd.names.includes("R450") && eqd.regIn === "R450|Régulateur de tension" && eqd.back.includes("Régulateur de tension") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
   "dossiers automatiques APM 802 / Régulateur de tension → R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
 
 // Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
@@ -172,9 +172,9 @@ ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjonc
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
   const chips = document.querySelectorAll("#edbody .chip").length, val = E.automate, multiOther = !document.querySelector('#edbody .chip ~ * select[onchange^="eqAdd(\'moteur"]');
-  eqDel("automate", 0); const afterDel = E.automate; eqAdd("automate", "APM 802"); const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0);
+  eqDel("automate", 0); const afterDel = E.automate; eqAdd("automate", "APM 802"); const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); const nh = !!document.querySelector("#list .nhb"); openEq("automate");
   const names = [...document.querySelectorAll('#list .fold[data-ek="automate"]')].map(x => x.dataset.ev + ":" + x.querySelector("small").textContent).join(",");
-  const nh = !!document.querySelector("#list .nhb"); S.fiches = S.fiches.filter(x => x !== f); openAuto(null);
+  S.fiches = S.fiches.filter(x => x !== f); openAuto(null);
   return { chips, val, afterDel, names, nh } });
 ok(mau.chips === 2 && mau.val === "APM 802, APM 202" && mau.afterDel === "APM 202" && mau.names.includes("APM 202:1 fiche") && /APM 802:\d+ fiche/.test(mau.names) && !mau.nh, "plusieurs automates sur une fiche, dans chaque dossier ; pas de « Nouveau dossier ici » (" + JSON.stringify(mau) + ")");
 
@@ -299,7 +299,7 @@ ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients,
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
-const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
+const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const eg = document.querySelector("#list .fold[data-eqf]"); if (eg) eg.click(); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
 ok(dark === "rgb(44, 44, 46)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
@@ -400,7 +400,7 @@ const anc = await pg.evaluate(async () => {
   for (const f of F) await DB.put("fiches", f); await load(); const r = [];
   for (const f of F) { const id = String(f.id); try { openSheet(id); E = JSON.parse(JSON.stringify(cur())); edHtml(); E = null; CAP = []; S.cur = id; await toPdf(); r.push(CAP.length); CAP = null; closeSheet() } catch (e) { r.push("erreur " + e.message) } }
   const g = S.fiches.find(f => f.id === "anc-essai").sections[1].rows[0]; r.push(g.umin + "-" + g.umax + "-" + g.res);
-  openAuto(1); r.push(/APM 802/.test($("#list").innerText));
+  openAuto(1); openEq("automate"); r.push(/APM 802/.test($("#list").innerText));
   for (const f of F) await DB.del("fiches", String(f.id)); await load(); goUp("a:Dépannage"); return r.join("|") });
 ok(anc === "1|1|1|1|360-430-Conforme|true", "anciennes fiches : ouverture, modification et PDF (" + anc + ")");
 

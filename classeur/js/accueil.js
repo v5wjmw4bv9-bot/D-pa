@@ -170,8 +170,8 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
 const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
 /* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
 /* Titre des dossiers automatiques (le champ de la fiche et le PDF gardent « Régulateur », choix de Gio 19/12) */
-/* Équipements rangés dans UN dossier qui contient un sous-dossier par valeur (Procédures → Régulateur de tension → D550) */
-const EQF=["regulateur"];
+/* Chaque équipement = un dossier qui contient un sous-dossier par valeur (Procédures → Automate → APM 802 ; Régulateur de tension → D550), choix de Gio 19/12 */
+const EQF=EQUIP.map(x=>x[0]);
 const eqLbl=k=>k==="regulateur"?"Régulateur de tension":EQUIP.find(x=>x[0]===k)[1];
 const eqGroups=L=>EQUIP.map(([k])=>{const l=eqLbl(k);const V=[...new Set(L.flatMap(f=>eqVals(f,k)).filter(v=>v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
   return [k,l,V.map(v=>[v,L.filter(f=>{const X=eqVals(f,k);return X.includes(v)||X.includes("Tous")})])]}).filter(x=>x[2].length);
