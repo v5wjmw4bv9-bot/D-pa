@@ -157,8 +157,19 @@ const upLbl=k=>{const p=par(k);return "‹ "+(p?esc(keyName(p)):"Accueil")};
 const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
 const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f5"/><stop offset="1" stop-color="#62aee6"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
-const ftile=(nm,info,click,attrs)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${FSVG}<b>${nm}</b><small>${info}</small></div>`;
-const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""));
+const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
+/* Icônes des grands dossiers : carré blanc arrondi, dessin bleu en dégradé (dessins propres au classeur) */
+const IG='<defs><linearGradient id="ig" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fb4ff"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient></defs><rect x="2" y="2" width="96" height="96" rx="24" fill="#fff"/>';
+const ICO={
+  c:'<rect x="24" y="22" width="34" height="58" rx="4" fill="url(#ig)"/><rect x="58" y="40" width="20" height="40" rx="3" fill="url(#ig)" opacity=".75"/><g fill="#fff"><rect x="31" y="31" width="7" height="7" rx="1"/><rect x="44" y="31" width="7" height="7" rx="1"/><rect x="31" y="45" width="7" height="7" rx="1"/><rect x="44" y="45" width="7" height="7" rx="1"/><rect x="36" y="64" width="10" height="16" rx="1.5"/></g>',
+  "a:Procédures":'<rect x="24" y="20" width="52" height="64" rx="7" fill="url(#ig)"/><rect x="38" y="14" width="24" height="12" rx="4" fill="#1e3a8a"/><g stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"><path d="M33 42l5 5 9-10"/><path d="M53 43h14"/><path d="M33 62l5 5 9-10"/><path d="M53 63h14"/></g>',
+  "a:Dépannage":'<path d="M68 18a17 17 0 0 0-19 22L22 67a8 8 0 0 0 11 11l27-27a17 17 0 0 0 22-19l-10 10-9-3-3-9z" fill="url(#ig)"/><circle cx="28" cy="72" r="3.5" fill="#fff"/>',
+  "e:automate":'<rect x="18" y="22" width="64" height="56" rx="8" fill="url(#ig)"/><rect x="26" y="30" width="48" height="22" rx="3" fill="#fff"/><path d="M30 44l8-6 7 5 9-8 8 4 8-5" stroke="#1d4ed8" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g fill="#fff"><circle cx="34" cy="65" r="4.5"/><circle cx="50" cy="65" r="4.5"/><circle cx="66" cy="65" r="4.5"/></g>',
+  "e:generatrice":'<circle cx="50" cy="50" r="31" fill="url(#ig)"/><path d="M30 50c4-14 9-14 13 0s9 14 13 0 9-14 13 0" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/>',
+  "e:moteur":'<rect x="20" y="40" width="60" height="38" rx="6" fill="url(#ig)"/><g fill="#1e3a8a"><rect x="26" y="22" width="12" height="22" rx="3"/><rect x="44" y="22" width="12" height="22" rx="3"/><rect x="62" y="22" width="12" height="22" rx="3"/></g><circle cx="50" cy="59" r="8" fill="#fff"/>',
+  "e:regulateur":'<path d="M18 66a32 32 0 0 1 64 0" stroke="url(#ig)" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M50 66l17-19" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="66" r="7" fill="#1e3a8a"/>'};
+const icoSvg=k=>ICO[k]?`<svg class="ico" viewBox="0 0 100 100" aria-hidden="true">${IG}${ICO[k]}</svg>`:null;
+const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
@@ -274,7 +285,7 @@ function renderList(){
     const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
       +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
-      +(G.some(x=>EQF.includes(x[0]))?`<div class="fgrid">${G.filter(x=>EQF.includes(x[0])).map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
+      +(G.some(x=>EQF.includes(x[0]))?`<div class="fgrid">${G.filter(x=>EQF.includes(x[0])).map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`,icoSvg("e:"+ek))).join("")}</div>`:"")
       +G.filter(x=>!EQF.includes(x[0])).map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div>`+vTiles(ek,V)).join("")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;
