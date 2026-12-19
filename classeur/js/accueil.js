@@ -233,7 +233,15 @@ async function dirDel(i,btn){
     await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
-function renderHome(){
+/* En-tête : à l'accueil, « Classeur » en grand ; dans un dossier, son nom en titre et une flèche retour ronde à gauche (comme Fichiers).
+   Le titre et le bouton retour de la vue ouverte (.dh) sont repris dans l'en-tête. */
+function renderHome(){renderList();
+  const dh=document.querySelector("#list .dh"),b=$("#hback"),t=$("#htitle");if(!b||!t)return;
+  const back=dh&&dh.querySelector("button"),h=dh&&dh.querySelector("h2");
+  if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
+    back.style.display="none";h.style.display="none";if(![...dh.children].some(x=>x.style.display!=="none"))dh.style.display="none"}
+  else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
+function renderList(){
   banner();const el=$("#list");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>match(f,words));

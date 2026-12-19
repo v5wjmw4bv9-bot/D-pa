@@ -105,7 +105,7 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 #sig{z-index:36}#sc{width:100%;height:auto;touch-action:none;background:#fff;border:1px solid var(--line);border-radius:8px;display:block}
 
 /* ---------- Accueil sobre, dossiers comme dans l'appli Fichiers ---------- */
-.hb{display:flex;align-items:flex-end;gap:10px;max-width:620px;margin:auto;padding:14px 14px 8px}
+.hb{display:flex;align-items:center;gap:10px;min-height:62px;max-width:620px;margin:auto;padding:14px 14px 8px}
 .hb h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 button.lk{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}
 header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;border:0;border-radius:11px;background:color-mix(in srgb,var(--mut) 16%,transparent);padding:10px 12px 10px 36px;
@@ -147,3 +147,6 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #tplbtns .nm{background:#dddbd6;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #tplbtns .nm{background:#3a3a3c}}:root[data-theme="dark"] #tplbtns .nm{background:#3a3a3c}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.chips:empty{display:none}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--accink);border-radius:16px;padding:6px 6px 6px 12px;font-weight:600}.chip b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.25);cursor:pointer}
+.hback{flex:none;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:color-mix(in srgb,var(--mut) 22%,transparent)}
+.hback svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.hb h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb h1.in{font-size:1.45rem;font-weight:700}

@@ -311,10 +311,10 @@ ok(lp.still && lp.gone, "« Supprimer » demande un 2e toucher puis supprime la 
 
 // Dossier d'un client : « ‹ Clients » revient à la liste des clients sans rien enregistrer ; « Enregistrer » à l'autre bout de la ligne
 await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); const f = modelOf("essai"); f.sections.find(s => s.form === "ident").data.client = "Client Retour"; await DB.put("fiches", f); await load(); S.q = ""; openClient("client retour") });
-const bk = await pg.locator(".dh button").first().boundingBox(), en = await pg.locator(".dh button").nth(1).boundingBox();
-await pg.locator(".dh button").first().click(); await wait(200);
-const rt = await pg.evaluate(async () => { const r = S.client === ALLC && !document.getElementById("clsave").classList.contains("on"); const f = S.fiches.find(x => clientOf(x) === "Client Retour"); await DB.del("fiches", f.id); await load(); goUp("c"); return r });
-ok(rt && en.x - (bk.x + bk.width) > 80, "dossier client : « ‹ Clients » revient en arrière, « Enregistrer » bien à part");
+const bk = await pg.locator("#hback").boundingBox(), en = await pg.locator("#list .dh button").nth(1).boundingBox(), t1 = await pg.locator("#htitle").textContent();
+await pg.locator("#hback").click(); await wait(200);
+const rt = await pg.evaluate(async () => { const r = document.getElementById("htitle").textContent === "Clients" && S.client === ALLC && !document.getElementById("clsave").classList.contains("on"); const f = S.fiches.find(x => clientOf(x) === "Client Retour"); await DB.del("fiches", f.id); await load(); goUp("c"); return r && document.getElementById("htitle").textContent === "Classeur" && document.getElementById("hback").style.display === "none" });
+ok(t1 === "Client Retour" && rt && en.x - (bk.x + bk.width) > 80, "dossier client : nom du dossier en titre, flèche retour en haut à gauche, « Enregistrer » bien à part (" + t1 + ")");
 
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
