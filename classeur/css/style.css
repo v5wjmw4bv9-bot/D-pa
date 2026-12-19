@@ -152,3 +152,6 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .hb h1{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb h1.in{font-size:1.45rem;font-weight:700}
 .fh .hback{width:40px;height:40px}.fh #pvEd{margin-left:auto}
 #edq{z-index:39}
+/* Choix d'une procédure à lier (dossiers) */
+#ppick .card.ppc{background:var(--card);border-left:4px solid #007aff;border-radius:12px;cursor:pointer}
+#ppick .fh{background:var(--boxbg,var(--card))}
