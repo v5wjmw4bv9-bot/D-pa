@@ -156,7 +156,7 @@ const goUp=k=>{S.ph=null;const p=par(k);if(p)openKey(p);else{S.auto=null;S.clien
 const upLbl=k=>{const p=par(k);return "‹ "+(p?esc(keyName(p)):"Accueil")};
 const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
-const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fd0f5"/><stop offset="1" stop-color="#62aee6"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
+const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f82e0"/><stop offset="1" stop-color="#4255bd"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré bleu arrondi, dessin blanc (dessins propres au classeur) */
 const IG='<defs><linearGradient id="ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6fd8"/><stop offset="1" stop-color="#3a4bb0"/></linearGradient></defs><rect x="2" y="2" width="96" height="96" rx="24" fill="url(#ig)"/>';
@@ -165,11 +165,7 @@ const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><pat
 const ICO={
   c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
   "a:Procédures":BOOK,
-  "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>',
-  "e:automate":'<rect x="20" y="24" width="60" height="52" rx="8" fill="#fff"/><rect x="27" y="31" width="46" height="20" rx="3" fill="#3a4bb0"/><path d="M31 44l8-6 7 5 8-7 7 4 8-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/><g fill="#3a4bb0"><circle cx="35" cy="64" r="4.5"/><circle cx="50" cy="64" r="4.5"/><circle cx="65" cy="64" r="4.5"/></g>',
-  "e:generatrice":'<circle cx="50" cy="50" r="30" fill="#fff"/><path d="M30 50c4-14 9-14 13 0s9 14 13 0 9-14 13 0" stroke="#3a4bb0" stroke-width="5" fill="none" stroke-linecap="round"/>',
-  "e:moteur":'<rect x="20" y="42" width="60" height="36" rx="6" fill="#fff"/><g fill="#fff" opacity=".85"><rect x="26" y="22" width="12" height="22" rx="3"/><rect x="44" y="22" width="12" height="22" rx="3"/><rect x="62" y="22" width="12" height="22" rx="3"/></g><circle cx="50" cy="60" r="8" fill="#3a4bb0"/>',
-  "e:regulateur":'<path d="M18 66a32 32 0 0 1 64 0" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round"/><path d="M50 66l17-19" stroke="#fff" stroke-width="6" stroke-linecap="round"/><circle cx="50" cy="66" r="7" fill="#fff"/>'};
+  "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
 const icoSvg=k=>ICO[k]?`<svg class="ico" viewBox="0 0 100 100" aria-hidden="true">${IG}${ICO[k]}</svg>`:null;
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
@@ -287,7 +283,7 @@ function renderList(){
     const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
       +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
-      +(G.some(x=>EQF.includes(x[0]))?`<div class="fgrid">${G.filter(x=>EQF.includes(x[0])).map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`,icoSvg("e:"+ek))).join("")}</div>`:"")
+      +(G.some(x=>EQF.includes(x[0]))?`<div class="fgrid">${G.filter(x=>EQF.includes(x[0])).map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
       +G.filter(x=>!EQF.includes(x[0])).map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div>`+vTiles(ek,V)).join("")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;
