@@ -168,6 +168,11 @@ const pst = await pg.evaluate(() => {
   const I = E.sections[0].items, r = I.map(x => (x.ti || "") + "|" + x.t + "|" + x.files.length + "|" + (x.subs || []).map(u => u.t).join("/")).join(" # "); E = null; return r });
 ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjoncteur.\n– Retirer la barrette.|0| # Stator||1|Réglage : 500 V DC/Branchement : pince rouge sur U/Action : plus de 10 MΩ", "coller un texte : étapes, titres, sous-étapes, photos gardées (" + JSON.stringify(pst) + ")");
 
+// Émojis retirés du texte du PDF (les polices du PDF ne les ont pas), flèches gardées
+const emo = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "🔧 Pompe 📷"; f.sections[0].items = [{ t: "Étape ✅ → suite", files: [] }];
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__txt.join("|") });
+ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(emo) && emo.includes("Pompe") && emo.includes("→ suite"), "émojis retirés du PDF (" + emo + ")");
+
 // Coller un texte : « 1.5 V » au début d'une ligne reste du texte (seuls 1.1, 1.2… dans l'étape 1 sont des sous-étapes)
 const pst2 = await pg.evaluate(() => { const R = parseSteps("Étape 1 – Mesurer\nRégler à\n1.5 V environ\n1.1 Couper\n1.2 Remettre\nÉtape 2\n2.1 Brancher");
   return R.map(x => x.t + "|" + x.subs.map(u => u.t).join("/")).join(" # ") });
