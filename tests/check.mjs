@@ -168,6 +168,13 @@ const pst = await pg.evaluate(() => {
   const I = E.sections[0].items, r = I.map(x => (x.ti || "") + "|" + x.t + "|" + x.files.length + "|" + (x.subs || []).map(u => u.t).join("/")).join(" # "); E = null; return r });
 ok(pst === "Schéma de la génératrice||1| # Préparation|– Ouvrir le disjoncteur.\n– Retirer la barrette.|0| # Stator||1|Réglage : 500 V DC/Branchement : pince rouge sur U/Action : plus de 10 MΩ", "coller un texte : étapes, titres, sous-étapes, photos gardées (" + JSON.stringify(pst) + ")");
 
+// Fiche « Génératrice : Tous » sans aucun modèle : le dossier Génératrice se crée et la fiche est dedans (pas dans « Autres fiches »)
+const tous = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre = "Iso Tous"; f.generatrice = "Tous"; S.fiches.push(f); S.q = ""; openAuto(0);
+  const t = document.querySelector('#list .fold[data-eqf="generatrice"]'), out = [...document.querySelectorAll("#list .card:not(.fold) h2")].some(x => x.textContent === "Iso Tous");
+  openEq("generatrice"); const r = { t: !!t, out, k: [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(","), cards: [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",") };
+  S.fiches = S.fiches.filter(x => x !== f); openAuto(null); return r });
+ok(tous.t && !tous.out && tous.k === "Toutes les génératrices" && tous.cards === "Iso Tous", "fiche « Tous » : dossier Génératrice créé, fiche rangée dedans (" + JSON.stringify(tous) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
