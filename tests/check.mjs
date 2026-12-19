@@ -129,19 +129,19 @@ ok(eqd.top === "automate,regulateur" && eqd.names.includes("Automate") && !eqd.n
 // Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
 const smp = await pg.evaluate(async () => {
   E = modelOf("procedure"); edHtml(); const b = document.getElementById("edbody");
-  const ui = { simple: !!E.simple, rub: b.textContent.includes("Ajouter une rubrique"), cat: !!b.querySelector('[data-k="categorie"]'), cam: !!b.querySelector('button[onclick^="camGo"]'), capture: document.getElementById("cam").getAttribute("capture") };
+  const ui = { simple: !!E.simple, rub: b.textContent.includes("Ajouter une rubrique"), cat: !!b.querySelector('[data-k="categorie"]'), cam: [...b.querySelectorAll('button[onclick^="galGo"]')].some(x => x.textContent === "Ajouter une photo"), one: !b.querySelector('button[onclick^="camGo"]') };
   addItem(0); ui.steps = document.querySelectorAll("#edbody .sst").length; E = null;
   const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
   const f = modelOf("procedure"); f.titre = "Simple"; const st = f.sections[0]; st.items = [{ t: "Couper le groupe", files: [{ fid: id, rid: id, shapes: [], cap: "Entrée APM – Menu 55" }] }, { t: "Deux photos", files: [{ fid: id, rid: id, shapes: [], cap: "Gauche" }, { fid: id, rid: id, shapes: [] }] }];
   PREF = f; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ...ui, w: window.__imgs.map(a => Math.round(a[3])).join(","), txt: ["Étape 1", "Étape 2", "Couper le groupe", "Entrée APM - Menu 55", "Gauche"].filter(x => !window.__txt.some(t => t.replace(/[–’]/g, m => m === "–" ? "-" : "'").includes(x))) } });
-ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.capture === "environment" && smp.steps === 2, "fiche procédure simple : étapes + bouton Photo, sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
+ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.one && smp.steps === 2, "fiche procédure simple : étapes + un seul bouton « Ajouter une photo », sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
 ok(smp.w === "80,80,80" && smp.txt.length === 0, "PDF simple : étapes numérotées, photos à droite du texte, toutes à 8 cm (" + smp.w + " | manque : " + smp.txt + ")");
 
 // Procédure de dépannage : même fiche simple + case « Défaut affiché », dans le PDF et la recherche
 const dep = await pg.evaluate(async () => {
-  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !!document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="camGo"]'); E = null;
+  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !!document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="galGo"]'); E = null;
   const f = modelOf("depannage"); f.titre = "Dép"; f.defaut = "Manque préchauffage"; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
 ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");

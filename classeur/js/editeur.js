@@ -156,7 +156,7 @@ function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun te
 /* Texte + photos (avec texte au-dessus) + boutons 📷 / 🖼 : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
     ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div></div>`).join("")}
-    <div class="row ph2"><button class="p" onclick="camGo(${i},'${m}')">📷 Photo</button><button onclick="galGo(${i},'${m}')">🖼 Galerie</button></div>`;
+    <div class="row ph2"><button class="p" onclick="galGo(${i},'${m}')">Ajouter une photo</button></div>`;
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
@@ -173,7 +173,7 @@ function toSimple(){if(!toSimpleOk(E))return;const st=newSection("etapes","Étap
     if(s.type==="etapes"){if(txt)st.items.push({t:txt,files:[]});s.items.forEach(it=>st.items.push({t:it.t||"",files:(it.files||[]).map(fix)}));if(s.files.length)st.items.push({t:"",files:s.files.map(fix)})}
     else if(txt||s.files.length)st.items.push({t:txt,files:s.files.map(fix)})});
   if(!st.items.length)st.items.push({t:"",files:[]});E.sections=[st];E.simple=true}
-function camGo(i,j){PICK={i,j,q:0};$("#cam").click()}
+/* un seul bouton : l'iPhone propose lui-même « Prendre une photo » ou « Photothèque » (choix de Gio 19/12) */
 function galGo(i,j){PICK={i,j,q:0};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 function edHtml(){
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
