@@ -272,8 +272,8 @@ function pvDraw(f,K){
   return doc;
 }
 let PLNK=[];
-/* Photos des fiches simples : "" = 10 × 7,5 cm sous le texte ; "A" = 8 × 6 cm sous le texte ; "B" = à droite du texte */
-let PHL="";const PCW=58;
+/* Photos des fiches simples : "B" = à droite du texte, 5,8 cm (choix de Gio 19/12) ; "" = 10 × 7,5 cm sous le texte ; "A" = 8 × 6 cm sous le texte */
+let PHL="B";const PCW=58;
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
   const f=cur();if(!f)return;PLNK=[];
