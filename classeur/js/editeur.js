@@ -105,7 +105,7 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   <div class="eqs">${EQUIP.map(([k,l])=>k==="automate"?eqHtml(k,l):selHtml(k,l)).join("")}</div>
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
-    ${blkHtml(i,String(j),it)}
+    ${blkHtml(i,String(j),it)}${procSel(i,j,it)/* lien vers une autre fiche (bouton 📘 en haut de la fiche ouverte) */}
     ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}</div>`).join("")}
     <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>

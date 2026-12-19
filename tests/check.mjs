@@ -175,6 +175,13 @@ const tous = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre =
   S.fiches = S.fiches.filter(x => x !== f); openAuto(null); return r });
 ok(tous.t && !tous.out && tous.k === "Toutes les génératrices" && tous.cards === "Iso Tous", "fiche « Tous » : dossier Génératrice créé, fiche rangée dedans (" + JSON.stringify(tous) + ")");
 
+// Fiche simple (dépannage) : une étape peut être liée à une autre fiche (menu « Procédure : »)
+const lnk = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Tester une résistance"; S.fiches.push(p);
+  E = modelOf("depannage"); E.titre = "Défaut préchauffage"; edHtml(); const sel = document.querySelector('#edbody .sst select[data-k="proc"]'); let v = null;
+  if (sel) { sel.value = String(p.id); sel.dispatchEvent(new Event("change")); v = E.sections.find(s => s.type === "etapes").items[0].proc }
+  const r = { simple: !!E.simple, sel: !!sel, ok: same(v, p.id) }; E = null; S.fiches = S.fiches.filter(x => x !== p); return r });
+ok(lnk.simple && lnk.sel && lnk.ok, "fiche dépannage : étape liée à une autre fiche (" + JSON.stringify(lnk) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
