@@ -8,7 +8,7 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   if(!window.jspdf){openSheet(id);toast("PDF indisponible hors connexion : affichage simple.");return}
   QUICK=true;$("#pvEd").style.display="";
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
-  f.sections.forEach(s=>{(s.items||[]).forEach(x=>addP(x.proc));(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
+  f.sections.forEach(s=>{if(!f.simple)(s.items||[]).forEach(x=>addP(x.proc));/* fiche simple : le lien est dans le PDF, à côté de l'étape */(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
   try{await viewPdf()}catch(e){}if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}

@@ -43,7 +43,7 @@ const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
   if(k==="splitTextToSize")return s=>String(s).split("\\n");if(k==="getTextWidth")return s=>String(s).length*2;
   if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
   if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
-  if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1};
+  if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,getCurrentPageInfo:()=>({pageNumber:1})};
   return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const pg = await browser.newPage({ viewport: { width: 400, height: 800 } });
@@ -187,6 +187,14 @@ const lnk = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = 
   const r = { simple: !!E.simple, sel: !!btn, ok: same(v, p.id), linked, path: path.join(">"), closed: !$("#ppick").classList.contains("on"), noEss }; E = null; S.fiches = S.fiches.filter(x => x !== p && x !== ess); return r });
 ok(lnk.simple && lnk.sel && lnk.ok && lnk.linked && lnk.closed && lnk.noEss && lnk.path === "Procédures>Moteur>Volvo TAD", "fiche dépannage : étape liée à une procédure choisie par les dossiers, pas d'essai (" + JSON.stringify(lnk) + ")");
 
+// PDF fiche simple : lien « Procédure : … » à côté du numéro de l'étape (zone touchable), plus de gros bouton en haut
+const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.titre = "Test résistance"; S.fiches.push(p);
+  const f = modelOf("depannage"); f.titre = "Dépannage résistance"; f.sections[0].items[0].ti = "Contrôle"; f.sections[0].items[0].t = "Tester"; f.sections[0].items[0].proc = p.id;
+  PREF = f; window.__txt = []; CAP = []; let e = null; try { await toPdf() } catch (x) { e = x.message } CAP = null; PREF = null;
+  const r = { e, txt: window.__txt.some(t => String(t).includes("Procédure : Test résistance")), n: PLNK.length, id: PLNK[0] && same(PLNK[0].id, p.id) };
+  S.fiches = S.fiches.filter(x => x !== p); return r });
+ok(!plk.e && plk.txt && plk.n === 1 && plk.id, "PDF : lien vers la procédure à côté de l'étape (" + JSON.stringify(plk) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
@@ -277,10 +285,10 @@ ok(!(await on("pv")) && await pg.evaluate(() => getComputedStyle(document.getEle
 // Procédure liée depuis un dépannage
 const lk = await pg.evaluate(async id => { const d = modelOf("depannage"); d.titre = "Test dépannage"; const st = d.sections.find(s => s.type === "etapes");
   if (st) st.items = [{ id: uid(), text: "Vérifier", files: [], proc: id }]; await DB.put("fiches", d); await load(); openFromList(d.id);
-  await new Promise(r => setTimeout(r, 300)); const has = !!st && document.querySelector("#pvq").innerText.includes("Test procédure");
+  await new Promise(r => setTimeout(r, 300)); const has = !!st && PLNK.some(l => same(l.id, id)) && !document.querySelector("#pvq").innerText.includes("Test procédure");
   if (has) { goProc(id); await new Promise(r => setTimeout(r, 300)) } const inProc = S.cur === id; pdfClose(); await new Promise(r => setTimeout(r, 300));
   return { has, inProc, back: S.cur === d.id && document.getElementById("pv").classList.contains("on") } }, ph.id);
-ok(lk.has, "bouton de la procédure liée sous le PDF");
+ok(lk.has, "lien de la procédure liée dans le PDF (plus de bouton en haut)");
 ok(lk.inProc && lk.back, "ouvrir la procédure puis Fermer revient au dépannage");
 await pg.evaluate(() => pdfClose());
 

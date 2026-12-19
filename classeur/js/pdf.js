@@ -271,8 +271,9 @@ function pvDraw(f,K){
   doc.setTextColor(0,0,0);
   return doc;
 }
+let PLNK=[];
 async function toPdf(){
-  const f=cur();if(!f)return;
+  const f=cur();if(!f)return;PLNK=[];
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
   if(f.pv)return pvPdf(f);
   if(f.pres===2)return pres2Pdf(f);
@@ -347,8 +348,13 @@ async function toPdf(){
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
   /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
-  const sblk=async(lab,sz,it,gap,ex=0)=>{const F=it.files||[];doc.setFont("helvetica","normal");doc.setFontSize(11);
-    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */y+=gap;para(lab,sz,true,1);if(t)para(t,11,false,2.5);await pics(F)};
+  /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ; touchable dans l'aperçu (PLNK) */
+  const plink=(lab,sz,pr)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),TW),lw=doc.getTextWidth(L[L.length-1]);
+    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),TW);let x=M+lw+5;
+    if(x+tw>M+TW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,TW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
+    PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F=it.files||[];doc.setFont("helvetica","normal");doc.setFontSize(11);
+    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */y+=gap;para(lab,sz,true,0);if(pr)plink(lab,sz,pr);y+=1;if(t)para(t,11,false,2.5);await pics(F)};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
@@ -390,7 +396,7 @@ async function toPdf(){
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
       else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
-        const ti=String(it.ti||"").trim();await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,i?4:0,!(it.files||[]).length&&(it.subs||[]).length?14:0);
+        const ti=String(it.ti||"").trim();await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,i?4:0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
         for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2);continue}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
         const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
@@ -422,7 +428,10 @@ async function showPdf(blob,name){
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),vp=p.getViewport({scale:2}),cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
-      if(SIGPV!=null&&SBOX&&SBOX.p===n){const w=document.createElement("div"),z=document.createElement("button"),B=SBOX;w.className="pvw";w.appendChild(cv);
+      const LK=QUICK?PLNK.filter(l=>l.p===n):[];
+      if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);
+        LK.forEach(l=>{const z=document.createElement("button");z.className="plk";z.setAttribute("aria-label","Ouvrir la procédure");z.style.cssText=`left:${l.x/l.W*100}%;top:${l.y/l.H*100}%;width:${l.w/l.W*100}%;height:${l.h/l.H*100}%`;z.onclick=()=>goProc(String(l.id));w.appendChild(z)});box.appendChild(w)}
+      else if(SIGPV!=null&&SBOX&&SBOX.p===n){const w=document.createElement("div"),z=document.createElement("button"),B=SBOX;w.className="pvw";w.appendChild(cv);
         z.className="sgz";z.textContent="✍ Signer ici";z.style.cssText=`left:${B.x/B.W*100}%;top:${B.y/B.H*100}%;width:${B.w/B.W*100}%;height:${B.h/B.H*100}%`;z.onclick=sigPvGo;w.appendChild(z);box.appendChild(w)}else box.appendChild(cv);
       await p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
     }
