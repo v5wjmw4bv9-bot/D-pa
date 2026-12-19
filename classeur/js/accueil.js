@@ -16,7 +16,7 @@ function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
 function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
-const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure de contrôle :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
+const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
 const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
 const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
@@ -105,7 +105,7 @@ const pdfBase=f=>fileTxt([geOf(f),lowTitle(f.titre)].filter(t=>String(t||"").tri
 const pdfName=f=>pdfBase(f)+".pdf";
 const ALLC="__clients__";
 /* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
-const AUTO=[["Procédures","📘","Procédures de contrôle"],["Dépannage","🔧","Procédures de dépannage"]];
+const AUTO=[["Procédures","📘","Procédures"],["Dépannage","🔧","Procédures de dépannage"]];
 const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
 (()=>{let T=null,D=null,sx=0,sy=0,gx=0,gy=0,justDragged=false;
@@ -141,7 +141,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
 })();
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
-   Les trois grands dossiers de l'accueil (Clients, Procédures de contrôle, Procédures de dépannage) restent toujours à l'accueil. */
+   Les trois grands dossiers de l'accueil (Clients, Procédures, Procédures de dépannage) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
 const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]));
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
@@ -166,7 +166,7 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
   return (want!=null?`<div id="fup" data-lvl="${esc(want)}" class="card fold" style="display:none;border-style:dashed;text-align:center"><h2 style="justify-content:center">↑ Sortir de ce dossier</h2></div>`:"")+`<div id="flds" class="fgrid">${L.map(x=>x[1]).join("")}</div>`}
-/* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures de contrôle) */
+/* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures) */
 const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
 /* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
 const eqGroups=L=>EQUIP.map(([k,l])=>{const V=[...new Set(L.map(f=>String(f[k]||"").trim()).filter(v=>v&&v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
@@ -246,7 +246,7 @@ function renderHome(){
     el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
     +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(cardHtml).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
-  /* Procédures de contrôle / de dépannage : sous-dossiers, puis dossiers automatiques par équipement (un par Automate, Génératrice, Moteur, Régulateur rempli),
+  /* Procédures / Procédures de dépannage : sous-dossiers, puis dossiers automatiques par équipement (un par Automate, Génératrice, Moteur, Régulateur rempli),
      puis les fiches qui ne sont dans aucun de ces dossiers. Une fiche est dans chaque dossier qui la concerne (sans copie) ; « Tous » = dans tous les dossiers de ce type. */
   if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),G=eqGroups(L);
     if(S.eq){const [ek,ev]=S.eq,g=(G.find(x=>x[0]===ek)||[,,[]])[2].find(x=>x[0]===ev);

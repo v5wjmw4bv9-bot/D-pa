@@ -280,8 +280,8 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients, Procédures de contrôle, Procédures de dépannage, sans filtres (" + acc.big + ")");
-ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici » crée un sous-dossier dans Procédures de contrôle, et un dossier dans ce sous-dossier");
+ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, sans filtres (" + acc.big + ")");
+ok(acc.btn && acc.sub === "d:APM802 test" && acc.nest, "« + Nouveau dossier ici » crée un sous-dossier dans Procédures, et un dossier dans ce sous-dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;

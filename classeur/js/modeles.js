@@ -34,7 +34,7 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 
 const MODELES={
   depannage:{nom:"Procédure de dépannage",cat:"Dépannage",simple:1,sections:[["etapes","Étapes"]]},
-  procedure:{nom:"Procédure de contrôle",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
+  procedure:{nom:"Procédure",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -75,7 +75,7 @@ function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
-/* Procédure de contrôle ou de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
+/* Procédure ou procédure de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
 async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!E[S.eq[0]])E[S.eq[0]]=S.eq[1]/* créée dans le dossier « APM 802 » : automate déjà rempli */}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
