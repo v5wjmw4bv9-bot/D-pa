@@ -316,6 +316,12 @@ await pg.locator("#hback").click(); await wait(200);
 const rt = await pg.evaluate(async () => { const r = document.getElementById("htitle").textContent === "Clients" && S.client === ALLC && !document.getElementById("clsave").classList.contains("on"); const f = S.fiches.find(x => clientOf(x) === "Client Retour"); await DB.del("fiches", f.id); await load(); goUp("c"); return r && document.getElementById("htitle").textContent === "Classeur" && document.getElementById("hback").style.display === "none" });
 ok(t1 === "Client Retour" && rt && en.x - (bk.x + bk.width) > 80, "dossier client : nom du dossier en titre, flèche retour en haut à gauche, « Enregistrer » bien à part (" + t1 + ")");
 
+// Flèche retour ronde en haut de la fiche : modifiée = 2e toucher demandé ; et en haut du PDF
+const eb = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); E = modelOf("procedure"); edOpen(); const r = { vis: !!document.querySelector("#ed .fh .hback") };
+  E.titre = "modifié"; edBack(); r.first = document.getElementById("ed").classList.contains("on"); edBack(); r.closed = !document.getElementById("ed").classList.contains("on");
+  r.pv = !!document.querySelector("#pv .fh #pvBack"); return r });
+ok(eb.vis && eb.first && eb.closed && eb.pv, "flèche retour en haut de la fiche (2e toucher si modifiée) et du PDF");
+
 // Qualité des photos : normale (2000 px, 60 %) ou « document à lire » (2500 px, 85 %)
 const qp = await pg.evaluate(async () => {
   const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; const c = cv.getContext("2d");

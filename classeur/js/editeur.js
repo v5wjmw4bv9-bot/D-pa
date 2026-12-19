@@ -12,6 +12,11 @@ function edCancel(btn){const changed=E&&JSON.stringify(E)!==E0;
   if(changed&&btn&&!cArm){cArm=1;btn.textContent="Effacer les modifications ?";setTimeout(()=>{if(cArm){cArm=0;btn.textContent="Retour"}},3000);return}
   cArm=0;if(btn)btn.textContent="Retour";const id=E&&E.id;dropDraft();closeOv("ed");
   if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
+/* Flèche retour en haut de la fiche : s'il y a des modifications, un 2e toucher est demandé pour quitter sans enregistrer */
+let bArm=0;
+function edBack(){const ch=E&&JSON.stringify(E)!==E0;
+  if(ch&&!bArm){bArm=1;toast("Modifications non enregistrées : touche encore la flèche pour quitter sans enregistrer.");setTimeout(()=>{bArm=0},3000);return}
+  bArm=0;edCancel()}
 async function edDup(){if(!E)return;S.cur=E.id;dropDraft();closeOv("ed");await dupSheet()}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
