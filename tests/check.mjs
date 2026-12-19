@@ -96,15 +96,18 @@ const eq = await pg.evaluate(async () => {
   E = modelOf("procedure"); edHtml(); const ed = EQUIP.every(([k]) => !!document.querySelector(`#edbody select[data-k="${k}"]`)); E = null;
   const f = modelOf("procedure"); f.titre = "Test équipements"; Object.assign(f, { automate: "APM 802", generatrice: "LSA 46", moteur: "Volvo TAD", regulateur: "R450" });
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
-  const pdf = ["Automate : APM 802", "Génératrice : LSA 46", "Moteur : Volvo TAD", "Régulateur de tension : R450"].every(x => t.includes(x)) && !window.__txt.includes("Procédures");
+  const pdf = ["Automate : APM 802", "Génératrice : LSA 46", "Moteur : Volvo TAD", "Régulateur : R450"].every(x => t.includes(x)) && !window.__txt.includes("Procédures");
   const old = modelOf("procedure"); old.titre = "Ancienne"; old.regulateur = "R450"; PREF = old; window.__txt = []; CAP = []; let okOld = true; try { await toPdf() } catch (e) { okOld = false } CAP = null; PREF = null;
-  const t2 = window.__txt.join("|"); okOld = okOld && t2.includes("Régulateur de tension : ") && !t2.includes("Automate : ") && !t2.includes("Moteur : ");
+  const t2 = window.__txt.join("|"); okOld = okOld && t2.includes("Régulateur : ") && !t2.includes("Automate : ") && !t2.includes("Moteur : ");
   const o2 = modelOf("procedure"); o2.titre = "Autre";
   const srch = match(f, ["apm", "lsa", "r450"]) && match(f, ["volvo"]) && !match(f, ["r999"]) && match(f, [norm("régulateur")]) && match(f, ["generatrice"]) && !match(o2, ["regulateur"]);
   return { ed, pdf, okOld, srch } });
 ok(eq.ed, "éditeur : menus Automate, Génératrice, Moteur, Régulateur");
 ok(eq.pdf, "PDF procédure : ligne des équipements sous le titre");
 ok(eq.okOld, "champs facultatifs : seul le régulateur rempli apparaît dans le PDF");
+const rgl = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre = "Fiche R"; f.regulateur = "D550"; S.fiches.push(f); S.q = ""; openAuto(0);
+  const k = [...document.querySelectorAll("#list .fold b")].map(x => x.textContent); S.fiches.pop(); renderHome(); return k.includes("Régulateur de tension") && EQUIP.find(x => x[0] === "regulateur")[1] === "Régulateur" });
+ok(rgl, "dossiers : titre « Régulateur de tension » ; fiche et PDF gardent « Régulateur »");
 ok(eq.srch, "recherche par automate, génératrice, moteur, régulateur (valeur ou mot « régulateur »)");
 
 // Dossiers automatiques par équipement : une fiche dans chaque dossier qui la concerne, « Tous » dans tous, sans copie
@@ -115,12 +118,13 @@ const eqd = await pg.evaluate(async () => {
   const names = [...document.querySelectorAll("#list .fgrid:not(#flds) .fold b")].map(x => x.textContent);
   const tags = document.querySelectorAll("#list .card:not(.fold) .tag").length;
   document.querySelector('.fold[data-ev="APM 802"]').click(); const inApm = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).sort().join(",");
-  openEq(); document.querySelector('.fold[data-ev="R450"]').click(); const inReg = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
+  openEq(); document.querySelector('.fold[data-eqf="regulateur"]').click(); const regIn = [...document.querySelectorAll("#list .fold b")].map(x => x.textContent).join(",") + "|" + document.querySelector(".dh h2").textContent;
+  document.querySelector('.fold[data-ev="R450"]').click(); const back = document.querySelector(".dh button").textContent; const inReg = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
   openEq(); const autres = [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",");
   S.fiches = S.fiches.filter(x => ![A, B, C].includes(x)); openAuto(null);
-  return { names: names.join(","), tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
-ok(eqd.names.includes("APM 802") && eqd.names.includes("R450") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
-  "dossiers automatiques APM 802 / R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
+  return { names: names.join(","), regIn, back, tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
+ok(eqd.names.includes("APM 802") && eqd.names.includes("Régulateur de tension") && !eqd.names.includes("R450") && eqd.regIn === "R450|Régulateur de tension" && eqd.back.includes("Régulateur de tension") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
+  "dossiers automatiques APM 802 / Régulateur de tension → R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
 
 // Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
 const smp = await pg.evaluate(async () => {

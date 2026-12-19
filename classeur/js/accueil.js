@@ -169,7 +169,11 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
 /* « + Nouveau dossier ici » : crée un sous-dossier dans le dossier ouvert (ex. APM802 dans Procédures) */
 const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick="this.parentNode.classList.add('on');this.parentNode.querySelector('input').focus()">+ Nouveau dossier ici</button><div class="row"><input id="dhere" placeholder="Nom du dossier (ex. APM802)" onkeydown="if(event.key==='Enter')dirHere(this.closest('.nh').dataset.k)"><button class="p" onclick="dirHere(this.closest('.nh').dataset.k)">Créer</button></div></div>`;
 /* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
-const eqGroups=L=>EQUIP.map(([k,l])=>{const V=[...new Set(L.flatMap(f=>eqVals(f,k)).filter(v=>v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
+/* Titre des dossiers automatiques (le champ de la fiche et le PDF gardent « Régulateur », choix de Gio 19/12) */
+/* Équipements rangés dans UN dossier qui contient un sous-dossier par valeur (Procédures → Régulateur de tension → D550) */
+const EQF=["regulateur"];
+const eqLbl=k=>k==="regulateur"?"Régulateur de tension":EQUIP.find(x=>x[0]===k)[1];
+const eqGroups=L=>EQUIP.map(([k])=>{const l=eqLbl(k);const V=[...new Set(L.flatMap(f=>eqVals(f,k)).filter(v=>v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
   return [k,l,V.map(v=>[v,L.filter(f=>{const X=eqVals(f,k);return X.includes(v)||X.includes("Tous")})])]}).filter(x=>x[2].length);
 const openEq=(k,v)=>{S.eq=k?[k,v]:null;renderHome();window.scrollTo(0,0)};
 const openAuto=i=>{S.ph=null;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
@@ -257,12 +261,18 @@ function renderList(){
   /* Procédures / Procédures de dépannage : sous-dossiers, puis dossiers automatiques par équipement (un par Automate, Génératrice, Moteur, Régulateur rempli),
      puis les fiches qui ne sont dans aucun de ces dossiers. Une fiche est dans chaque dossier qui la concerne (sans copie) ; « Tous » = dans tous les dossiers de ce type. */
   if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),G=eqGroups(L);
-    if(S.eq){const [ek,ev]=S.eq,g=(G.find(x=>x[0]===ek)||[,,[]])[2].find(x=>x[0]===ev);
-      if(g){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(EQUIP.find(x=>x[0]===ek)[1])}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
+    const vTiles=(ek,V)=>`<div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`;
+    if(S.eq){const [ek,ev]=S.eq,gr=G.find(x=>x[0]===ek);
+      /* Dossier « Régulateur de tension » : un sous-dossier par régulateur */
+      if(gr&&ev==null&&EQF.includes(ek)){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(eqLbl(ek))}</h2></div>`+vTiles(ek,gr[2]);return}
+      const g=gr&&gr[2].find(x=>x[0]===ev);
+      if(g){const up=EQF.includes(ek)?`openEq('${ek}')">‹ ${esc(eqLbl(ek))}`:`openEq()">‹ ${esc(a[2])}`;
+        el.innerHTML=`<div class="dh"><button onclick="${up}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(eqLbl(ek))}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
     const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
       +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
-      +G.map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div><div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`).join("")
+      +(G.some(x=>EQF.includes(x[0]))?`<div class="fgrid">${G.filter(x=>EQF.includes(x[0])).map(([ek,el2,V])=>ftile(esc(el2),plural(V.length,"dossier"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
+      +G.filter(x=>!EQF.includes(x[0])).map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div>`+vTiles(ek,V)).join("")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;
   const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
