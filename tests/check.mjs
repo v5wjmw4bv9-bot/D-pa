@@ -215,6 +215,14 @@ const eqx = await pg.evaluate(async () => { E = modelOf("procedure"); E.titre = 
   S.listes.eqx = []; EQUIP.splice(4); await DB.put("meta", { k: "listes", v: S.listes }); openAuto(null); return r });
 ok(eqx.btn && eqx.sel && eqx.fold && eqx.pdf && eqx.kept, "équipement ajouté par l'utilisateur : menu, dossier, PDF, gardé (" + JSON.stringify(eqx) + ")");
 
+// Place de chaque photo : à droite (8 cm) ou grande en dessous (pleine largeur)
+const plc = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.titre = "Place"; E.sections[0].items[0].files = [{ fid: id, rid: id, shapes: [] }, { fid: id, rid: id, shapes: [] }]; edHtml();
+  const segs = document.querySelectorAll("#edbody .seg").length; plSet(0, 1, "0", "g"); const on = document.querySelectorAll("#edbody .seg button.on")[1].textContent;
+  PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; const w = window.__imgs.map(a => Math.round(a[3])).join(","); E = null; return { segs, on, w } });
+ok(plc.segs === 2 && plc.on === "Grande, en dessous" && plc.w === "80,160", "photo à droite ou grande en dessous, au choix (" + JSON.stringify(plc) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");

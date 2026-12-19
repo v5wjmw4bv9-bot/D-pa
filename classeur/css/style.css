@@ -155,3 +155,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .plk{position:absolute;margin:0;padding:0;min-height:0;border:0;border-radius:4px;background:rgba(0,102,204,.08);cursor:pointer}
 /* Icônes des grands dossiers (carré bleu arrondi) */
 .fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
+/* choix de la place d'une photo (fiche simple) */
+.seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff;font-weight:600}

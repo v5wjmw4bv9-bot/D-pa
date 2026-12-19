@@ -366,15 +366,15 @@ async function toPdf(){
     const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
-  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F=(it.files||[]).filter(Boolean),B=F.length>0;if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean),F=F0.filter(x=>x.pl!=="g"),FG=F0.filter(x=>x.pl==="g"),B=F.length>0;/* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
       const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
       y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,it,t,pr);const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
-      if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}return}
-    await stxt(lab,sz,it,t,pr,gap);await pics(F)};
+      if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}for(const x of FG)await picR(x,TW,120,1);return}
+    await stxt(lab,sz,it,t,pr,gap);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
-  const picR=async x=>{const P=await prep(x);if(!P)return;const {d,m}=P,W=PCW,k=Math.min(W/m.w,60/m.h),w=m.w*k,h=m.h*k,X=M+TW-w,cap=String(x.cap||"").trim();
+  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x);if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
     doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");doc.setFontSize(9);
     const labs=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>Object.assign(l,{T:doc.splitTextToSize(String(l.s).replace(/’/g,"'"),W)})),lh=labs.reduce((a,l)=>a+l.T.length*3.9+1.5,0);
     if(y+C.length*4.2+h+(lh?lh+4:0)>PB)nextP();
@@ -451,7 +451,7 @@ async function toPdf(){
         await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
         for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2);
         y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
-        for(let q=p0;q<=p1;q++){doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
+        for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
         doc.setPage(p1);doc.setLineWidth(.2);doc.setDrawColor(0);continue}
       else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
         const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
