@@ -355,19 +355,27 @@ async function toPdf(){
     if(x+tw>M+TW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,TW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F=it.files||[];doc.setFont("helvetica","normal");doc.setFontSize(11);
-    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */y+=gap;doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t);await pics(F)};
+    const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),TW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */y+=gap;
+    /* sous-étape : « 1.1 – Automate : relever… » sur une seule ligne (numéro et début en bleu gras, consigne en gras) */
+    if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim();
+      if(!/^(si\b|s'ils?\b)/i.test(f0)){const m=f0.match(/^([^:]{1,40}:)\s*(.*)$/),tok=[[lab,1,BLEU],["–",1,BLEU]];
+        (m?m[1]:"").split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,BLEU]));(m?m[2]:f0).split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,[0,0,0]]));
+        rich(tok,M,TW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;await pics(F);return}}
+    doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t);await pics(F)};
   /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */
   const stext=t=>{const lh=11*.43;
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
-      const tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0]));
-      const X0=M+5,MW=TW-5,ww=([w,b])=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
-      const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
-      y+=.6;lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0);
-        l.forEach(k=>{doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...(k[1]&&red?ROUGE:[0,0,0]));doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)});y+=.6}
+      const C=red?ROUGE:[0,0,0],tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,C]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0,[0,0,0]]));
+      y+=.6;rich(tok,M+5,TW-5,true);y+=.6}
     y+=2.5};
+  /* mots [texte, gras, couleur] mis en lignes ; bar : petit trait gris à gauche (lignes « Si ») */
+  const rich=(tok,X0,MW,bar)=>{const lh=11*.43,ww=([w,b])=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
+    const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
+    lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
+      l.forEach(k=>{doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
