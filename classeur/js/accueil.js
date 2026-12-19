@@ -18,7 +18,8 @@ function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
-const procList=()=>S.fiches.filter(f=>!E||!same(f.id,E.id)).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
+/* Seulement les fiches des dossiers Procédures et Procédures de dépannage (pas d'essais en charge…), choix de Gio 19/12 */
+const procList=()=>S.fiches.filter(f=>AUTO.some(a=>norm(a[0])===norm(f.categorie||""))&&(!E||!same(f.id,E.id))).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
 const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
 let IP=null;
 function isoProcOpen(si,ri){IP=[si,ri];isoProcRender();openOv("isoproc");$("#isoproc").scrollTop=0}
