@@ -139,12 +139,13 @@ const smp = await pg.evaluate(async () => {
 ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.one && smp.steps === 2, "fiche procédure simple : étapes + un seul bouton « Ajouter une photo », sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
 ok(smp.w === "80,80,80" && smp.txt.length === 0, "PDF simple : étapes numérotées, photos à droite du texte, toutes à 8 cm (" + smp.w + " | manque : " + smp.txt + ")");
 
-// Procédure de dépannage : même fiche simple + case « Défaut affiché », dans le PDF et la recherche
+// Procédure de dépannage : même fiche simple, plus de case « Défaut affiché » (le défaut est dans le titre) ; une ancienne fiche garde son défaut (fiche, PDF, recherche)
 const dep = await pg.evaluate(async () => {
-  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !!document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="galGo"]'); E = null;
+  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="galGo"]');
+  E.defaut = "Ancien"; edHtml(); const old = !!document.querySelector('#edbody input[data-k="defaut"]'); E = null;
   const f = modelOf("depannage"); f.titre = "Dép"; f.defaut = "Manque préchauffage"; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
-  return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
-ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
+  return { ui, old, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
+ok(dep.ui && dep.old && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
 
 // Fiche simple : titre d'étape facultatif et sous-étapes (1.1) avec texte et photos
 const sst = await pg.evaluate(async () => {
