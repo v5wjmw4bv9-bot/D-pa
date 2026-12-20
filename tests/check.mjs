@@ -249,8 +249,10 @@ ok(Object.values(afn).every(Boolean), "fiche « À finir » rangée dans son dos
 const dbl = await pg.evaluate(async () => { const a = modelOf("procedure"); a.titre = "Remplacer le filtre à gasoil"; const b = modelOf("depannage"); b.titre = "Défaut préchauffage";
   S.fiches.push(a, b); E = modelOf("procedure"); edHtml(); const inp = document.querySelector('#edbody input[data-k="titre"]'), w = () => { const d = $("#dupw"); return d.style.display === "none" ? "" : d.textContent };
   const r = []; for (const t of ["Remplacement filtres gasoil", "Défaut alarme", "defaut prechauffage", "Filtre"]) { inp.value = t; ein(inp); r.push(w()) }
+  inp.value = "Remplacement filtre gasoil"; ein(inp); const btn = document.querySelector("#dupw button"); r.push(btn ? btn.textContent : "");
+  window.__dv = 0; const t0 = toPdf; toPdf = async () => { if (cur() === a && PDFV) window.__dv++ }; btn.click(); await new Promise(z => setTimeout(z, 50)); toPdf = t0; r.push(window.__dv + "|" + (E && E.titre)); document.querySelectorAll("#dupw button")[1].click(); r.push(w());
   S.fiches = S.fiches.filter(x => x !== a && x !== b); E = null; return r });
-ok(dbl[0].includes("Remplacer le filtre à gasoil") && dbl[1] === "" && dbl[2].includes("Procédures de dépannage") && dbl[3].includes("filtre"), "fiche qui ressemble déjà signalée sous le titre (" + JSON.stringify(dbl) + ")");
+ok(dbl[0].includes("Remplacer le filtre à gasoil") && dbl[1] === "" && dbl[2].includes("Procédures de dépannage") && dbl[3].includes("filtre") && dbl[4] === "Voir" && dbl[5] === "1|Remplacement filtre gasoil" && dbl[6] === "", "fiche qui ressemble déjà signalée sous le titre (" + JSON.stringify(dbl) + ")");
 
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
