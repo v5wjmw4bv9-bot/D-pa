@@ -224,6 +224,17 @@ const plc = await pg.evaluate(async () => { const cv = document.createElement("c
   PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; const w = window.__imgs.map(a => Math.round(a[3])).join(","); E = null; return { segs, on, w } });
 ok(plc.segs === 2 && plc.on === "Grande, en dessous" && plc.w === "80,160", "photo à droite ou grande en dessous, au choix (" + JSON.stringify(plc) + ")");
 
+// Case « À finir » : la fiche va seulement dans le dossier « À finir » de l'accueil (qui n'existe que s'il y a des fiches à finir)
+const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document.querySelector('#list [data-key="f"]');
+  E = modelOf("procedure"); edHtml(); const box = !!document.querySelector('#edbody .afc input'); afSet(true); const f = E; E = null;
+  f.titre = "Pas finie"; f.automate = "APM 9"; f.id = uid(); await DB.put("fiches", f); await load(); openAuto(null);
+  const tile = document.querySelector('#list [data-key="f"]'), n = tile && tile.textContent.includes("1 fiche");
+  openAf(); const inAf = document.querySelector("#list").textContent.includes("Pas finie");
+  openAuto(0); openEq("automate"); const notProc = !document.querySelector("#list").textContent.includes("APM 9");
+  f.afinir = undefined; delete f.afinir; await DB.put("fiches", f); await load(); openAuto(0); openEq("automate"); const back = document.querySelector("#list").textContent.includes("APM 9");
+  await DB.del("fiches", f.id); await load(); openAuto(null); return { t0, box, n, inAf, notProc, back } });
+ok(Object.values(afn).every(Boolean), "fiche « À finir » rangée dans son dossier puis à sa place une fois finie (" + JSON.stringify(afn) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");

@@ -157,3 +157,4 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
 /* choix de la place d'une photo (fiche simple) */
 .seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+.afc{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:10px 0 4px;font-weight:600}.afc input{width:22px;height:22px;margin:0;flex:none}.afc small{font-weight:400;color:var(--mut)}
