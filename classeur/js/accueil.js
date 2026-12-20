@@ -269,7 +269,9 @@ function renderList(){
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){el.innerHTML=`<div class="dh"><button onclick="goUp('f')">‹ Accueil</button><h2>À finir</h2></div>`+L.map(cardHtml).join("");return}S.af=false}
+  if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
+    const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat([["Autres fiches",L.filter(f=>!autoOf(f))]]).filter(g=>g[1].length);
+    el.innerHTML=`<div class="dh"><button onclick="goUp('f')">‹ Accueil</button><h2>À finir</h2></div>`+GR.map(([t,F])=>`<div class="k">${esc(t)}</div>`+F.map(cardHtml).join("")).join("");return}S.af=false}
   /* Recherche : liste à plat des fiches trouvées dans ce dossier */
   if(words.length&&qa){const R=base.filter(f=>autoOf(f)===qa);el.innerHTML=`<div class="dh"><button onclick="qClear()">‹ ${esc(qa[2])}</button><h2>${esc(qa[2])}</h2></div>`+(R.length?R.map(cardHtml).join(""):'<div class="empty">Aucune fiche ne correspond.</div>');return}
   /* Dossier personnel ouvert : ses sous-dossiers, ses fiches, avec Renommer / Supprimer */

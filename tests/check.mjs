@@ -229,7 +229,7 @@ const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document
   E = modelOf("procedure"); edHtml(); const box = !!document.querySelector('#edbody .afc input'); afSet(true); const f = E; E = null;
   f.titre = "Pas finie"; f.automate = "APM 9"; f.id = uid(); await DB.put("fiches", f); await load(); openAuto(null);
   const tile = document.querySelector('#list [data-key="f"]'), n = tile && tile.textContent.includes("1 fiche");
-  openAf(); const inAf = document.querySelector("#list").textContent.includes("Pas finie");
+  openAf(); const inAf = document.querySelector("#list").textContent.includes("Pas finie") && [...document.querySelectorAll("#list .k")].some(k => k.textContent === "Procédures");
   openAuto(0); openEq("automate"); const notProc = !document.querySelector("#list").textContent.includes("APM 9");
   f.afinir = undefined; delete f.afinir; await DB.put("fiches", f); await load(); openAuto(0); openEq("automate"); const back = document.querySelector("#list").textContent.includes("APM 9");
   await DB.del("fiches", f.id); await load(); openAuto(null); return { t0, box, n, inAf, notProc, back } });
