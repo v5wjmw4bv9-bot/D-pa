@@ -198,6 +198,16 @@ const lnk = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = 
   const r = { simple: !!E.simple, sel: !!btn, ok: same(v, p.id), linked, path: path.join(">"), closed: !$("#ppick").classList.contains("on"), noEss }; E = null; S.fiches = S.fiches.filter(x => x !== p && x !== ess); return r });
 ok(lnk.simple && lnk.sel && lnk.ok && lnk.linked && lnk.closed && lnk.noEss && lnk.path === "Procédures>Moteur>Volvo TAD", "fiche dépannage : étape liée à une procédure choisie par les dossiers, pas d'essai (" + JSON.stringify(lnk) + ")");
 
+// Lier une procédure : la recherche trouve une fiche dans Procédures et Procédures de dépannage (ou seulement dans le dossier ouvert)
+const pps = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Contrôle courroie zorglub"; S.fiches.push(p); const d = modelOf("depannage"); d.titre = "Panne zorglub"; S.fiches.push(d);
+  E = modelOf("depannage"); E.titre = "X"; edHtml(); ppOpen(E.sections.findIndex(s => s.type === "etapes"), 0);
+  const ti = () => [...document.querySelectorAll("#ppres .ppc h2")].map(x => x.textContent).join(",");
+  const inp = $("#ppq"); inp.value = "ZORGLUB"; inp.dispatchEvent(new Event("input")); const all = ti();
+  ppQ(""); document.querySelector('#ppbody [data-pc="Dépannage"]').click(); $("#ppq").value = "zorglub"; $("#ppq").dispatchEvent(new Event("input")); const dep = ti();
+  document.querySelector("#ppres .ppc").click(); const v = E.sections.find(s => s.type === "etapes").items[0].proc;
+  const r = { all, dep, ok: same(v, d.id) }; E = null; S.fiches = S.fiches.filter(x => x !== p && x !== d); return r });
+ok(pps.all === "Contrôle courroie zorglub,Panne zorglub" && pps.dep === "Panne zorglub" && pps.ok, "lier une procédure : recherche dans les deux dossiers ou dans le dossier ouvert (" + JSON.stringify(pps) + ")");
+
 // PDF fiche simple : lien « Procédure : … » à côté du numéro de l'étape (zone touchable), plus de gros bouton en haut
 const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.titre = "Test résistance"; S.fiches.push(p);
   const f = modelOf("depannage"); f.titre = "Dépannage résistance"; f.sections[0].items[0].ti = "Contrôle"; f.sections[0].items[0].t = "Tester"; f.sections[0].items[0].proc = p.id;

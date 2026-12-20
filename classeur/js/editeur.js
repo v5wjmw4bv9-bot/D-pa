@@ -111,8 +111,15 @@ const procPick=(i,j,it)=>{const p=it.proc&&S.fiches.find(f=>same(f.id,it.proc));
   return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},${j})">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},${j})" aria-label="Enlever le lien">×</button></div>`
     :`<div class="acts"><button onclick="ppOpen(${i},${j})">📘 Lier une procédure</button></div>`};
 let PP=null;
-function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null};ppDraw();openOv("ppick")}
+function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null,q:""};ppDraw();openOv("ppick")}
 function ppGo(o){Object.assign(PP,o);ppDraw()}
+/* Recherche dans la fenêtre : dans le dossier ouvert (Procédures ou Procédures de dépannage), ou dans les deux depuis le début ; liste à plat */
+function ppQ(v){PP.q=v;ppRes()}
+function ppRes(){const words=norm(PP.q).split(/\s+/).filter(Boolean),el=$("#ppres");if(!el)return;
+  if(!words.length){el.innerHTML=PP.h;return}
+  const card=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`,
+    A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words))]).filter(g=>g[1].length);
+  el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(card).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
 function ppDel(i,j){delete E.sections[i].items[j].proc;edHtml()}
 function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)E.sections[PP.i].items[PP.j].proc=p.id;PP=null;closeOv("ppick");edHtml()}
 function ppDraw(){const F=procList(),card=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`,cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(card).join(""):"";
@@ -124,7 +131,9 @@ function ppDraw(){const F=procList(),card=f=>`<div class="card ppc" data-id="${e
     else if(PP.ev==null){t=eqLbl(PP.ek);back="{ek:null}";h=`<div class="fgrid">${gr[2].map(([v,X])=>ftile(esc(v),plural(X.length,"fiche"),"ppGo({ev:this.dataset.v})",` data-v="${esc(v)}"`)).join("")}</div>`+cards(EQTOUS[PP.ek]||"Pour tous",gr[3])}
     else{const g=gr[2].find(x=>x[0]===PP.ev);t=PP.ev;back="{ev:null}";h=cards("",g?g[1]:[])}
     if(!h)h='<div class="empty">Aucune procédure ici.</div>'}
-  $("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button>`:""}<h2>${esc(t)}</h2></div>`+h}
+  const a=PP.cat&&AUTO.find(x=>x[0]===PP.cat);PP.h=h;
+  $("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button>`:""}<h2>${esc(t)}</h2></div>`
+    +`<input id="ppq" type="search" value="${esc(PP.q)}" oninput="ppQ(this.value)" placeholder="${!a?"Rechercher dans toutes les procédures…":a[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}" spellcheck="false" autocomplete="off"><div id="ppres"></div>`;ppRes()}
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.categorie==="Dépannage"&&String(E.defaut||"").trim()/* case retirée (Gio met le défaut dans le titre) : seulement les anciennes fiches qui en ont un */?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
