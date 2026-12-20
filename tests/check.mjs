@@ -139,12 +139,13 @@ const smp = await pg.evaluate(async () => {
 ok(smp.simple && !smp.rub && !smp.cat && smp.cam && smp.one && smp.steps === 2, "fiche procédure simple : étapes + un seul bouton « Ajouter une photo », sans rubriques ni catégorie (" + JSON.stringify(smp) + ")");
 ok(smp.w === "80,80,80" && smp.txt.length === 0, "PDF simple : étapes numérotées, photos à droite du texte, toutes à 8 cm (" + smp.w + " | manque : " + smp.txt + ")");
 
-// Procédure de dépannage : même fiche simple + case « Défaut affiché », dans le PDF et la recherche
+// Procédure de dépannage : même fiche simple, plus de case « Défaut affiché » (le défaut est dans le titre) ; une ancienne fiche garde son défaut (fiche, PDF, recherche)
 const dep = await pg.evaluate(async () => {
-  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !!document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="galGo"]'); E = null;
+  E = modelOf("depannage"); edHtml(); const ui = !!E.simple && !document.querySelector('#edbody input[data-k="defaut"]') && !!document.querySelector('#edbody button[onclick^="galGo"]');
+  E.defaut = "Ancien"; edHtml(); const old = !!document.querySelector('#edbody input[data-k="defaut"]'); E = null;
   const f = modelOf("depannage"); f.titre = "Dép"; f.defaut = "Manque préchauffage"; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
-  return { ui, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
-ok(dep.ui && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
+  return { ui, old, pdf: window.__txt.some(t => t.includes("Défaut : Manque préchauffage")), srch: match(f, ["prechauffage"]) } });
+ok(dep.ui && dep.old && dep.pdf && dep.srch, "procédure de dépannage simple avec le défaut affiché (" + JSON.stringify(dep) + ")");
 
 // Fiche simple : titre d'étape facultatif et sous-étapes (1.1) avec texte et photos
 const sst = await pg.evaluate(async () => {
@@ -222,6 +223,17 @@ const plc = await pg.evaluate(async () => { const cv = document.createElement("c
   const segs = document.querySelectorAll("#edbody .seg").length; plSet(0, 1, "0", "g"); const on = document.querySelectorAll("#edbody .seg button.on")[1].textContent;
   PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; const w = window.__imgs.map(a => Math.round(a[3])).join(","); E = null; return { segs, on, w } });
 ok(plc.segs === 2 && plc.on === "Grande, en dessous" && plc.w === "80,160", "photo à droite ou grande en dessous, au choix (" + JSON.stringify(plc) + ")");
+
+// Case « À finir » : la fiche va seulement dans le dossier « À finir » de l'accueil (qui n'existe que s'il y a des fiches à finir)
+const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document.querySelector('#list [data-key="f"]');
+  E = modelOf("procedure"); edHtml(); const box = !!document.querySelector('#edbody .afc input'); afSet(true); const f = E; E = null;
+  f.titre = "Pas finie"; f.automate = "APM 9"; f.id = uid(); await DB.put("fiches", f); await load(); openAuto(null);
+  const tile = document.querySelector('#list [data-key="f"]'), n = tile && tile.textContent.includes("1 fiche");
+  openAf(); const inAf = document.querySelector("#list").textContent.includes("Pas finie") && [...document.querySelectorAll("#list .k")].some(k => k.textContent === "Procédures");
+  openAuto(0); openEq("automate"); const notProc = !document.querySelector("#list").textContent.includes("APM 9");
+  f.afinir = undefined; delete f.afinir; await DB.put("fiches", f); await load(); openAuto(0); openEq("automate"); const back = document.querySelector("#list").textContent.includes("APM 9");
+  await DB.del("fiches", f.id); await load(); openAuto(null); return { t0, box, n, inAf, notProc, back } });
+ok(Object.values(afn).every(Boolean), "fiche « À finir » rangée dans son dossier puis à sa place une fois finie (" + JSON.stringify(afn) + ")");
 
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {

@@ -95,7 +95,7 @@ function exOf(k){
   const today=new Date().toISOString().slice(0,10);
   const signs=()=>Object.assign(F("sign").data,{tnom:"Exemple",tpre:"Technicien",cnom:"Exemple",cpre:"Client",date:today});
   f.automate="Automate X";f.moteur="Moteur Y";
-  if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";f.defaut="Manque préchauffage (texte d’exemple)";
+  if(k==="depannage"){f.titre=EXN+"Défaut manque préchauffage";
     f.sections.find(s=>s.type==="etapes").items=[st("Vérifier la protection du préchauffage, la réarmer si besoin"),st("Mesurer la résistance de préchauffage (débranchée)"),st("Vérifier le thermostat")]}
   else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
     f.sections.find(s=>s.type==="etapes").items=[{t:"Couper le groupe et consigner",files:[]},{t:"Débrancher l’ancien capteur et noter le repère du fil",files:[]},{t:"Brancher le capteur sur l’entrée libre et faire un essai",files:[]}]}
