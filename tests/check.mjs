@@ -245,6 +245,13 @@ const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document
   await DB.del("fiches", f.id); await load(); openAuto(null); return { t0, box, n, inAf, notProc, back } });
 ok(Object.values(afn).every(Boolean), "fiche « À finir » rangée dans son dossier puis à sa place une fois finie (" + JSON.stringify(afn) + ")");
 
+// Doublons : en tapant le titre d'une procédure, les fiches au titre ressemblant sont signalées (pas les autres)
+const dbl = await pg.evaluate(async () => { const a = modelOf("procedure"); a.titre = "Remplacer le filtre à gasoil"; const b = modelOf("depannage"); b.titre = "Défaut préchauffage";
+  S.fiches.push(a, b); E = modelOf("procedure"); edHtml(); const inp = document.querySelector('#edbody input[data-k="titre"]'), w = () => { const d = $("#dupw"); return d.style.display === "none" ? "" : d.textContent };
+  const r = []; for (const t of ["Remplacement filtres gasoil", "Défaut alarme", "defaut prechauffage", "Filtre"]) { inp.value = t; ein(inp); r.push(w()) }
+  S.fiches = S.fiches.filter(x => x !== a && x !== b); E = null; return r });
+ok(dbl[0].includes("Remplacer le filtre à gasoil") && dbl[1] === "" && dbl[2].includes("Procédures de dépannage") && dbl[3].includes("filtre"), "fiche qui ressemble déjà signalée sous le titre (" + JSON.stringify(dbl) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
