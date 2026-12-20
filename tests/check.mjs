@@ -23,7 +23,7 @@ const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
   "TextEncoder TextDecoder DataView Uint8Array ArrayBuffer Node console location fetch alert confirm requestAnimationFrame getComputedStyle history " +
   "localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
-  "DOMParser ResizeObserver MutationObserver getSelection Path2D createImageBitmap ImageData queueMicrotask AbortController HTMLCanvasElement")
+  "DOMParser ResizeObserver MutationObserver URLSearchParams getSelection Path2D createImageBitmap ImageData queueMicrotask AbortController HTMLCanvasElement")
   .split(" ").map(k => [k, "readonly"]));
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: { languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: G },
   rules: { "no-undef": "error", "no-redeclare": "error", "no-dupe-keys": "error", "no-const-assign": "error", "no-func-assign": "error",
@@ -303,7 +303,7 @@ ok(!(await on("ed")) && await on("pv"), "Retour sans modification : ferme direct
 await pg.evaluate(() => pvEdit()); await wait(200);
 const edt = await pg.evaluate(() => document.getElementById("edt").textContent);
 await pg.evaluate(() => { E.titre = "Test modifié"; edBack() }); await wait(100);
-ok(edt === "Test procédure" && await on("ed") && await on("edq") && await pg.evaluate(() => !document.querySelector("#ed .box > .acts:not(#edx) button:not(.p)") && document.getElementById("edqd").textContent === "Supprimer les modifications"), "titre de la fiche en haut, plus de Retour en bas ; retour après modification : fenêtre Enregistrer / Supprimer");
+ok(edt === "Test procédure" && await on("ed") && await on("edq") && await pg.evaluate(() => !document.querySelector("#ed .box > .acts:not(#edx):not(#edor) button:not(.p)") && document.getElementById("edqd").textContent === "Supprimer les modifications"), "titre de la fiche en haut, plus de Retour en bas ; retour après modification : fenêtre Enregistrer / Supprimer");
 await pg.evaluate(() => edqGo(0)); await wait(300);
 ok(!(await on("ed")) && (await pg.evaluate(id => S.fiches.find(f => f.id === id).titre, ph.id)) === "Test procédure", "les modifications effacées ne sont pas gardées");
 await pg.evaluate(() => pvEdit()); await wait(200);
@@ -492,6 +492,18 @@ const dupEd = await pg.evaluate(async () => {
   for (const x of [f, c]) if (x) await DB.del("fiches", x.id); await dropDraft(); E = null; await load(); renderHome();
   return (c && c.sections[0].items[0].t) + "|" + o.sections[0].items[0].t + "|" + (PREF === null) });
 ok(dupEd === "modifié|avant|true", "Dupliquer depuis Modifier garde le texte à l'écran (" + dupEd + ")");
+
+// Correcteur d'orthographe : propositions, sigles (AVR) gardés, « Tout corriger » met le texte de la fiche à jour (service en ligne simulé)
+const orth = await pg.evaluate(async () => {
+  const f = modelOf("procedure"); f.titre = "Contrôle du régulateur"; E = JSON.parse(JSON.stringify(f)); E.simple = true; E.sections[0].items = [{ t: "Verifier le AVR et la tention", files: [] }]; edOpen();
+  const f0 = window.fetch; window.fetch = async (u, o) => { const t = new URLSearchParams(o.body).get("text"), at = w => t.indexOf(w);
+    return { ok: true, json: async () => ({ matches: [
+      { offset: at("Verifier"), length: 8, replacements: [{ value: "Vérifier" }], rule: { issueType: "misspelling" } },
+      { offset: at("AVR"), length: 3, replacements: [{ value: "AVE" }], rule: { issueType: "misspelling" } },
+      { offset: at("tention"), length: 7, replacements: [{ value: "tension" }, { value: "attention" }], rule: { issueType: "misspelling" } }] }) } };
+  await orCheck(); window.fetch = f0; const n = document.querySelectorAll("#orthb .orc").length; orAll();
+  const r = n + "|" + E.sections[0].items[0].t + "|" + /corrigé/.test($("#orthb").innerText); closeOv("orth"); await dropDraft(); edOn = false; closeOv("ed"); E = null; return r });
+ok(orth === "2|Vérifier le AVR et la tension|true", "correcteur d'orthographe : corrige, garde les sigles (" + orth + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

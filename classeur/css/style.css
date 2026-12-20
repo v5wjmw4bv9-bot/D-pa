@@ -119,7 +119,7 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
-#sheet,#ed .box,#pv .box,#isoproc .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
+#sheet,#ed .box,#pv .box,#isoproc .box,#orth .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Fiches dans les listes : carte sobre (blanche en mode clair, gris foncé en mode sombre) avec une fine barre bleue et des étiquettes bleues */
 #list .card:not(.fold){--fc:#fff;background:var(--fc);border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
@@ -157,3 +157,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
 /* choix de la place d'une photo (fiche simple) */
 .seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+/* correcteur d'orthographe */
+.orc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}.orx{margin:4px 0;line-height:1.4}.orx mark{background:#fde2e2;color:#b91c1c;border-radius:3px;padding:0 2px}.orb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.orb button{padding:8px 12px}.orok{color:var(--ok);font-weight:600}
