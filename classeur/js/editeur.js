@@ -158,14 +158,17 @@ function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun te
   N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + bouton « Ajouter une photo » : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
-    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div><div class="seg">${[["","À droite du texte"],["g","Grande, en dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div></div>`).join("")}
+    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div><div class="seg">${[["","À droite"],["l","À gauche"],["t","Dessus"],["g","Dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div><div class="seg">${[["p","Petite"],["m","Moyenne"],["g","Grande"]].map(([v,l])=>`<button class="${phTl(f)===v?"on":""}" onclick="psSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div></div>`).join("")}
     <div class="row ph2"><button class="p" onclick="galGo(${i},'${m}')">Ajouter une photo</button></div>`;
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
 const delSub=(i,j,n)=>{E.sections[i].items[j].subs.splice(n,1);edHtml()};
-/* place de la photo dans le PDF : à droite du texte (8 × 6 cm) ou grande en dessous (pleine largeur) */
-function plSet(i,k,j,v){const p=getPh(i,k,j);if(!p)return;if(v)p.pl=v;else delete p.pl;saveDraft();edHtml()}
+/* place de la photo dans le PDF (pl) : à droite du texte (par défaut), "l" à gauche, "t" dessus, "g" dessous ;
+   taille (ps) : "p" petite, "m" moyenne, "g" grande. Ancienne « Grande, en dessous » (pl "g" sans ps) = grande. */
+const phTl=p=>p.ps||(p.pl==="g"?"g":"m");
+function plSet(i,k,j,v){const p=getPh(i,k,j);if(!p)return;if(!p.ps&&p.pl==="g")p.ps="g";if(v)p.pl=v;else delete p.pl;if(p.ps==="m")delete p.ps;saveDraft();edHtml()}
+function psSet(i,k,j,v){const p=getPh(i,k,j);if(!p)return;p.ps=v;if(v==="m"&&p.pl!=="g")delete p.ps;saveDraft();edHtml()}
 function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
 /* Ancienne procédure (rubriques Texte / Photos / Étapes simples) → nouvelle fiche en étapes, sans rien perdre :
    chaque rubrique devient une étape (titre de la rubrique s'il n'est pas générique, texte, photos avec leurs dessins).

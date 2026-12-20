@@ -298,8 +298,10 @@ async function toPdf(){
   const doc=symText(pdfNew({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"})),M=land?12:16,TW=land?273:178,PB=land?196:282;let y=M;
   const pgN=()=>doc.internal.getCurrentPageInfo().pageNumber,PEND={},nextP=()=>{const n=pgN();PEND[n]=Math.max(PEND[n]||0,y);if(n<doc.getNumberOfPages())doc.setPage(n+1);else doc.addPage();y=M};
   const need=h=>{if(y+h>PB)nextP()},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
-  const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),CW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
-  let CW=TW;/* largeur du texte (plus étroite quand les photos sont à droite) */
+  const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),CW).forEach(l=>{need(lh);y+=lh;doc.text(l,CX,y)});y+=g};
+  let CW=TW,CX=M;/* largeur et début du texte (plus étroit quand il y a des photos à côté) */
+  /* taille des photos (fiches simples) : s = à côté du texte, f = dessus / dessous ; [largeur max, hauteur max] en mm */
+  const PSZ={s:{p:[55,42],m:[PCW,60],g:[100,75]},f:{p:[80,60],m:[120,90],g:[TW,120]}},psz=x=>PSZ[x.pl==="t"||x.pl==="g"?"f":"s"][x.ps||(x.pl==="g"?"g":"m")]||PSZ.s.m;
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   const prep=async x=>{
@@ -363,20 +365,35 @@ async function toPdf(){
   /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
   /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ; touchable dans l'aperçu (PLNK) */
   const plink=(lab,sz,pr)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),CW),lw=doc.getTextWidth(L[L.length-1]);
-    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
-    if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
+    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=CX+lw+5;
+    if(x+tw>CX+CW){y+=4.8;need(4.8);x=CX}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
-  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean),F=F0.filter(x=>x.pl!=="g"),FG=F0.filter(x=>x.pl==="g"),B=F.length>0;/* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
+  /* bloc d'une étape (fiche simple). Place de chaque photo (x.pl) : "" à droite du texte, "l" à gauche, "t" dessus, "g" dessous ;
+     taille (x.ps) : "p" petite, "m" moyenne, "g" grande (ancienne « Grande, en dessous » sans ps = grande) */
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean),FR=F0.filter(x=>!x.pl||!/^[ltg]$/.test(x.pl)),FL=F0.filter(x=>x.pl==="l"),FT=F0.filter(x=>x.pl==="t"),FG=F0.filter(x=>x.pl==="g");
+    const pw=async x=>{const r=await DB.get("fichiers",x.rid).catch(()=>null);if(!r)return 0;const m=await imgSize(await toData(r.blob)),[W,MH]=psz(x);return Math.min(W/m.w,MH/m.h)*m.w};/* largeur réelle : photo en hauteur = colonne plus étroite */
+    const cw=async A=>{let v=0;for(const x of A)v=Math.max(v,await pw(x));return v};let wR=await cw(FR),wL=await cw(FL);
+    if(wR&&wL&&TW-wR-wL-12<50){const k=(TW-62)/(wR+wL);wR*=k;wL*=k}/* photos des deux côtés : il reste au moins 5 cm de texte */
+    const cols=()=>{CX=M+(wL?wL+6:0);CW=TW-(wR?wR+6:0)-(wL?wL+6:0)},full=()=>{CX=M;CW=TW};
+    cols();doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
-    if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
-      const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
-      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,it,t,pr);const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
-      if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}for(const x of FG)await picR(x,TW,120,1);return}
-    await stxt(lab,sz,it,t,pr,gap);for(const x of FG)await picR(x,TW,120,1)};
-  /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
-  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x);if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
-    doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");doc.setFontSize(9);
-    const labs=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>Object.assign(l,{T:doc.splitTextToSize(String(l.s).replace(/’/g,"'"),W)})),lh=labs.reduce((a,l)=>a+l.T.length*3.9+1.5,0);
+    const x0=FT[0]||FR[0]||FL[0];/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
+    if(x0){const r0=await DB.get("fichiers",x0.rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),[W,MH]=psz(x0),hh=Math.min(W/m.w,MH/m.h)*m.h+(String(x0.cap||"").trim()?6:0)+((x0.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8+(FT.length?10:0);need(Math.min(hh,PB-M))}}
+    y+=gap;let lab2=lab;
+    if(FT.length){full();const sub=/^\d+\.\d+$/.test(lab)&&t&&!/^(si\b|s'ils?\b)/i.test(t.split("\n")[0].trim());
+      if(!sub){doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;lab2=null}
+      for(const x of FT)await picR(x,"c");cols()}
+    const body=async()=>{if(lab2!==null)await stxt(lab2,sz,it,t,pr);else if(t)stext(t)};
+    if(!wR&&!wL){await body();full();for(const x of FG)await picR(x,"c");return}
+    const p0=pgN(),y0=y,E=[];await body();E.push([pgN(),y]);
+    if(wR){doc.setPage(p0);y=y0+1;for(const x of FR)await picR(x,"r",wR);E.push([pgN(),y])}
+    if(wL){doc.setPage(p0);y=y0+1;for(const x of FL)await picR(x,"l",wL);E.push([pgN(),y])}
+    const [pe,ye]=E.reduce((a,b)=>b[0]>a[0]||(b[0]===a[0]&&b[1]>a[1])?b:a);doc.setPage(pe);y=ye;full();
+    for(const x of FG)await picR(x,"c")};
+  /* une photo : à droite ("r"), à gauche ("l") ou centrée sur toute la largeur ("c") ; texte au-dessus, commentaires dessous en rouge avec flèche */
+  const picR=async(x,al,cw)=>{const P=await prep(x);if(!P)return;const [W0,MH]=psz(x),W=Math.min(W0,cw||W0);if(al==="c")y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=al==="l"?M:al==="c"?M+(TW-w)/2:M+TW-w,cap=String(x.cap||"").trim();
+    doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),w):[];doc.setFont("helvetica","normal");doc.setFontSize(9);
+    const labs=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>Object.assign(l,{T:doc.splitTextToSize(String(l.s).replace(/’/g,"'"),w-3)})),lh=labs.reduce((a,l)=>a+l.T.length*3.9+1.5,0);
     if(y+C.length*4.2+h+(lh?lh+4:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);const yi=y;y+=h;
@@ -388,7 +405,7 @@ async function toPdf(){
     if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim();
       if(!/^(si\b|s'ils?\b)/i.test(f0)){const m=f0.match(/^([^:]{1,40}:)\s*(.*)$/),tok=[[lab,1,BLEU],["–",1,BLEU]];
         (m?m[1]:"").split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,BLEU]));(m?m[2]:f0).split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,[0,0,0]]));
-        rich(tok,M,CW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}}
+        rich(tok,CX,CW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}}
     doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t)};
   /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */
@@ -397,12 +414,12 @@ async function toPdf(){
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
       const C=red?ROUGE:[0,0,0],tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,C]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0,[0,0,0]]));
-      y+=.6;rich(tok,M+5,CW-5,true);y+=.6}
+      y+=.6;rich(tok,CX+5,CW-5,true);y+=.6}
     y+=2.5};
   /* mots [texte, gras, couleur] mis en lignes ; bar : petit trait gris à gauche (lignes « Si ») */
   const rich=(tok,X0,MW,bar)=>{const lh=11*.43,ww=([w,b])=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
     const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
-    lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
+    lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(X0-3.4,y-lh+.9,X0-3.4,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
       l.forEach(k=>{doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
