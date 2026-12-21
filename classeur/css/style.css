@@ -42,7 +42,8 @@ label button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 .mut{color:var(--mut);font-size:.9rem}
 .grow{flex:1}
 #ann{z-index:35}#qual{z-index:37}
-#cv{width:100%;height:auto;touch-action:none;border-radius:8px;background:#000;display:block}
+#cvw{overflow:auto;max-height:58vh;border-radius:8px;-webkit-overflow-scrolling:touch}#cv.draw{touch-action:none}#anon.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cv{width:100%;max-width:none;height:auto;touch-action:pan-x pan-y;border-radius:8px;background:#000;display:block}
 .thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
 .nb{display:none;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .nb span{flex:1;min-width:180px}

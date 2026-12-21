@@ -307,12 +307,18 @@ function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
    Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
+/* bouton « Entourer » : tant qu'il n'est pas allumé, le doigt fait défiler sans dessiner ; zoom 1× à 4× pour entourer précisément (Gio 21/12) */
+function annDrawOn(v){if(!A)return;A.draw=!!v;$("#cv").classList.toggle("draw",A.draw);$("#anon").classList.toggle("on",A.draw);
+  $("#anhelp").textContent=A.draw?"Dessine un rond, un carré ou un trait (flèche). Touche « Entourer » pour arrêter et faire glisser la photo.":"Touche « Entourer » pour dessiner. Avec + tu zoomes, puis tu fais glisser la photo avec le doigt."}
+function annZoom(d){if(!A)return;const w=$("#cvw"),z0=A.z||1,z=Math.max(1,Math.min(4,z0+d));if(z===z0)return;
+  const cx=(w.scrollLeft+w.clientWidth/2)/z0,cy=(w.scrollTop+w.clientHeight/2)/z0;A.z=z;$("#cv").style.width=z*100+"%";$("#anz").textContent=z+"×";
+  w.scrollLeft=cx*z-w.clientWidth/2;w.scrollTop=cy*z-w.clientHeight/2}
 function annLg(v){if(!A)return;A.lg=v;annLgShow()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anz").textContent="1×";annDrawOn(false);annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
@@ -332,7 +338,7 @@ async function annClose(save){
 (()=>{const cv=$("#cv");
   const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
   cv.addEventListener("pointerdown",e=>{
-    if(!A)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
+    if(!A||!A.draw)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
     A.cur={t:"f",pts:[p]};
   });
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);

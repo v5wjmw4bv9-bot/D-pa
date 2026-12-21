@@ -37,8 +37,8 @@
 
 <div id="ann" class="ov"><div class="box">
   <h2>Annoter la photo</h2>
-  <p class="mut" style="margin:6px 0">Entoure ce qui est important avec le doigt ou la souris : un rond devient un rond, un carré devient un carré, un trait devient une flèche. Puis écris son nom.</p>
-  <canvas id="cv"></canvas>
+  <div class="row" style="margin:6px 0;align-items:center"><button id="anon" onclick="annDrawOn(!(A&&A.draw))" style="flex:none;padding:8px 16px">Entourer</button><span class="grow"></span><button onclick="annZoom(-1)" aria-label="Dézoomer" style="flex:none;width:44px">−</button><span id="anz" class="mut" style="min-width:34px;text-align:center">1×</span><button onclick="annZoom(1)" aria-label="Zoomer" style="flex:none;width:44px">+</button></div><p class="mut" id="anhelp" style="font-size:.88rem;margin:0 0 6px"></p>
+  <div id="cvw"><canvas id="cv"></canvas></div>
   <div id="cm" class="row" style="margin-top:8px;display:none"><input id="ct" placeholder="Nom ou commentaire (facultatif)" onkeydown="if(event.key==='Enter')annOk()"><button class="p" onclick="annOk()">OK</button></div>
   <div id="anlg" class="seg" style="margin-top:8px"><button data-v="nom" onclick="annLg('nom')">Nom à côté</button><button data-v="num" onclick="annLg('num')">Numéros + légende</button><button data-v="seul" onclick="annLg('seul')">Numéros seuls</button></div>
   <div class="acts"><button onclick="annUndo()">Annuler le dernier</button></div>
