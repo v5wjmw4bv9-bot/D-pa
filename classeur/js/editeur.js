@@ -265,13 +265,14 @@ async function edSave(){
 
 /* ---------- 7. PHOTOS ANNOTÉES : flèche, cercle, numéro, légende ---------- */
 let A=null;
-function drawShapes(ctx,shapes,w,nl){
-  const lw=Math.max(3,w/150),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
+/* traits fins (Gio 21/12 : « beaucoup plus fins ») ; LW : épaisseur imposée (PDF) */
+function drawShapes(ctx,shapes,w,nl,LW){
+  const lw=LW||Math.max(1.5,w/450),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
   for(const s of shapes){if(s.c&&!nl)cmt(ctx,s,w,lw,fs);
     ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;
     if(s.t==="a"){
       ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
-      const g=Math.atan2(s.y2-s.y1,s.x2-s.x1),h=lw*4;
+      const g=Math.atan2(s.y2-s.y1,s.x2-s.x1),h=Math.max(lw*4,w/70);
       ctx.beginPath();ctx.moveTo(s.x2,s.y2);ctx.lineTo(s.x2-h*Math.cos(g-.45),s.y2-h*Math.sin(g-.45));ctx.lineTo(s.x2-h*Math.cos(g+.45),s.y2-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
     }else if(s.t==="c"){ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,7);ctx.stroke()}
     else if(s.t==="e"){ctx.beginPath();ctx.ellipse(s.x,s.y,s.rx,s.ry,0,0,2*Math.PI);ctx.stroke()}
