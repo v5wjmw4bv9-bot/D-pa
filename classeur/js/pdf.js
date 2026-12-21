@@ -318,15 +318,22 @@ async function toPdf(){
         const mm=Math.min(fit[0]/W0,fit[1]/H0)/* mm par pixel dans le PDF */;
         {const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
+          /* les numéros ne se chevauchent pas, et ne se posent pas sur une autre zone entourée (Gio 21/12) */
+          const ZB=sh.filter(q=>["r","e","c"].includes(q.t)).map(q=>{const X=q.t==="c"?q.r:q.rx||0,Y=q.t==="c"?q.r:q.ry||0;return {q,b:[q.x-X,q.y-Y,q.x+X,q.y+Y]}}),
+            inb=(x,y)=>x>r+2&&x<W0-r-2&&y>r+2&&y<H0-r-2,noN=(x,y)=>P.every(p=>Math.hypot(p.x-x,p.y-y)>r*2.4),
+            noZ=(x,y,me)=>ZB.every(z=>z.q===me||!(x+r>z.b[0]&&x-r<z.b[2]&&y+r>z.b[1]&&y-r<z.b[3])),
+            pick=(L,me)=>L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1])&&noZ(c[0],c[1],me))||L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1]))||L.find(c=>inb(c[0],c[1]));
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
             else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
               if(nom){const tw=ctx.measureText(q.c).width,X=Math.cos(an)>=0?q.x1+fs*.4:Math.cos(an)<-.3?q.x1-fs*.4-tw:q.x1-tw/2,Y=Math.sin(an)>.3?q.y1+lf:Math.sin(an)<-.3?q.y1-lf*.3:q.y1+lf*.35;NM.push({s:q.c,x:cl(X,2,Math.max(2,W0-2-tw)),y:cl(Y,lf,H0-4)})}
-              else P.push({x:q.x1+Math.cos(an)*r*1.2,y:q.y1+Math.sin(an)*r*1.2,s:q.c,q})}
+              else{const L=[1.2,2.6,4,5.5,7].flatMap(k=>[0,.5,-.5,1,-1].map(da=>[q.x1+Math.cos(an+da)*r*k,q.y1+Math.sin(an+da)*r*k])),o=pick(L,q)||L[0];P.push({x:o[0],y:o[1],s:q.c,q})}}
             else if(q.c){
             const RX=q.t==="c"?q.r:q.rx||0,RY=q.t==="c"?q.r:q.ry||0,tw=nom?ctx.measureText(q.c).width:0,D=nom?fs*1.6:r*4,g=fs*.3,
               C=[[q.x+RX+D,q.y,q.x+RX,q.y,"r"],[q.x,q.y+RY+D,q.x,q.y+RY,"b"],[q.x-RX-D,q.y,q.x-RX,q.y,"l"],[q.x,q.y-RY-D,q.x,q.y-RY,"t"]],
               box=([x,y,,,s])=>!nom?[x-r,y-r,x+r,y+r]:s==="r"?[x+g,y-lf*.6,x+g+tw,y+lf*.6]:s==="l"?[x-g-tw,y-lf*.6,x-g,y+lf*.6]:s==="b"?[x-tw/2,y+g,x+tw/2,y+g+lf*1.1]:[x-tw/2,y-g-lf*1.1,x+tw/2,y-g],
-              o=C.find(c=>{const b=box(c);return b[0]>2&&b[2]<W0-2&&b[1]>2&&b[3]<H0-2});
+              o=nom?C.find(c=>{const b=box(c);return b[0]>2&&b[2]<W0-2&&b[1]>2&&b[3]<H0-2}):
+                pick([1,1.6,2.3].flatMap(k=>{const d=D*k,e=d*.72;return [[q.x+RX+d,q.y,q.x+RX,q.y],[q.x,q.y+RY+d,q.x,q.y+RY],[q.x-RX-d,q.y,q.x-RX,q.y],[q.x,q.y-RY-d,q.x,q.y-RY],
+                  [q.x+RX*.7+e,q.y-RY*.7-e,q.x+RX*.7,q.y-RY*.7],[q.x+RX*.7+e,q.y+RY*.7+e,q.x+RX*.7,q.y+RY*.7],[q.x-RX*.7-e,q.y+RY*.7+e,q.x-RX*.7,q.y+RY*.7],[q.x-RX*.7-e,q.y-RY*.7-e,q.x-RX*.7,q.y-RY*.7]]}),q);
             if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c,q})/* pas de place autour : dans le coin de la zone */;return}
             const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
