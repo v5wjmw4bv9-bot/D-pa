@@ -302,7 +302,7 @@ async function toPdf(){
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   /* une couleur par numéro : le numéro, sa zone entourée ou sa flèche, et le rond du texte de l'étape (idée de Gio 21/12) */
-  const NUMCOL=["#e53935","#1e66f5","#2e9e44","#f08c00","#8e44ad","#00897b","#d81b60","#795548"],ncol=n=>NUMCOL[(Math.max(1,+n)-1)%NUMCOL.length],nrgb=n=>{const h=ncol(n);return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
+  const NUMCOL=["#C0504D","#4F81BD","#6A9A5B","#C9893B","#8064A2","#3E9AA8","#B5677F","#8C7A5B"]/* couleurs douces (Gio 21/12 : « un peu trop vif ») */,ncol=n=>NUMCOL[(Math.max(1,+n)-1)%NUMCOL.length],nrgb=n=>{const h=ncol(n);return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
   const prep=async(x,fit=null)=>{
     /* « Numéros seuls » : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; pas de légende (Gio écrit le numéro dans le texte de l'étape) */
     if(fit&&annMode(x)==="seul")x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
