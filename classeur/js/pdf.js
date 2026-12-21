@@ -303,12 +303,18 @@ async function toPdf(){
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   const prep=async(x,asis=0)=>{
-    const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[];
+    const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[],nums=[];
     /* asis : photo telle que dessinée dans l'éditeur (textes et commentaires écrits sur la photo, à leur place) — fiches simples, demandé par Gio 21/12 */
     if(asis&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
       if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:1600)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
-        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);drawShapes(ctx,x.shapes,W0,false);d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0}}}}
+        let sh=x.shapes;
+        /* asis 2 (photo en grand) : chaque texte ou commentaire devient un numéro rouge sur la photo, le texte est écrit en dessous (idée de Gio 21/12) */
+        if(asis===2){const fs=W0/22,r=fs*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[];
+          sh.forEach(q=>{if(q.t==="t"&&q.s)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s});else if(q.c){const R=q.t==="c"?q.r:q.rx||0;P.push({x:q.x+R+r*1.2,y:q.y,s:q.c})}});
+          P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
+          sh=sh.filter(q=>!(q.t==="t"&&q.s)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n})));nums=P}
+        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);drawShapes(ctx,sh,W0,false);d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0}}}}
     else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
       if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:1600)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
@@ -322,7 +328,7 @@ async function toPdf(){
         Z.forEach(q=>labs.push({s:q.c,...anc(q)}));
         labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}}
     if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d)}
-    return {d,m,labs};
+    return {d,m,labs,nums};
   };
   const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2;doc.setFillColor(239,68,68);doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
   const red=()=>{doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setDrawColor(239,68,68);doc.setFillColor(239,68,68);doc.setLineWidth(.3);doc.setTextColor(0,0,0)};
@@ -379,13 +385,17 @@ async function toPdf(){
       if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}for(const x of FG)await picR(x,TW,120,1);return}
     await stxt(lab,sz,it,t,pr,gap);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
-  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x,1);if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
+  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x,left?2:1);if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
     doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");doc.setFontSize(9);
     const labs=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>Object.assign(l,{T:doc.splitTextToSize(String(l.s).replace(/’/g,"'"),W)})),lh=labs.reduce((a,l)=>a+l.T.length*3.9+1.5,0);
-    if(y+C.length*4.2+h+(lh?lh+4:0)>PB)nextP();
+    doc.setFontSize(10.5);const NL=P.nums.map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-8)})),nh=NL.reduce((a,p)=>a+p.T.length*4.6+1.4,0);
+    if(y+C.length*4.2+h+(lh?lh+4:0)+(nh?nh+3:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);const yi=y;y+=h;
     if(labs.length){red();doc.setFontSize(9);y+=4;labs.forEach(l=>{const px=X+l.ax*k,py=yi+l.ay*k;arrow(X+1,y,px,py);l.T.forEach((ln,n)=>doc.text(ln,X+3,y+3.4+n*3.9));y+=l.T.length*3.9+1.5});unred()}
+    /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
+    if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(239,68,68);doc.circle(X+2.4,y+2.6,2.4,"F");doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.4,y+3.7,{align:"center"});
+      doc.setFont("helvetica","normal");doc.setFontSize(10.5);doc.setTextColor(220,38,38);p.T.forEach((ln,n)=>doc.text(ln,X+7,y+4+n*4.6));y+=p.T.length*4.6+1.4});doc.setTextColor(0,0,0)}
     y+=5};
   const stxt=async(lab,sz,it,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
