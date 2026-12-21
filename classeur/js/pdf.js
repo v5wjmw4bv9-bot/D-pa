@@ -532,6 +532,8 @@ const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 async function showPdf(blob,name){
+  /* autour des pages : couleur du dossier pour une procédure ou un dépannage (Gio 21/12), le PDF ne change pas */
+  {const f=cur(),a=f&&autoOf(f),c=a&&ICOL["a:"+a[0]],bx=$("#pv .box");bx.style.setProperty("--bg",c||"");bx.style.background=c||"";bx.classList.toggle("pvc",!!c)}
   const me=PV={blob,name};const box=$("#pvpages");box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");
   try{
     if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
