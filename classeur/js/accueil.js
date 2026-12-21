@@ -341,7 +341,7 @@ function secView(s){
 }
 function renderSheet(){
   const f=cur();if(!f){closeSheet();return}
-  $("#sheet").innerHTML=`<div class="acts" style="margin:0 0 10px"><button onclick="closeSheet()">${S.back.length?"← Retour à la fiche":"← Retour"}</button></div>
+  $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><h2></h2></div>
   <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
   <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="toPdf()">Enregistrer le PDF</button></div>
