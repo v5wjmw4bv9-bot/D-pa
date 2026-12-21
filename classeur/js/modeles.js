@@ -53,9 +53,10 @@ const THUMB={};
 let TPLC=false;
 const TPLP=["depannage","procedure"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
-  $("#tpl .box>h2").style.display=TPLC?"none":"";/* retour = flèche ronde + titre, comme partout (Gio 21/12) */
-  $("#tplbtns").innerHTML=TPLC?`<div class="fh"><button class="hback" aria-label="Retour" onclick="TPLC=false;tplButtons()"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><h2>Fiche client</h2></div>`+Object.keys(MODELES).filter(k=>!TPLP.includes(k)).map(nm).join("")
-    :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`;
+  /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
+  const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
+  $("#tplbtns").innerHTML=hd+(TPLC?""+Object.keys(MODELES).filter(k=>!TPLP.includes(k)).map(nm).join("")
+    :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`);
   tplThumbs()}
 let THB=false;
 async function tplThumbs(){
