@@ -50,7 +50,7 @@ const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
    Premier écran : Dépannage, Procédure, Client ; « Client » ouvre ensuite les fiches clients (TPLC). */
-let TPLC=false;
+let TPLC=false,TPLE=false;/* TPLE : la fiche en cours vient de « Fiche client » */
 const TPLP=["depannage","procedure"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
@@ -92,7 +92,7 @@ async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.
   const P=S.listes.parent||{},rm=S.listes.dossier.filter(d=>ORGANES.some(o=>norm(o)===norm(d))&&!S.fiches.some(f=>f.dossier===d)&&!Object.keys(P).some(x=>P[x]==="d:"+d));
   if(rm.length){S.listes.dossier=S.listes.dossier.filter(d=>!rm.includes(d));rm.forEach(d=>delete P["d:"+d]);S.listes.ordre=(S.listes.ordre||[]).filter(x=>!rm.some(d=>x==="d:"+d));await DB.put("meta",{k:"listes",v:S.listes})}
   await DB.put("meta",{k:"orgclean",v:1})}catch(e){}}
-async function useModel(k){E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl");edOpen()}
+async function useModel(k){TPLE=TPLC;E=modelOf(k);prefill(E);await orgPrep(k);closeOv("tpl");edOpen()}
 
 /* ---------- EXEMPLES FICTIFS (un par modèle, jamais enregistrés dans le classeur) ----------
    Plus affichés dans l'appli : servent au contrôle automatique (tests/check.mjs) pour vérifier le PDF de chaque modèle rempli. */

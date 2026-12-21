@@ -543,6 +543,12 @@ const tp = await pg.evaluate(() => { document.querySelectorAll(".ov.on").forEach
   const a = [...document.querySelectorAll("#tplbtns .nm")].map(b => b.textContent); document.getElementById("tplcl").click();
   const b = [...document.querySelectorAll("#tplbtns .nm")].length, ok = !!document.querySelector("#tplbtns .nm[onclick*=presence]"); closeOv("tpl"); return [a.length, a[2], b, ok] });
 ok(tp[0] === 3 && tp[1] === "Client" && tp[2] === Object.keys(await pg.evaluate(() => MODELES)).length - 2 && tp[3], "Nouvelle fiche : 3 boutons puis les fiches clients (" + tp.join("|") + ")");
+// Nouvelle fiche laissée vide : la flèche retour revient au choix (Nouvelle fiche, ou Fiche client)
+const vb = await pg.evaluate(async () => { const on = i => document.getElementById(i).classList.contains("on"), n = S.fiches.length;
+  openOv("tpl"); await useModel("depannage"); edBack(); const a = on("tpl") && !on("ed") && !on("edq") && !TPLC;
+  document.getElementById("tplcl").click(); await useModel("essai"); edBack(); const b = on("tpl") && TPLC && !on("ed");
+  closeOv("tpl"); return a && b && S.fiches.length === n });
+ok(vb, "fiche vide + retour : revient à Nouvelle fiche / Fiche client sans rien enregistrer");
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");
