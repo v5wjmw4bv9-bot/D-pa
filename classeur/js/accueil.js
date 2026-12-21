@@ -260,8 +260,7 @@ function renderHome(){renderList();
   const back=dh&&dh.querySelector("button"),h=dh&&dh.querySelector("h2");
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
     back.style.display="none";h.style.display="none";if(![...dh.children].some(x=>x.style.display!=="none"))dh.style.display="none"}
-  else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}
-  document.body.classList.toggle("fond",!back&&!S.cur)}/* photo de fond seulement sur l'accueil */
+  else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   banner();const el=$("#list");
@@ -319,7 +318,7 @@ function renderList(){
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
 let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
 const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
-function openSheet(id){S.cur=id;document.body.classList.remove("fond");renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
+function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
   if(!has(s))return "";
