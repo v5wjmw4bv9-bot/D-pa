@@ -106,7 +106,7 @@ const pdfBase=f=>fileTxt([geOf(f),lowTitle(f.titre)].filter(t=>String(t||"").tri
 const pdfName=f=>pdfBase(f)+".pdf";
 const ALLC="__clients__";
 /* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
-const AUTO=[["Procédures","📘","Procédures"],["Dépannage","🔧","Procédures de dépannage"]];
+const AUTO=[["Procédures","📘","Procédures"],["Dépannage","🔧","Dépannage"]];
 const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
 (()=>{let T=null,D=null,sx=0,sy=0,gx=0,gy=0,justDragged=false;

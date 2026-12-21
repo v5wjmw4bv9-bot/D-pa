@@ -33,7 +33,7 @@ const frows=s=>(s.rows||[]).filter(r=>colsOf(s).some(([k])=>String(r[k]||"").tri
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
 const MODELES={
-  depannage:{nom:"Procédure de dépannage",cat:"Dépannage",simple:1,sections:[["etapes","Étapes"]]},
+  depannage:{nom:"Dépannage",cat:"Dépannage",simple:1,sections:[["etapes","Étapes"]]},
   procedure:{nom:"Procédure",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
@@ -49,7 +49,7 @@ const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
-   Premier écran : Procédure de dépannage, Procédure, Client ; « Client » ouvre ensuite les fiches clients (TPLC). */
+   Premier écran : Dépannage, Procédure, Client ; « Client » ouvre ensuite les fiches clients (TPLC). */
 let TPLC=false;
 const TPLP=["depannage","procedure"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
