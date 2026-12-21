@@ -271,7 +271,8 @@ function renderList(){
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
-    const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat([["Autres fiches",L.filter(f=>!autoOf(f))]]).filter(g=>g[1].length);
+    const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+c.charAt(0).toUpperCase()+c.slice(1),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
+    const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
     el.innerHTML=`<div class="dh"><button onclick="goUp('f')">‹ Accueil</button><h2>À finir</h2></div>`+GR.map(([t,F])=>`<div class="k">${esc(t)}</div>`+F.map(cardHtml).join("")).join("");return}S.af=false}
   /* Recherche : liste à plat des fiches trouvées dans ce dossier */
   if(words.length&&qa){const R=base.filter(f=>autoOf(f)===qa);el.innerHTML=`<div class="dh"><button onclick="qClear()">‹ ${esc(qa[2])}</button><h2>${esc(qa[2])}</h2></div>`+(R.length?R.map(cardHtml).join(""):'<div class="empty">Aucune fiche ne correspond.</div>');return}

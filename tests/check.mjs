@@ -265,6 +265,13 @@ const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document
   f.afinir = undefined; delete f.afinir; await DB.put("fiches", f); await load(); openAuto(0); openEq("automate"); const back = document.querySelector("#list").textContent.includes("APM 9");
   await DB.del("fiches", f.id); await load(); openAuto(null); return { t0, box, n, inAf, notProc, back } });
 ok(Object.values(afn).every(Boolean), "fiche « À finir » rangée dans son dossier puis à sa place une fois finie (" + JSON.stringify(afn) + ")");
+// Fiche client « À finir » : case présente, rangée dans « À finir » sous le nom du client, plus dans le dossier du client
+const afc = await pg.evaluate(async () => { E = modelOf("essai"); edHtml(); const box = !!document.querySelector('#edbody .afc input'); afSet(true); const f = E; E = null;
+  f.titre = "Essai pas fini"; f.id = uid(); f.sections[0].data = Object.assign(f.sections[0].data || {}, { client: "Client Test" }); await DB.put("fiches", f); await load();
+  openAf(); const inAf = document.querySelector("#list").textContent.includes("Essai pas fini") && [...document.querySelectorAll("#list .k")].some(k => k.textContent === "Client : Client Test");
+  openAuto(null); const notCl = !S.fiches.filter(x => !x.afinir).some(x => clientOf(x) === "Client Test");
+  await DB.del("fiches", f.id); await load(); openAuto(null); return { box, inAf, notCl } });
+ok(Object.values(afc).every(Boolean), "fiche client « À finir » rangée sous le nom du client dans « À finir » (" + JSON.stringify(afc) + ")");
 
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
