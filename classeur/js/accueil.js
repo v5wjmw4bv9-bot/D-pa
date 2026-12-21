@@ -156,7 +156,8 @@ const goUp=k=>{S.ph=null;S.af=false;const p=par(k);if(p)openKey(p);else{S.auto=n
 const upLbl=k=>{const p=par(k);return "‹ "+(p?esc(keyName(p)):"Accueil")};
 const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
-const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f82e0"/><stop offset="1" stop-color="#4255bd"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
+/* Le dossier prend la couleur de son grand dossier (variable --fd posée sur la liste, voir topKey) ; reflet clair par-dessus */
+const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z"/><path d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
@@ -169,6 +170,8 @@ const ICO={
   "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
 /* À finir : crayon */
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
+/* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
+const topKey=()=>{if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
 const openAf=()=>{S.ph=null;S.af=true;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
 const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
@@ -265,7 +268,7 @@ function renderHome(){renderList();
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
-  banner();const el=$("#list");
+  banner();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
   /* Barre de recherche seulement dans Procédures et Procédures de dépannage (choix de Gio 19/12) : elle cherche dans ce dossier */
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
