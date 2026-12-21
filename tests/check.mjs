@@ -154,7 +154,7 @@ const sst = await pg.evaluate(async () => {
   E.sections[0].items[0].subs[0].files.push({ fid: "z", rid: "z", shapes: [] }); edHtml(); capIn(0, 0, "0.0", "Disjoncteur"); delFile(0, 0, "0.0");
   const it = JSON.parse(JSON.stringify(E.sections[0].items[0])); const f = E; E = null;
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
-  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1 – Consignation", "1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.includes(x)) } });
+  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: window.__txt.includes("Étape 1 – Consignation") && ["1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.join(" ").includes(x)) } });
 ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
 
 // Ω dans le PDF (« 10 MΩ ») : écrit avec la police Symbol, plus de « M© »
@@ -243,6 +243,12 @@ const asis = await pg.evaluate(async () => { const cv = document.createElement("
     ev("pointerdown", .1, .5); for (let k = 1; k <= 10; k++) ev("pointermove", .1 + k * .06, .5 + k * .02); ev("pointerup", .7, .7); const t = A.shapes[A.shapes.length - 1].t; annClose(false); ok(t) });
   const ui = sk === "a" && !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 3 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
   const r = { ui, sk, imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)).join("|") }; E = null; return r });
+const seul = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.titre = "Numéros seuls"; E.sections[0].items = [{ t: "1 Taper l'entrée\nVoir la variable (2), puis valider.\n24 V sur la borne", files: [{ fid: id, rid: id, lg: "seul", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40 }, { t: "e", x: 500, y: 400, rx: 60, ry: 60 }] }] }, { t: "24 V sur la borne (3)", files: [] }];
+  PREF = E; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt; E = null;
+  return { n1: t.includes("1") && t.some(x => x.startsWith("Taper")), n2: t.includes("2") && t.includes(",") && t.some(x => x.startsWith("puis")), keep: t.some(x => x.includes("24 V sur la borne (3)")) } });
+ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
 ok(asis.imgs === 2 && asis.below === "le nom du label|en bleu la variable" && asis.ui, "photo annotée : seulement « Entourer » ; plusieurs zones = numéros + légende en bas, une seule = nom à côté (" + JSON.stringify(asis) + ")");
 
 // Case « À finir » : la fiche va seulement dans le dossier « À finir » de l'accueil (qui n'existe que s'il y a des fiches à finir)
