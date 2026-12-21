@@ -273,7 +273,7 @@ let A=null;
 function drawShapes(ctx,shapes,w,nl,LW){
   const lw=LW||Math.max(1.5,w/450),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
   for(const s of shapes){if(s.c&&!nl){if(s.t==="a"){ctx.font="bold "+fs+"px -apple-system,sans-serif";const tw=ctx.measureText(s.c).width,x=Math.max(4,Math.min(s.x1-tw/2,ctx.canvas.width-tw-4)),y=s.y1<fs*1.5?s.y1+fs*1.1:s.y1-fs*.4;ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.c,x,y);ctx.fillStyle="#ef4444";ctx.fillText(s.c,x,y)}else cmt(ctx,s,w,lw,fs)}
-    ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;
+    ctx.strokeStyle=ctx.fillStyle=s.col||"#ef4444";ctx.lineWidth=lw;
     if(s.t==="a"){
       ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
       const g=Math.atan2(s.y2-s.y1,s.x2-s.x1),h=Math.max(lw*4,w/70);

@@ -301,6 +301,8 @@ async function toPdf(){
   let CW=TW,NUMT=false;/* NUMT : l'étape a une photo en « Numéros seuls » → les numéros du texte en rond rouge *//* largeur du texte (plus étroite quand les photos sont à droite) */
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
+  /* une couleur par numéro : le numéro, sa zone entourée ou sa flèche, et le rond du texte de l'étape (idée de Gio 21/12) */
+  const NUMCOL=["#e53935","#1e66f5","#2e9e44","#f08c00","#8e44ad","#00897b","#d81b60","#795548"],ncol=n=>NUMCOL[(Math.max(1,+n)-1)%NUMCOL.length],nrgb=n=>{const h=ncol(n);return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
   const prep=async(x,fit=null)=>{
     /* « Numéros seuls » : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; pas de légende (Gio écrit le numéro dans le texte de l'étape) */
     if(fit&&annMode(x)==="seul")x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
@@ -319,17 +321,17 @@ async function toPdf(){
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
             else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
               if(nom){const tw=ctx.measureText(q.c).width,X=Math.cos(an)>=0?q.x1+fs*.4:Math.cos(an)<-.3?q.x1-fs*.4-tw:q.x1-tw/2,Y=Math.sin(an)>.3?q.y1+lf:Math.sin(an)<-.3?q.y1-lf*.3:q.y1+lf*.35;NM.push({s:q.c,x:cl(X,2,Math.max(2,W0-2-tw)),y:cl(Y,lf,H0-4)})}
-              else P.push({x:q.x1+Math.cos(an)*r*1.2,y:q.y1+Math.sin(an)*r*1.2,s:q.c})}
+              else P.push({x:q.x1+Math.cos(an)*r*1.2,y:q.y1+Math.sin(an)*r*1.2,s:q.c,q})}
             else if(q.c){
             const RX=q.t==="c"?q.r:q.rx||0,RY=q.t==="c"?q.r:q.ry||0,tw=nom?ctx.measureText(q.c).width:0,D=nom?fs*1.6:r*4,g=fs*.3,
               C=[[q.x+RX+D,q.y,q.x+RX,q.y,"r"],[q.x,q.y+RY+D,q.x,q.y+RY,"b"],[q.x-RX-D,q.y,q.x-RX,q.y,"l"],[q.x,q.y-RY-D,q.x,q.y-RY,"t"]],
               box=([x,y,,,s])=>!nom?[x-r,y-r,x+r,y+r]:s==="r"?[x+g,y-lf*.6,x+g+tw,y+lf*.6]:s==="l"?[x-g-tw,y-lf*.6,x-g,y+lf*.6]:s==="b"?[x-tw/2,y+g,x+tw/2,y+g+lf*1.1]:[x-tw/2,y-g-lf*1.1,x+tw/2,y-g],
               o=C.find(c=>{const b=box(c);return b[0]>2&&b[2]<W0-2&&b[1]>2&&b[3]<H0-2});
-            if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c})/* pas de place autour : dans le coin de la zone */;return}
+            if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c,q})/* pas de place autour : dans le coin de la zone */;return}
             const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
-            if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A})}});
-          P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
-          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,z:fn/Math.round(W0/22)})));nums=P}
+            if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
+          const COL=new Map();P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
+          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
         drawShapes(ctx,sh,W0,false,.35/mm);
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}
@@ -409,8 +411,8 @@ async function toPdf(){
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);y+=h;
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
-    if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(239,68,68);doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
-      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(220,38,38);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
+    if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
+      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(...nrgb(p.n));p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
     y+=5};
   const stxt=async(lab,sz,it,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
@@ -427,7 +429,7 @@ async function toPdf(){
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
       const nm=NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);
       if(nm){doc.setFont("helvetica","normal");doc.setFontSize(11);const T=doc.splitTextToSize(nm[2],CW-6.5),lh=11*.43;need(lh+1);y+=.8;
-        doc.setFillColor(239,68,68);doc.circle(M+2.2,y+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y+lh-.45,{align:"center"});
+        doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y+lh-.45,{align:"center"});
         doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);T.forEach((l,k)=>{if(k)need(lh);y+=lh;doc.text(l,M+6.5,y)});y+=1.2;continue}
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
