@@ -40,7 +40,7 @@
   <p class="mut" style="margin:6px 0">Entoure ce qui est important avec le doigt ou la souris : un rond devient un rond, un carré devient un carré, un trait devient une flèche. Puis écris son nom.</p>
   <canvas id="cv"></canvas>
   <div id="cm" class="row" style="margin-top:8px;display:none"><input id="ct" placeholder="Nom ou commentaire (facultatif)" onkeydown="if(event.key==='Enter')annOk()"><button class="p" onclick="annOk()">OK</button></div>
-  <div id="anlg" class="seg" style="margin-top:8px"><button data-v="nom" onclick="annLg('nom')">Nom à côté</button><button data-v="num" onclick="annLg('num')">Numéros + légende</button></div>
+  <div id="anlg" class="seg" style="margin-top:8px"><button data-v="nom" onclick="annLg('nom')">Nom à côté</button><button data-v="num" onclick="annLg('num')">Numéros + légende</button><button data-v="seul" onclick="annLg('seul')">Numéros seuls</button></div>
   <div class="acts"><button onclick="annUndo()">Annuler le dernier</button></div>
   <div class="acts"><button onclick="annClose(false)">Ignorer</button><button class="p" onclick="annClose(true)">Terminer</button></div>
 </div></div>
