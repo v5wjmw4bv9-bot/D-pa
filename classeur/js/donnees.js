@@ -30,7 +30,9 @@ async function load(){
   S.listes.eqx.forEach(x=>{if(!EQUIP.some(e=>e[0]===x[0]))EQUIP.push([x[0],String(x[1])])});/* types d'équipement ajoutés par Gio */
   for(const k of ["nature",...EQUIP.map(x=>x[0]),"dossier"]){
     const base=k==="nature"?["Mécanique","Électrique"]:[];
-    S.listes[k]=[...new Set(base.concat(L[k]||[],S.fiches.flatMap(f=>eqVals(f,k)).filter(v=>v&&v!=="Tous")))];
+    /* nature et dossier : une seule valeur (un nom de dossier peut contenir une virgule) ; équipements : plusieurs valeurs séparées par « , » */
+    const vals=f=>k==="nature"||k==="dossier"?[String(f[k]||"").trim()]:eqVals(f,k);
+    S.listes[k]=[...new Set(base.concat(arr(L[k]),S.fiches.flatMap(vals)).filter(v=>v&&v!=="Tous").map(String))];
     if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
   }
 }
@@ -81,35 +83,40 @@ function unzip(u8){
   return out;
 }
 const MIME={pdf:"application/pdf",zip:"application/zip",json:"application/json",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"};
+/* Téléchargement direct d'un fichier (ordinateur, ou navigateur sans partage) */
+function saveFile(f){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
+/* Partage de l'iPhone (« Enregistrer dans Fichiers »…) ; sans partage : téléchargement un par un. false = annulé ou impossible */
+async function shareFiles(files){
+  try{if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});return true}}
+  catch(e){if(e&&e.name==="AbortError")return false;toast("Partage impossible : "+((e&&e.message)||"erreur"));return false}
+  for(const f of files){saveFile(f);if(files.length>1)await new Promise(r=>setTimeout(r,400))}
+  return true}
+/* Renvoie false si l'envoi a été annulé (partage fermé) ou a échoué */
 async function dl(name,data){
-  if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return}
-  if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;return showPdf(data,name)}
+  if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return true}
+  if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;await showPdf(data,name);return true}
   const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
-  try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return}}
-  catch(e){if(e&&e.code==="declined")return}
+  try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return true}}
+  catch(e){if(e&&e.code==="declined")return false}
   const file=new File([data],name,{type});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}
-  catch(e){if(e&&e.name==="AbortError")return}
-  try{const u=URL.createObjectURL(file),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
-  catch(e){toast("Échec du téléchargement.")}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}}
+  catch(e){if(e&&e.name==="AbortError")return false}
+  try{saveFile(file);return true}
+  catch(e){toast("Échec du téléchargement.");return false}
 }
 /* Export : un PDF de chaque fiche, rangé comme dans le classeur (PDF/Clients/<client>/, PDF/<dossier>/, PDF/Autres fiches/) */
 let CAP=null;
 const safeDir=t=>String(t||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,60)||"Sans nom";
 async function allPdfs(){
-  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
-  try{
-    for(const f of S.fiches){
-      CAP=[];S.cur=f.id;
-      try{await toPdf()}catch(e){}
-      const b=CAP[0];CAP=null;if(!b)continue;
-      const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f),dirs=[];
-      const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(capName(c)));
-      if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
-      if(!dirs.length)dirs.push("PDF/Autres fiches");
-      for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
-    }
-  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  const out=[],used=new Set();
+  for(const f of S.fiches){
+    const b=await pdfBlob(f);if(!b)continue;
+    const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f),dirs=[];
+    const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(capName(c)));
+    if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
+    if(!dirs.length)dirs.push("PDF/Autres fiches");
+    for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
+  }
   return out;
 }
 async function exportAll(){
@@ -126,7 +133,7 @@ async function exportAll(){
       for(const k in C)for(const x of await clientPhotoEntries(k,C[k].L,"PDF/Clients/"+safeDir(C[k].nom)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
-    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf));await setDirty(false);
+    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : le rappel « Pense à exporter » reste */
   }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
 }
 /* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
@@ -136,17 +143,13 @@ async function exportAll(){
 let CLS=null;
 const clientFiches=k=>S.fiches.filter(f=>{const c=clientOf(f);return c&&norm(c)===k});
 async function clientPdfFiles(k){
-  const out=[],used=new Set(),keep=S.cur,enc=PDFV;PDFV=false;
-  try{
-    for(const f of clientFiches(k)){
-      CAP=[];S.cur=f.id;
-      try{await toPdf()}catch(e){}
-      const b=CAP[0];CAP=null;if(!b)continue;
-      const base=pdfBase(f);let n=base+".pdf",i=2;
-      while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());
-      out.push(new File([b],n,{type:"application/pdf"}));
-    }
-  }finally{CAP=null;S.cur=keep;PDFV=enc}
+  const out=[],used=new Set();
+  for(const f of clientFiches(k)){
+    const b=await pdfBlob(f);if(!b)continue;
+    const base=pdfBase(f);let n=base+".pdf",i=2;
+    while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());
+    out.push(new File([b],n,{type:"application/pdf"}));
+  }
   return out;
 }
 const capName=c=>c.charAt(0).toUpperCase()+c.slice(1);
@@ -173,23 +176,9 @@ async function clSaveOpen(k){
   $("#clsp").textContent=ph.length+" photo"+(ph.length>1?"s":"")+" allégée"+(ph.length>1?"s":"")+" ("+mo+" Mo) : tes dossiers photos, et un dossier par fiche. Dans Fichiers, touche le ZIP : il devient le dossier « Photos "+nom+" ».";
   bp.textContent="📷 Photos allégées ("+ph.length+")";bp.disabled=false;
 }
-async function clPhotosGo(){
-  const f=CLS&&CLS.photos;if(!f)return;
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});clSaveClose();return}}
-  catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
-  const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);
-  clSaveClose();
-}
+async function clPhotosGo(){const f=CLS&&CLS.photos;if(f&&await shareFiles([f]))clSaveClose()}
 function clSaveClose(){CLS=null;closeOv("clsave")}
-async function clSaveGo(){
-  const files=CLS&&CLS.files;if(!files||!files.length)return;
-  try{
-    if(navigator.canShare&&navigator.canShare({files})){await navigator.share({files});clSaveClose();return}
-  }catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
-  /* Ordinateur ou navigateur sans partage de fichiers : téléchargement des PDF un par un */
-  for(const f of files){const u=URL.createObjectURL(f),a=document.createElement("a");a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);await new Promise(r=>setTimeout(r,400))}
-  clSaveClose();
-}
+async function clSaveGo(){const files=CLS&&CLS.files;if(files&&files.length&&await shareFiles(files))clSaveClose()}
 /* Appui long sur un dossier client (≈0,5 s) ; clic droit sur ordinateur */
 (function(){
   let t=null,x=0,y=0,fired=false;
@@ -239,7 +228,7 @@ async function importFile(e){
       /* chaque fiche est vérifiée et complétée avant d'être enregistrée */
       const L=[];for(const o of L0){const x=o&&o.sections?fixFiche(o):o&&typeof o==="object"?await fromOld(o):null;if(x)L.push(x)}if(!L.length)throw 0;
       for(const m of arr(!Array.isArray(d)&&d.fichiers)){if(!m||!m.id)continue;const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
-      for(const x of L)await DB.put("fiches",x);
+      for(const x of L){if(S.fiches.some(g=>same(g.id,x.id)))x.id=uid();/* « ne remplace rien » : même identifiant qu'une fiche du classeur → copie à part */await DB.put("fiches",x)}
       await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(L.length>1?L.length+" fiches ajoutées.":"Fiche ajoutée.");return;
     }
     await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");

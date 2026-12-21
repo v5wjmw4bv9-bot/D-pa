@@ -10,7 +10,7 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
   f.sections.forEach(s=>{if(!f.simple)(s.items||[]).forEach(x=>addP(x.proc));/* fiche simple : le lien est dans le PDF, à côté de l'étape */(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
-  try{await viewPdf()}catch(e){}if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
+  try{await viewPdf()}catch(e){}if(!same(S.cur,id))return;/* fiche déjà refermée entre-temps */if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
 function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
@@ -137,7 +137,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
     try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){toast("Échec de l’enregistrement de l’ordre.")}};
   document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
   /* pendant le déplacement : pas de défilement de la page */
-  document.addEventListener("touchmove",e=>{if(D||T)if(D)e.preventDefault()},{passive:false});
+  document.addEventListener("touchmove",e=>{if(D)e.preventDefault()},{passive:false});
   document.addEventListener("click",e=>{if(justDragged&&e.target.closest&&e.target.closest("#flds")){e.preventDefault();e.stopImmediatePropagation()}},true);
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
 })();
@@ -206,15 +206,11 @@ const cardHtml=f=>{const ge=geOf(f),a=autoOf(f),bc=a&&ICOL["a:"+a[0]];return `<d
 let FM=null,fmArm=false;
 async function fmOpen(id){const f=S.fiches.find(x=>same(x.id,id));if(!f)return;const me={id:f.id,file:null};FM=me;
   $("#fmt").textContent=geOf(f)?geOf(f)+" · "+f.titre:f.titre;const sh=$("#fmsh"),dl_=$("#fmdel");sh.disabled=true;sh.textContent="Préparation du PDF…";dl_.textContent="Supprimer la fiche";fmArm=false;openOv("fmenu");
-  const keep=S.cur,enc=PDFV;PDFV=false;let b=null;
-  try{CAP=[];S.cur=f.id;await toPdf();b=CAP[0]}catch(e){}finally{CAP=null;S.cur=keep;PDFV=enc}
+  const b=await pdfBlob(f);
   if(FM!==me)return;
   if(b){me.file=new File([b],pdfName(f),{type:"application/pdf"});sh.textContent="Partager le PDF";sh.disabled=false}else sh.textContent="PDF indisponible (hors connexion ?)"}
 function fmClose(){FM=null;closeOv("fmenu")}
-async function fmShare(){const f=FM&&FM.file;if(!f)return;
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});fmClose();return}}
-  catch(e){if(e&&e.name==="AbortError")return;toast("Partage impossible : "+((e&&e.message)||"erreur"));return}
-  await dl(f.name,f);fmClose()}
+async function fmShare(){const f=FM&&FM.file;if(f&&await shareFiles([f]))fmClose()}
 async function fmDel(btn){if(!FM)return;
   if(!fmArm){fmArm=true;btn.textContent="Toucher encore pour confirmer";setTimeout(()=>{if(fmArm){fmArm=false;btn.textContent="Supprimer la fiche"}},4000);return}
   fmArm=false;const id=FM.id;fmClose();
@@ -329,10 +325,10 @@ function secView(s){
   if(!has(s))return "";
   let h=`<div class="sec"><h3>${esc(s.titre)}</h3>`;
   h+=fdata(s).map(([l,v])=>`<div class="kv"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("");
-  if(s.data&&s.data.sigF)h+=`<div class="k">Signature du formateur</div><img class="sg" src="${s.data.sigF}" alt="">`;
-  if(s.data&&s.data.sigT)h+=`<div class="k">Signature du technicien</div><img class="sg" src="${s.data.sigT}" alt="">`;
-  if(s.data&&s.data.sigC)h+=`<div class="k">Signature du client</div><img class="sg" src="${s.data.sigC}" alt="">`;
-  const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${r[k]}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  if(s.data&&s.data.sigF)h+=`<div class="k">Signature du formateur</div><img class="sg" src="${esc(s.data.sigF)}" alt="">`;
+  if(s.data&&s.data.sigT)h+=`<div class="k">Signature du technicien</div><img class="sg" src="${esc(s.data.sigT)}" alt="">`;
+  if(s.data&&s.data.sigC)h+=`<div class="k">Signature du client</div><img class="sg" src="${esc(s.data.sigC)}" alt="">`;
+  const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${esc(r[k])}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
   if(s.form==="iso")h+=[...new Set((s.rows||[]).map(r=>r.proc).filter(Boolean))].map(id=>procBtn({proc:id})).join("");
   if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
   if(s.items.length)h+=`<ol class="steps">${s.items.map(x=>`<li>${stepView(x)}${procBtn(x)}${x.files.length?`<div class="ph">${x.files.map(f=>`<img data-f="${esc(f.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:""}</li>`).join("")}</ol>`;
@@ -341,10 +337,10 @@ function secView(s){
 }
 function renderSheet(){
   const f=cur();if(!f){closeSheet();return}
-  $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><h2></h2></div>
+  $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()">${BACKSVG}</button><h2></h2></div>
   <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
-  <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="toPdf()">Enregistrer le PDF</button></div>
+  <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="savePdf()">Enregistrer le PDF</button></div>
   <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
   hydrate($("#sheet"));
 }

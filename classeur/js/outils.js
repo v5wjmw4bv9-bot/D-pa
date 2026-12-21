@@ -8,6 +8,7 @@
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client
    photos.js    dossiers photos du client (photos allégées)
+   orthographe.js bouton « Corriger l’orthographe » (LanguageTool)
    demarrage.js lancement du classeur (toujours en dernier)
    Tous les fichiers partagent les mêmes variables : un nom ne doit être déclaré qu'une fois.
    Modèle de données (schema 6) :
@@ -24,6 +25,8 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10);
 const same=(a,b)=>String(a)===String(b);
+/* flèche « retour » des boutons ronds (même dessin partout) */
+const BACKSVG='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg>';
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
 function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
 function closeOv(id){$("#"+id).classList.remove("on")}

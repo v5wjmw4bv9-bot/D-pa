@@ -4,7 +4,9 @@ let E0="";
 function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
-async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
+async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
+  if(j===E0){/* fiche comme à l'ouverture : pas de « fiche récupérée » au retour */if(draftSnap){draftSnap="";try{await DB.del("meta","draft")}catch(e){}}return}
+  draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
 async function dropDraft(){edOn=false;draftSnap="";try{await DB.del("meta","draft")}catch(e){}}
 function edCancel(){const id=E&&E.id;dropDraft();closeOv("ed");
   if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
@@ -45,7 +47,7 @@ async function addList(k){
     const sq=x=>norm(x).replace(/\s+/g,""),f=S.listes[k].find(x=>sq(x)===sq(v));/* « APM802 » = « APM 802 » : pas de dossier en double */
     const put=x=>{if(k==="automate"&&E.simple){const V=eqVals(E,k);if(!V.includes(x))V.push(x);E[k]=V.join(", ")}else E[k]=x};/* automate : ajouté aux autres */
     if(f)put(f);
-    else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));put(v);await DB.put("meta",{k:"listes",v:S.listes})}
+    else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));put(v);try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){/* la valeur reste dans la fiche ; la liste sera refaite au prochain chargement */}}
   }
   adding=null;edHtml();toast("Ajouté à la liste.");
 }
@@ -84,7 +86,7 @@ function genRows(i){
 const addRow=i=>{E.sections[i].rows.push({});edHtml()};
 const delRow=(i,r)=>{E.sections[i].rows.splice(r,1);edHtml()};
 function secEditor(s,i){
-  if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${D.sigF}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
+  if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${esc(D.sigF)}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
   if(s.type==="form"){
     const D=s.data,fl=fieldsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${(kd==="dl"?dlH:(a,k2,v)=>inpH(a,kd,v))(`data-s="${i}" data-d="1" data-k="${k}"`,k,D[k])}</div>`);
     if(s.form==="pv")return `<div class="g">${fl.join("")}</div>`;
@@ -92,13 +94,13 @@ function secEditor(s,i){
     if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
     if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
     if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident")return `<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div><div class="pal"><b>Alternateur</b><div class="g">${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`;return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}
-    if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],go=k=>k==="sigC"?`sigClient(${i})`:`sigOpen(${i},'${k}')`,box=(k,t)=>D[k]?`<img class="sg" src="${D[k]}" alt=""><div class="acts"><button onclick="${go(k)}">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="${go(k)}">✍ ${k==="sigC"?"Lire puis signer":"Signer"} (${t})</button></div>`;
+    if(s.form==="sign"){const F=k=>fl[FORMS.sign.findIndex(x=>x[0]===k)],go=k=>k==="sigC"?`sigClient(${i})`:`sigOpen(${i},'${k}')`,box=(k,t)=>D[k]?`<img class="sg" src="${esc(D[k])}" alt=""><div class="acts"><button onclick="${go(k)}">Refaire</button><button class="d" onclick="sigDel(${i},'${k}')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="${go(k)}">✍ ${k==="sigC"?"Lire puis signer":"Signer"} (${t})</button></div>`;
       return `<div class="pal"><b>Technicien</b><div class="g">${F("tnom")}${F("tpre")}</div>${box("sigT","technicien")}</div><div class="pal"><b>Client</b><div class="g">${F("cnom")}${F("cpre")}</div>${box("sigC","client")}</div><div class="g">${F("date")}</div>`}
     return `<div class="g">${fl.join("")}</div>`;
   }
-  if(s.form==="stag2")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=r.sig?`<div class="fl w"><span>Signature</span><img class="sg" src="${r.sig}" alt="" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'sig',${n})">Effacer</button></div>`:`<div class="fl w"><span>Signature</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)">✍ Signer</button></div>`;
+  if(s.form==="stag2")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Stagiaire "+(n+1)).replace(/'/g,"&#39;"),sb=r.sig?`<div class="fl w"><span>Signature</span><img class="sg" src="${esc(r.sig)}" alt="" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'sig',${n})">Effacer</button></div>`:`<div class="fl w"><span>Signature</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'sig',${n},'Signature – '+this.dataset.n)">✍ Signer</button></div>`;
     return `<div class="pal"><div class="row"><b class="grow">Stagiaire ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}${sb}${[["mat","Matin"],["apm","Après-midi"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"cb",r[k])}</div>`).join("")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Stagiaire</button></div>`;
-  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Personne "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${r[k]}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
+  if(s.form==="stag")return s.rows.map((r,n)=>{const nm=esc([r.nom,r.prenom].filter(Boolean).join(" ")||"Personne "+(n+1)).replace(/'/g,"&#39;"),sb=(k,t)=>r[k]?`<div class="fl w"><span>${t}</span><img class="sg" src="${esc(r[k])}" alt="" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)" data-n="${nm}"><button class="d" onclick="sigDel(${i},'${k}',${n})">Effacer</button></div>`:`<div class="fl w"><span>${t}</span><button class="p" data-n="${nm}" onclick="sigOpen(${i},'${k}',${n},'${t} – '+this.dataset.n)">✍ Signer</button></div>`;
     return `<div class="pal"><div class="row"><b class="grow">Personne ${n+1}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${[["nom","Nom"],["prenom","Prénom"],["soc","Société"]].map(([k,l])=>`<div class="fl"><span>${l}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,"",r[k])}</div>`).join("")}<div class="fl"><span>Fonction</span>${foncH(`data-s="${i}" data-r="${n}" data-k="fonc"`,r.fonc)}</div>${sb("sig","Signature")}</div></div>`}).join("")+`<div class="acts"><button onclick="addRow(${i})">+ Personne</button></div>`;
   if(s.type==="paliers")return (s.form==="essai"?`<div class="pal"><b>Créer les lignes automatiquement</b><div class="g"><div class="fl"><span>Durée de l’essai (h)</span>${inpH(`data-s="${i}" data-d="1" data-k="dur" placeholder="2"`,"n",s.data.dur)}</div><div class="fl"><span>Relevé toutes les (min)</span>${inpH(`data-s="${i}" data-d="1" data-k="intv" placeholder="20"`,"n",s.data.intv)}</div></div><div class="acts"><button class="p" onclick="genRows(${i})">Créer les lignes</button></div><p class="mut">Remplace les lignes du tableau. Les mesures déjà saisies aux mêmes temps sont gardées.</p></div>`:"")+s.rows.map((r,n)=>`<div class="pal"><div class="row"><b class="grow">${s.form==="essai"?"Relevé "+(n+1):s.form==="impact"?esc(r.ech||"Essai "+(n+1)):s.form==="iso"?esc(r.circ||"Circuit "+(n+1)):"Palier "+(n+1)}</b><button class="d" onclick="delRow(${i},${n})">×</button></div><div class="g">${colsOf(s).map(([k,l,kd,w])=>`<div class="fl${w?" w":""}"><span>${esc(l)}</span>${inpH(`data-s="${i}" data-r="${n}" data-k="${k}"`,kd,r[k])}</div>`).join("")}${s.form==="iso"?`<div class="fl"><span>Procédure</span><button id="ipb-${i}-${n}" onclick="isoProcOpen(${i},${n})">${isoProcLbl(r)}</button></div>`:""}</div><div class="alm" id="alm-${i}-${n}"></div></div>`).join("")+`<div class="acts"><button onclick="addRow(${i})">${s.form==="essai"?"+ Relevé":s.form==="impact"?"+ Essai":s.form==="iso"?"+ Circuit":"+ Palier"}</button></div>`;
   if(s.type==="texte")return `<textarea ${fld(i,"texte")} spellcheck="true" autocorrect="on" lang="fr">${esc(s.texte)}</textarea><div class="thumbs">${s.files.map((f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k})">×</b><i onclick="annOpen(${i},${k})">✎</i>${szSel(f,`${i},${k},null`)}</div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">+ Photo</button></div>`;
@@ -133,7 +135,7 @@ function ppDraw(){const F=procList(),card=f=>`<div class="card ppc" data-id="${e
     else{const g=gr[2].find(x=>x[0]===PP.ev);t=PP.ev;back="{ev:null}";h=cards("",g?g[1]:[])}
     if(!h)h='<div class="empty">Aucune procédure ici.</div>'}
   const a=PP.cat&&AUTO.find(x=>x[0]===PP.cat);PP.h=h;
-  $("#ppbody").style.setProperty("--fd",PP.cat?ICOL["a:"+PP.cat]:"");$("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button>`:""}<h2>${esc(t)}</h2></div>`
+  $("#ppbody").style.setProperty("--fd",PP.cat?ICOL["a:"+PP.cat]:"");$("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})">${BACKSVG}</button>`:""}<h2>${esc(t)}</h2></div>`
     +`<input id="ppq" type="search" value="${esc(PP.q)}" oninput="ppQ(this.value)" placeholder="${!a?"Rechercher dans toutes les procédures…":a[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}" spellcheck="false" autocomplete="off"><div id="ppres"></div>`;ppRes()}
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
@@ -244,12 +246,13 @@ const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new
   im.onerror=()=>ok(file);im.src=u});
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
-  for(const file of [...e.target.files]){
+  const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
+  try{for(const file of files){
     const id=uid(),blob=ph?await shrink(file,T.q):file;
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     list.push(ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size});
-  }
-  e.target.value="";edHtml();if(row&&IP)isoProcRender();
+  }}catch(err){toast(err&&err.name==="QuotaExceededError"?"Plus de place sur le téléphone : exporte puis supprime des fiches.":"Photo non ajoutée : "+((err&&err.name)||"erreur"))}
+  saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
   if(!E.titre.trim()){toast("Indique un titre.");return}
@@ -264,7 +267,7 @@ async function edSave(){
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
 }
 
-/* ---------- 7. PHOTOS ANNOTÉES : flèche, cercle, numéro, légende ---------- */
+/* ---------- 7. PHOTOS ANNOTÉES : « Entourer » (rond, carré, trait = flèche) ; les anciens dessins (flèche, cercle, numéro, légende) restent affichés ---------- */
 let A=null;
 /* traits fins (Gio 21/12 : « beaucoup plus fins ») ; LW : épaisseur imposée (PDF) */
 function drawShapes(ctx,shapes,w,nl,LW){
@@ -304,16 +307,15 @@ function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
    Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
-function annTool(t){if(A)A.tool=t}
 function annLg(v){if(!A)return;A.lg=v;annLgShow()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";annDraw();openOv("ann")};
   im.src=u;
 }
-function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(A.pend.t==="t"){A.pend.s=v;if(!v)A.shapes.splice(A.shapes.indexOf(A.pend),1)}else{if(v)A.pend.c=v;else delete A.pend.c}A.pend=null;$("#ct").placeholder="Nom ou commentaire (facultatif)"}$("#cm").style.display="none";annDraw()}
+function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
 function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
 async function annClose(save){
   if(A&&save){
@@ -331,19 +333,15 @@ async function annClose(save){
   const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};
   cv.addEventListener("pointerdown",e=>{
     if(!A)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
-    if(A.tool==="n"){A.shapes.push({t:"n",x:p.x,y:p.y,n:A.shapes.filter(s=>s.t==="n").length+1});annDraw();return}
-    if(A.tool==="t"){A.pend={t:"t",x:p.x,y:p.y,s:""};A.shapes.push(A.pend);$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus();return}
-    if(A.tool==="e"){A.cur={t:"f",pts:[p]};return}
-    A.cur=A.tool==="a"?{t:"a",x1:p.x,y1:p.y,x2:p.x,y2:p.y}:{t:"c",x:p.x,y:p.y,r:0};
+    A.cur={t:"f",pts:[p]};
   });
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
-    if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
+    A.cur.pts.push(p);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
-    const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Nom ou commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
+    const ask=z=>{A.pend=z;$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus()};
     /* trait presque droit = flèche automatique, pointe au bout du trait (Gio 21/12) */
-    if(s.t==="f"){const P=s.pts,a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y),dv=L?Math.max(...P.map(q=>Math.abs((b.x-a.x)*(a.y-q.y)-(a.x-q.x)*(b.y-a.y))/L)):1e9;
-      if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y};A.shapes.push(r);ask(r);annDraw();return}
-      const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
-    if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25){A.shapes.push(s);if(s.t==="c")ask(s)}annDraw()};
+    const P=s.pts,a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y),dv=L?Math.max(...P.map(q=>Math.abs((b.x-a.x)*(a.y-q.y)-(a.x-q.x)*(b.y-a.y))/L)):1e9;
+    if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y};A.shapes.push(r);ask(r);annDraw();return}
+    const c=tidy(P);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();

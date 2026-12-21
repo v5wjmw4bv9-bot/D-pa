@@ -54,7 +54,7 @@ let TPLC=false,TPLE=false;/* TPLE : la fiche en cours vient de « Fiche client �
 const TPLP=["depannage","procedure"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
-  const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg></button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
+  const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
   $("#tplbtns").innerHTML=hd+(TPLC?""+Object.keys(MODELES).filter(k=>!TPLP.includes(k)).map(nm).join("")
     :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`);
   tplThumbs()}
@@ -65,16 +65,14 @@ async function tplThumbs(){
     if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
     for(const k of Object.keys(MODELES)){
       if(THUMB[k])continue;
-      let b=null;CAP=[];PREF=modelOf(k);
-      try{await toPdf();b=CAP[0]}catch(e){}finally{CAP=null;PREF=null}
-      if(!b)continue;
+      const b=await pdfBlob(modelOf(k));if(!b)continue;
       try{const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer())}).promise,pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:160/Math.max(v0.width,v0.height)}),cv=document.createElement("canvas");
         cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;THUMB[k]=cv.toDataURL("image/png");
         const el=$("#th-"+k);if(el)el.innerHTML=`<img src="${THUMB[k]}" alt="">`}catch(e){}
     }
   }catch(e){}finally{THB=false}
 }
-async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}}
+async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}await pdfRun(async()=>{PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}})}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
 function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}]});return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
@@ -98,7 +96,7 @@ async function useModel(k){TPLE=TPLC;E=modelOf(k);prefill(E);await orgPrep(k);cl
    Plus affichés dans l'appli : servent au contrôle automatique (tests/check.mjs) pour vérifier le PDF de chaque modèle rempli. */
 const EXN="EXEMPLE FICTIF – ";
 function exOf(k){
-  const f=modelOf(k),S_=t=>f.sections.find(s=>s.titre===t)||{},F=fo=>f.sections.find(s=>s.form===fo)||{data:{},rows:[]};
+  const f=modelOf(k),F=fo=>f.sections.find(s=>s.form===fo)||{data:{},rows:[]};
   const st=(t,o)=>Object.assign({t,files:[]},o||{});
   const ID={client:"Client Exemple",site:"Site Exemple",adresse:"1 rue de l’Exemple, 00000 Exemple-Ville"};
   const today=new Date().toISOString().slice(0,10);

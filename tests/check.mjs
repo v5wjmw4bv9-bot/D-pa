@@ -549,6 +549,26 @@ const vb = await pg.evaluate(async () => { const on = i => document.getElementBy
   document.getElementById("tplcl").click(); await useModel("essai"); edBack(); const b = on("tpl") && TPLC && !on("ed");
   closeOv("tpl"); return a && b && S.fiches.length === n });
 ok(vb, "fiche vide + retour : revient à Nouvelle fiche / Fiche client sans rien enregistrer");
+// Relecture 21/12 : un seul PDF à la fois, « Ajouter des fiches » ne remplace rien, dossier avec virgule, brouillon inutile évité
+const au = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); const r = {};
+  const f = modelOf("procedure"); f.titre = "Série PDF"; await DB.put("fiches", f); await load();
+  const pb = pdfBlob(f); S.cur = f.id; PV = null; const vp = viewPdf(); const b = await pb; await vp;
+  r.serial = !!b && document.getElementById("pv").classList.contains("on") && PV && /série pdf/i.test(PV.name); closeOv("pv"); PV = null; S.cur = null;
+  const old = S.fiches.find(x => x.id === f.id).titre, j = { fiches: [Object.assign(JSON.parse(JSON.stringify(f)), { titre: "Copie importée" })] };
+  await importFile({ target: { files: [new File([JSON.stringify(j)], "ajout.json")], value: "" } });
+  r.keep = S.fiches.find(x => x.id === f.id).titre === old && S.fiches.some(x => x.titre === "Copie importée" && x.id !== f.id);
+  const g = modelOf("procedure"); g.titre = "Virgule"; g.dossier = "Moteur, alternateur"; await DB.put("fiches", g); await load();
+  r.comma = S.listes.dossier.includes("Moteur, alternateur") && !S.listes.dossier.includes("alternateur");
+  for (const x of S.fiches.filter(x => ["Série PDF", "Copie importée", "Virgule"].includes(x.titre))) await DB.del("fiches", x.id);
+  S.listes.dossier = S.listes.dossier.filter(d => d !== "Moteur, alternateur"); await load();
+  await DB.del("meta", "draft"); E = modelOf("procedure"); edOpen(); await saveDraft(); r.noDraft = !(await DB.get("meta", "draft"));
+  E.titre = "change"; await saveDraft(); r.draft = !!(await DB.get("meta", "draft")); E.titre = ""; await saveDraft(); r.back = !(await DB.get("meta", "draft"));
+  await dropDraft(); closeOv("ed"); E = null; return r });
+ok(au.serial, "un seul PDF à la fois (miniature + aperçu en même temps)");
+ok(au.keep, "« Ajouter des fiches » ne remplace jamais une fiche du classeur");
+ok(au.comma, "un nom de dossier avec une virgule reste un seul dossier");
+ok(au.noDraft && au.draft && au.back, "brouillon gardé seulement si la fiche a changé (" + JSON.stringify(au) + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

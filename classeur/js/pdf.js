@@ -282,7 +282,6 @@ function pvDraw(f,K){
   return doc;
 }
 let PLNK=[];
-/* Photos des fiches simples : "B" = à droite du texte, 8 cm (choix de Gio 19/12) ; "" = 10 × 7,5 cm sous le texte ; "A" = 8 × 6 cm sous le texte */
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
@@ -302,18 +301,18 @@ async function toPdf(){
   let CW=TW;/* largeur du texte (plus étroite quand les photos sont à droite) */
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
-  const prep=async(x,asis=0,fit=null)=>{
+  const prep=async(x,fit=null)=>{
     const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[],nums=[];
-    /* asis : photo telle que dessinée dans l'éditeur (textes et commentaires écrits sur la photo, à leur place) — fiches simples, demandé par Gio 21/12 */
-    if(asis&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
+    /* fit = [largeur, hauteur] max. en mm : photo d'une fiche simple, numéros ou noms posés à côté des zones (Gio 21/12) */
+    if(fit&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
       if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         let sh=x.shapes;
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const NM=[];
-        /* asis 2 : chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
+        /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
            Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
-        const mm=fit?Math.min(fit[0]/W0,fit[1]/H0):178/W0/* mm par pixel dans le PDF */;
-        if(asis===2){const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
+        const mm=Math.min(fit[0]/W0,fit[1]/H0)/* mm par pixel dans le PDF */;
+        {const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
             else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
@@ -329,7 +328,7 @@ async function toPdf(){
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A})}});
           P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
           sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,z:fn/Math.round(W0/22)})));nums=P}
-        drawShapes(ctx,sh,W0,false,asis===2?.35/mm:0);
+        drawShapes(ctx,sh,W0,false,.35/mm);
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}
     else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
@@ -370,9 +369,8 @@ async function toPdf(){
     if(L.length){red();L.forEach(o=>{const ty=y+h+gapL+off[o.r];arrow(o.ax,ty-1.5,o.ax,y+o.l.by*k+1.2);o.T.forEach((ln,n)=>doc.text(ln,o.tx,ty+2.5+n*4.3))});unred()}
     y+=h+gapL+lab+5};
   /* Plusieurs photos de suite : les petites et normales côte à côte (jusqu'à 3), les grandes et très grandes chacune sur sa ligne */
-  /* Fiche simple : une photo seule en grand ; plusieurs photos 2 par ligne, en grand aussi */
-  SZ.s=[100,75];
-  const pics=async list=>{list=list.filter(Boolean);if(f.simple){for(const x of list){if(String(x.cap||"").trim()){need(40);para(x.cap,10.5,true,1.5)}await pic(Object.assign({},x,{sz:"s"}))}return}/* une photo par ligne, en grand, texte au-dessus (choix de Gio) */let run=[];
+  /* (fiches simples : leurs photos passent par picR, à droite du texte ou en grand) */
+  const pics=async list=>{list=list.filter(Boolean);let run=[];
     const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
     for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
   const grp=async(list,per=3,MH2)=>{
@@ -385,7 +383,7 @@ async function toPdf(){
       const rh=Math.max(...G.map(g=>g.h)),lab=Math.max(...G.map(g=>g.lh)),gapL=lab?7:0;need(ch+(ch?1.5:0)+rh+gapL+lab+4);
       if(ch){doc.setTextColor(0,0,0);G.forEach((g,c)=>g.C.forEach((l,n)=>doc.text(l,M+c*(cw+gap),y+3.6+n*4.5)));y+=ch+1.5}doc.setFont("helvetica","normal");
       G.forEach((g,c)=>{const x0=M+c*(cw+gap);doc.addImage(g.d,"JPEG",x0,y,g.w,g.h);
-        if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5-(n?0:0),x0+l.bx*g.k,y+l.by*g.k+1.2);
+        if(g.labs.length){red();let ty=y+rh+gapL;g.labs.forEach((l,n)=>{const T=g.T[n];arrow(x0+Math.min(cw-2,Math.max(2,l.bx*g.k)),ty-1.5,x0+l.bx*g.k,y+l.by*g.k+1.2);
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
   /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
@@ -402,14 +400,12 @@ async function toPdf(){
       if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}for(const x of FG)await picR(x,TW,120,1);return}
     await stxt(lab,sz,it,t,pr,gap);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
-  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x,2,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
-    doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");doc.setFontSize(9);
-    const labs=P.labs.sort((p,q)=>p.bx-q.bx).map(l=>Object.assign(l,{T:doc.splitTextToSize(String(l.s).replace(/’/g,"'"),W)})),lh=labs.reduce((a,l)=>a+l.T.length*3.9+1.5,0);
+  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
+    doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");
     doc.setFontSize(11);const NL=P.nums.map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)})),nh=NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0);
-    if(y+C.length*4.2+h+(lh?lh+4:0)+(nh?nh+3:0)>PB)nextP();
+    if(y+C.length*4.2+h+(nh?nh+3:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
-    doc.addImage(d,"JPEG",X,y,w,h);const yi=y;y+=h;
-    if(labs.length){red();doc.setFontSize(9);y+=4;labs.forEach(l=>{const px=X+l.ax*k,py=yi+l.ay*k;arrow(X+1,y,px,py);l.T.forEach((ln,n)=>doc.text(ln,X+3,y+3.4+n*3.9));y+=l.T.length*3.9+1.5});unred()}
+    doc.addImage(d,"JPEG",X,y,w,h);y+=h;
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
     if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(239,68,68);doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
       doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(220,38,38);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
@@ -424,7 +420,7 @@ async function toPdf(){
     doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t)};
   /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */
-  const stext=t=>{const lh=11*.43;
+  const stext=t=>{
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
@@ -503,7 +499,14 @@ async function toPdf(){
 }
 /* Aperçu PDF : affiché dans la page, sans rien enregistrer dans Fichiers */
 let PDFV=false,PV=null;
-async function viewPdf(){PDFV=true;try{await toPdf()}finally{PDFV=false}}
+/* Une seule fabrication de PDF à la fois : CAP, PDFV et PREF sont partagés (ex. miniatures de « Nouvelle fiche » en cours pendant qu'on touche un PDF) */
+let PDFQ=Promise.resolve();
+const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
+/* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
+const pdfBlob=f=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;CAP=[];PREF=f;
+  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc}});
+const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
+const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 async function showPdf(blob,name){
@@ -538,8 +541,7 @@ async function sigClient(i,done){
   SIGPV=i;SBOX=null;sigPvShow(true);
   $("#pvs p").textContent=done?"✔ Document signé. Touchez le cadre du client pour refaire la signature.":"Lisez le document, puis touchez le cadre « Signature du client » pour indiquer votre nom et signer.";
   $("#pvs2 .p").textContent=done?"Terminer":"✍ J’ai lu, je signe";$("#pvs2 .p").onclick=done?pdfClose:sigPvGo;
-  PREF=E;PDFV=true;
-  try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}
+  await pdfRun(async()=>{PREF=E;PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}});
   if(SIGPV===i&&!$("#pv").classList.contains("on")){SIGPV=null;sigPvShow(false);sigPvOpen(i)}
 }
 /* ouvre le cadre de signature du client avec ses champs Nom / Prénom */

@@ -19,19 +19,22 @@ async function orCheck(){const F=orFields();if(!F.length){toast("Rien à corrige
   OR={list:[],busy:true};orDraw();openOv("orth");const packs=[[]];let n=0;
   F.forEach(el=>{const l=el.value.length+2;if(n+l>8000&&packs[packs.length-1].length){packs.push([]);n=0}packs[packs.length-1].push(el);n+=l});
   try{for(const P of packs){let txt="";const at=P.map(el=>{const o=txt.length;txt+=el.value+"\n\n";return o});
-      const r=await fetch(LT_URL,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
-        body:new URLSearchParams({text:txt,language:"fr",disabledRules:LT_OFF,disabledCategories:"TYPOGRAPHY"})});
+      /* réseau faible sur le terrain : on abandonne après 25 s au lieu d'attendre sans fin */
+      const ac=new AbortController(),to=setTimeout(()=>ac.abort(),25000);let r;
+      try{r=await fetch(LT_URL,{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/x-www-form-urlencoded"},
+        body:new URLSearchParams({text:txt,language:"fr",disabledRules:LT_OFF,disabledCategories:"TYPOGRAPHY"})})}finally{clearTimeout(to)}
       if(!r.ok)throw new Error(r.status===429?"trop":"http");const j=await r.json();
       (j.matches||[]).forEach(m=>{const k=at.findIndex((o,i)=>m.offset>=o&&m.offset+m.length<=o+P[i].value.length);if(k<0)return;
         const el=P[k],off=m.offset-at[k],w=el.value.substr(off,m.length),miss=(m.rule&&m.rule.issueType)==="misspelling";
         if(miss&&orKeep(w))return;if(/^[A-Z0-9Ω]{2,}$/.test(w))return;
         OR.list.push({el,off,len:m.length,w,reps:(m.replacements||[]).slice(0,3).map(x=>x.value),msg:m.shortMessage||m.message||"",lbl:orLabel(el),miss})})}
     OR.busy=false}
-  catch(e){OR={err:/trop/.test(e.message)?"Trop de vérifications d’un coup : réessaie dans une minute.":"Pas de connexion : le correcteur a besoin d’Internet. (Le correcteur du clavier marche toujours.)"}}
+  catch(e){OR={err:/trop/.test(e.message)?"Trop de vérifications d’un coup : réessaie dans une minute.":"Pas de connexion (ou trop lente) : le correcteur a besoin d’Internet. (Le correcteur du clavier marche toujours.)"}}
   orDraw()}
 function orCtx(it){const v=it.el.value,a=Math.max(0,it.off-30),b=Math.min(v.length,it.off+it.len+30);
   return (a?"…":"")+esc(v.slice(a,it.off))+"<mark>"+esc(v.substr(it.off,it.len))+"</mark>"+esc(v.slice(it.off+it.len,b))+(b<v.length?"…":"")}
 function orDraw(){const b=$("#orthb");if(!OR)return;
+  if(OR.err||OR.busy)$("#orall").style.display="none";
   if(OR.err){b.innerHTML=`<p>${esc(OR.err)}</p>`;return}if(OR.busy){b.innerHTML=`<p class="mut">Vérification en cours…</p>`;return}
   const L=OR.list.filter(x=>!x.done);
   if(!L.length){b.innerHTML=`<p class="orok">${OR.list.length?"Tout est corrigé.":"Aucune faute trouvée."}</p>`;$("#orall").style.display="none";return}
