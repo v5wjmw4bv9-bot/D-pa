@@ -298,15 +298,20 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
   const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;let eE=0,eR=0;
   P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
-function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width)}
-function annTool(t){if(A)A.tool=t;document.querySelectorAll("#tools button").forEach(b=>b.classList.toggle("on",b.dataset.t===t))}
+function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
+/* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
+   Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
+const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
+function annTool(t){if(A)A.tool=t}
+function annLg(v){if(!A)return;A.lg=v;annLgShow()}
+function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),tool:"e",cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);annTool("e");$("#cm").style.display="none";annDraw();openOv("ann")};
   im.src=u;
 }
-function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(A.pend.t==="t"){A.pend.s=v;if(!v)A.shapes.splice(A.shapes.indexOf(A.pend),1)}else{if(v)A.pend.c=v;else delete A.pend.c}A.pend=null;$("#ct").placeholder="Légende (ex : repère 1)"}$("#cm").style.display="none";annDraw()}
+function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(A.pend.t==="t"){A.pend.s=v;if(!v)A.shapes.splice(A.shapes.indexOf(A.pend),1)}else{if(v)A.pend.c=v;else delete A.pend.c}A.pend=null;$("#ct").placeholder="Nom ou commentaire (facultatif)"}$("#cm").style.display="none";annDraw()}
 function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
 async function annClose(save){
   if(A&&save){
@@ -316,7 +321,7 @@ async function annClose(save){
       const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.6)),id=uid();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;
-    ph.shapes=A.shapes;
+    ph.shapes=A.shapes;if(A.lg)ph.lg=A.lg;
   }
   A=null;closeOv("ann");edHtml();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
 }
@@ -332,7 +337,7 @@ async function annClose(save){
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
     if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
-    const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
+    const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Nom ou commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
     if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
     if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25){A.shapes.push(s);if(s.t==="c")ask(s)}annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);

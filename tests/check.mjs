@@ -239,8 +239,9 @@ const asis = await pg.evaluate(async () => { const cv = document.createElement("
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
   E = modelOf("procedure"); E.titre = "Sur la photo"; E.sections[0].items[0].files = [{ fid: id, rid: id, shapes: [{ t: "a", x1: 100, y1: 100, x2: 300, y2: 300 }, { t: "t", x: 320, y: 320, s: "le nom du label" }, { t: "c", x: 600, y: 400, r: 50, c: "en bleu la variable" }] }, { fid: id, rid: id, pl: "g", shapes: [{ t: "t", x: 50, y: 50, s: "tapé l'entrée" }] }];
   PREF = E; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
-  const r = { imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)).join("|") }; E = null; return r });
-ok(asis.imgs === 2 && asis.below === "le nom du label|en bleu la variable|tapé l'entrée", "fiche simple : numéros sur la photo et commentaires en petit en dessous (à droite et en grand) (" + JSON.stringify(asis) + ")");
+  const ui = !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 2 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
+  const r = { ui, imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)).join("|") }; E = null; return r });
+ok(asis.imgs === 2 && asis.below === "le nom du label|en bleu la variable" && asis.ui, "photo annotée : seulement « Entourer » ; plusieurs zones = numéros + légende en bas, une seule = nom à côté (" + JSON.stringify(asis) + ")");
 
 // Case « À finir » : la fiche va seulement dans le dossier « À finir » de l'accueil (qui n'existe que s'il y a des fiches à finir)
 const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document.querySelector('#list [data-key="f"]');
