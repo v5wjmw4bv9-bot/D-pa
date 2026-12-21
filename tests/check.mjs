@@ -234,6 +234,14 @@ const plc = await pg.evaluate(async () => { const cv = document.createElement("c
   PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; const w = window.__imgs.map(a => Math.round(a[3])).join(","); E = null; return { segs, on, w } });
 ok(plc.segs === 2 && plc.on === "Grande, en dessous" && plc.w === "80,160", "photo à droite ou grande en dessous, au choix (" + JSON.stringify(plc) + ")");
 
+// Fiche simple : les textes écrits sur la photo restent sur la photo, à leur place (pas recopiés en petit dessous)
+const asis = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.titre = "Sur la photo"; E.sections[0].items[0].files = [{ fid: id, rid: id, shapes: [{ t: "a", x1: 100, y1: 100, x2: 300, y2: 300 }, { t: "t", x: 320, y: 320, s: "le nom du label" }, { t: "c", x: 600, y: 400, r: 50, c: "en bleu la variable" }] }, { fid: id, rid: id, pl: "g", shapes: [{ t: "t", x: 50, y: 50, s: "tapé l'entrée" }] }];
+  PREF = E; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
+  const r = { imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)) }; E = null; return r });
+ok(asis.imgs === 2 && asis.below.length === 0, "fiche simple : textes et commentaires dessinés sur la photo, comme dans l'éditeur (" + JSON.stringify(asis) + ")");
+
 // Case « À finir » : la fiche va seulement dans le dossier « À finir » de l'accueil (qui n'existe que s'il y a des fiches à finir)
 const afn = await pg.evaluate(async () => { openAuto(null); const t0 = !document.querySelector('#list [data-key="f"]');
   E = modelOf("procedure"); edHtml(); const box = !!document.querySelector('#edbody .afc input'); afSet(true); const f = E; E = null;
