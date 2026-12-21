@@ -278,8 +278,8 @@ function drawShapes(ctx,shapes,w,nl){
     else if(s.t==="r"){ctx.strokeRect(s.x-s.rx,s.y-s.ry,2*s.rx,2*s.ry)}
     else if(s.t==="f"&&s.pts.length>1){ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(s.pts[0].x,s.pts[0].y);s.pts.forEach(q=>ctx.lineTo(q.x,q.y));ctx.stroke();ctx.globalAlpha=1}
     else if(s.t==="n"){
-      const r=fs*.8;ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.fill();
-      ctx.fillStyle="#fff";ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s.n,s.x,s.y+1);ctx.textAlign="start";
+      const f2=fs*(s.z||1),r=f2*.8;ctx.beginPath();ctx.arc(s.x,s.y,r,0,7);ctx.fill();
+      ctx.fillStyle="#fff";ctx.font="bold "+f2+"px -apple-system,sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(s.n,s.x,s.y+1);ctx.textAlign="start";
     }else if(s.t==="t"&&s.s){
       ctx.font="bold "+fs+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";
       const w2=ctx.measureText(s.s).width,x=Math.max(4,Math.min(s.x,ctx.canvas.width-w2-4)),y=Math.max(fs+4,s.y);
