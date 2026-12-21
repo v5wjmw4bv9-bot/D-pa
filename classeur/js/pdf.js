@@ -311,9 +311,12 @@ async function toPdf(){
         let sh=x.shapes;
         /* asis 2 : chaque texte ou commentaire devient un numéro rouge sur la photo, le texte est écrit en dessous (idée de Gio 21/12) */
         if(asis===2){const fs=W0/22*.6,r=fs*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[];
-          sh.forEach(q=>{if(q.t==="t"&&q.s)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s});else if(q.c){const R=q.t==="c"?q.r:q.rx||0;P.push({x:q.x+R+r*1.2,y:q.y,s:q.c})}});
+          sh.forEach(q=>{if(q.t==="t"&&q.s)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s});else if(q.c){/* zone commentée : le numéro se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche — il ne cache pas la zone (Gio 21/12) */
+            const RX=q.t==="c"?q.r:q.rx||0,RY=q.t==="c"?q.r:q.ry||0,D=r*3.2,C=[[q.x+RX+D,q.y,q.x+RX,q.y],[q.x,q.y+RY+D,q.x,q.y+RY],[q.x-RX-D,q.y,q.x-RX,q.y],[q.x,q.y-RY-D,q.x,q.y-RY]],
+              o=C.find(([x,y])=>x>r+2&&x<W0-r-2&&y>r+2&&y<H0-r-2);if(o){const g=Math.atan2(o[3]-o[1],o[2]-o[0]);P.push({x:o[0],y:o[1],s:q.c,a:{t:"a",x1:o[0]+Math.cos(g)*r*1.1,y1:o[1]+Math.sin(g)*r*1.1,x2:o[2],y2:o[3]}})}
+              else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c})/* pas de place autour : dans le coin de la zone */}});
           P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
-          sh=sh.filter(q=>!(q.t==="t"&&q.s)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,z:.6})));nums=P}
+          sh=sh.filter(q=>!(q.t==="t"&&q.s)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,z:.6})));nums=P}
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);drawShapes(ctx,sh,W0,false);d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0}}}}
     else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
