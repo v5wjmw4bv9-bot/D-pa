@@ -158,8 +158,9 @@ const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
 const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient id="fgr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f82e0"/><stop offset="1" stop-color="#4255bd"/></linearGradient></defs><path class="fb" d="M3 9a5 5 0 0 1 5-5h22c2 0 3 .6 4.2 1.8L38 10h54a5 5 0 0 1 5 5v48H3z"/><rect class="fp" x="8" y="12" width="84" height="20" rx="3"/><path class="ff" d="M3 21a4 4 0 0 1 4-4h86a4 4 0 0 1 4 4v46a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z" fill="url(#fgr)"/></svg>';
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
-/* Icônes des grands dossiers : carré bleu arrondi, dessin blanc (dessins propres au classeur) */
-const IG='<defs><linearGradient id="ig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a6fd8"/><stop offset="1" stop-color="#3a4bb0"/></linearGradient></defs><rect x="2" y="2" width="96" height="96" rx="24" fill="url(#ig)"/>';
+/* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
+/* une couleur par grand dossier, codes choisis par Gio (21/12) */
+const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B",f:"#C48835"};
 /* même famille que l'icône « carnet » de Gio : carré bleu, dessin blanc */
 const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><path d="M50 30c8-6 19-8 30-6v46c-11-2-22 0-30 6z" fill="#fff" opacity=".92"/><path d="M50 30v46" stroke="#3a4bb0" stroke-width="2.5"/>';
 const ICO={
@@ -169,7 +170,7 @@ const ICO={
 /* À finir : crayon */
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
 const openAf=()=>{S.ph=null;S.af=true;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
-const icoSvg=k=>ICO[k]?`<svg class="ico" viewBox="0 0 100 100" aria-hidden="true">${IG}${ICO[k]}</svg>`:null;
+const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
@@ -195,7 +196,8 @@ const openEq=(k,v)=>{S.eq=k?[k,v]:null;renderHome();window.scrollTo(0,0)};
 const openAuto=i=>{S.ph=null;S.af=false;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.ph=null;S.af=false;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.ph=null;S.af=false;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
-const cardHtml=f=>{const ge=geOf(f);return `<div class="card${signedOf(f)?" done":""}" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}<span class="mut">${new Date(f.createdAt||f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
+/* barre à gauche de la carte = couleur du grand dossier (Procédures turquoise, Dépannage corail), demandé par Gio 21/12 */
+const cardHtml=f=>{const ge=geOf(f),a=autoOf(f),bc=a&&ICOL["a:"+a[0]];return `<div class="card${signedOf(f)?" done":""}"${bc?` style="border-left-color:${bc}"`:""} data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${okBadge(f)}<span class="mut">${new Date(f.createdAt||f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Appui long sur une fiche d'une liste : menu « Partager » (le PDF, par le partage de l'iPhone) et « Supprimer » (avec confirmation).
    Le PDF est préparé dès l'ouverture du menu : Safari n'autorise le partage que juste après un toucher. */
 let FM=null,fmArm=false;
