@@ -241,7 +241,7 @@ const asis = await pg.evaluate(async () => { const cv = document.createElement("
   PREF = E; window.__imgs = []; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
   const sk = await new Promise(async ok => { await annOpen(0, 0, "0"); for (let k = 0; k < 50 && !A; k++) await new Promise(r => setTimeout(r, 50)); const cv = $("#cv"), R = cv.getBoundingClientRect(), ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { clientX: R.left + x * R.width, clientY: R.top + y * R.height, pointerId: 1, bubbles: true }));
     ev("pointerdown", .1, .5); for (let k = 1; k <= 10; k++) ev("pointermove", .1 + k * .06, .5 + k * .02); ev("pointerup", .7, .7); const t = A.shapes[A.shapes.length - 1].t; annClose(false); ok(t) });
-  const ui = sk === "a" && !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 2 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
+  const ui = sk === "a" && !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 3 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
   const r = { ui, sk, imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)).join("|") }; E = null; return r });
 ok(asis.imgs === 2 && asis.below === "le nom du label|en bleu la variable" && asis.ui, "photo annotée : seulement « Entourer » ; plusieurs zones = numéros + légende en bas, une seule = nom à côté (" + JSON.stringify(asis) + ")");
 
