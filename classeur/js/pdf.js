@@ -307,7 +307,7 @@ async function toPdf(){
     /* asis : photo telle que dessinée dans l'éditeur (textes et commentaires écrits sur la photo, à leur place) — fiches simples, demandé par Gio 21/12 */
     if(asis&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:1600)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         let sh=x.shapes;
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const NM=[];
         /* asis 2 : chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
@@ -315,7 +315,11 @@ async function toPdf(){
         const mm=fit?Math.min(fit[0]/W0,fit[1]/H0):178/W0/* mm par pixel dans le PDF */;
         if(asis===2){const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
-          sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}else if(q.c){
+          sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
+            else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
+              if(nom){const tw=ctx.measureText(q.c).width,X=Math.cos(an)>=0?q.x1+fs*.4:Math.cos(an)<-.3?q.x1-fs*.4-tw:q.x1-tw/2,Y=Math.sin(an)>.3?q.y1+lf:Math.sin(an)<-.3?q.y1-lf*.3:q.y1+lf*.35;NM.push({s:q.c,x:cl(X,2,Math.max(2,W0-2-tw)),y:cl(Y,lf,H0-4)})}
+              else P.push({x:q.x1+Math.cos(an)*r*1.2,y:q.y1+Math.sin(an)*r*1.2,s:q.c})}
+            else if(q.c){
             const RX=q.t==="c"?q.r:q.rx||0,RY=q.t==="c"?q.r:q.ry||0,tw=nom?ctx.measureText(q.c).width:0,D=nom?fs*1.6:r*4,g=fs*.3,
               C=[[q.x+RX+D,q.y,q.x+RX,q.y,"r"],[q.x,q.y+RY+D,q.x,q.y+RY,"b"],[q.x-RX-D,q.y,q.x-RX,q.y,"l"],[q.x,q.y-RY-D,q.x,q.y-RY,"t"]],
               box=([x,y,,,s])=>!nom?[x-r,y-r,x+r,y+r]:s==="r"?[x+g,y-lf*.6,x+g+tw,y+lf*.6]:s==="l"?[x-g-tw,y-lf*.6,x-g,y+lf*.6]:s==="b"?[x-tw/2,y+g,x+tw/2,y+g+lf*1.1]:[x-tw/2,y-g-lf*1.1,x+tw/2,y-g],
@@ -327,14 +331,14 @@ async function toPdf(){
           sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,z:fn/Math.round(W0/22)})));nums=P}
         drawShapes(ctx,sh,W0,false,asis===2?.35/mm:0);
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
-        d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0}}}}
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}
     else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:1600)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
-        d=c.toDataURL("image/jpeg",x.q?x.q/100:.7);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
         /* pour chaque zone : point d'accroche à droite (ax,ay) et en bas (bx,by) */
-        const anc=q=>{const R=q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx,RY=q.t==="c"?q.r:q.t==="n"?fs*.8:q.ry;return {ax:q.x+R,ay:q.y,bx:q.x,by:q.y+RY}};
+        const anc=q=>{if(q.t==="a")return {ax:q.x1,ay:q.y1,bx:q.x1,by:q.y1};const R=q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx,RY=q.t==="c"?q.r:q.t==="n"?fs*.8:q.ry;return {ax:q.x+R,ay:q.y,bx:q.x,by:q.y+RY}};
         L.forEach(t=>{let best=null,bd=1e18;O.forEach(q=>{const cx=q.t==="a"?q.x2:q.t==="f"?q.pts[0].x:q.x,cy=q.t==="a"?q.y2:q.t==="f"?q.pts[0].y:q.y,dd=Math.hypot(cx-t.x,cy-t.y);if(dd<bd){bd=dd;best=q}});
           let a={ax:t.x,ay:t.y-fs/3,bx:t.x,by:t.y};if(best){const q=best;if(q.t==="a")a={ax:q.x2,ay:q.y2,bx:q.x2,by:q.y2};else if(q.t==="f"){const X=q.pts.map(p=>p.x),Y=q.pts.map(p=>p.y);a={ax:Math.max(...X),ay:q.pts[0].y,bx:q.pts[0].x,by:Math.max(...Y)}}else a=anc(q)}
           labs.push({s:t.s,...a})});

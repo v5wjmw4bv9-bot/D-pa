@@ -234,12 +234,12 @@ const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange
 function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(v==="n")delete ph.sz;else ph.sz=v}
 const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
-/* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 60 %) ou « document à lire » (2500 px, JPEG 85 %, gardée dans la photo : q=85) */
+/* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « document à lire » (2500 px, JPEG 85 %, gardée dans la photo : q=85) */
 function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,(q?2500:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.6)};
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.75)};
   im.onerror=()=>ok(file);im.src=u});
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
@@ -268,7 +268,7 @@ let A=null;
 /* traits fins (Gio 21/12 : « beaucoup plus fins ») ; LW : épaisseur imposée (PDF) */
 function drawShapes(ctx,shapes,w,nl,LW){
   const lw=LW||Math.max(1.5,w/450),fs=Math.round(w/22);ctx.lineCap="round";ctx.lineJoin="round";
-  for(const s of shapes){if(s.c&&!nl)cmt(ctx,s,w,lw,fs);
+  for(const s of shapes){if(s.c&&!nl){if(s.t==="a"){ctx.font="bold "+fs+"px -apple-system,sans-serif";const tw=ctx.measureText(s.c).width,x=Math.max(4,Math.min(s.x1-tw/2,ctx.canvas.width-tw-4)),y=s.y1<fs*1.5?s.y1+fs*1.1:s.y1-fs*.4;ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.c,x,y);ctx.fillStyle="#ef4444";ctx.fillText(s.c,x,y)}else cmt(ctx,s,w,lw,fs)}
     ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;
     if(s.t==="a"){
       ctx.beginPath();ctx.moveTo(s.x1,s.y1);ctx.lineTo(s.x2,s.y2);ctx.stroke();
@@ -319,7 +319,7 @@ async function annClose(save){
     annOk();const ph=getPh(A.i,A.j,A.m);
     if(A.shapes.length){
       const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);drawShapes(ctx,A.shapes,c.width);
-      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.6)),id=uid();
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;
     ph.shapes=A.shapes;if(A.lg)ph.lg=A.lg;
@@ -339,7 +339,10 @@ async function annClose(save){
     if(A.cur.t==="f")A.cur.pts.push(p);else if(A.cur.t==="a"){A.cur.x2=p.x;A.cur.y2=p.y}else A.cur.r=Math.hypot(p.x-A.cur.x,p.y-A.cur.y);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
     const ask=z=>{A.pend=z;$("#ct").value="";$("#ct").placeholder="Nom ou commentaire (facultatif)";$("#cm").style.display="flex";$("#ct").focus()};
-    if(s.t==="f"){const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
+    /* trait presque droit = flèche automatique, pointe au bout du trait (Gio 21/12) */
+    if(s.t==="f"){const P=s.pts,a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y),dv=L?Math.max(...P.map(q=>Math.abs((b.x-a.x)*(a.y-q.y)-(a.x-q.x)*(b.y-a.y))/L)):1e9;
+      if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y};A.shapes.push(r);ask(r);annDraw();return}
+      const c=tidy(s.pts);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw();return}
     if((s.t==="a"?Math.hypot(s.x2-s.x1,s.y2-s.y1):s.r)>cv.width/25){A.shapes.push(s);if(s.t==="c")ask(s)}annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();
