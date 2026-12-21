@@ -538,6 +538,11 @@ const orth = await pg.evaluate(async () => {
   const r = n + "|" + E.sections[0].items[0].t + "|" + /corrigé/.test($("#orthb").innerText); closeOv("orth"); await dropDraft(); edOn = false; closeOv("ed"); E = null; return r });
 ok(orth === "2|Vérifier le AVR et la tension|true", "correcteur d'orthographe : corrige, garde les sigles (" + orth + ")");
 
+// Nouvelle fiche : 3 boutons (dépannage, procédure, Client), « Client » ouvre les fiches clients
+const tp = await pg.evaluate(() => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl");
+  const a = [...document.querySelectorAll("#tplbtns .nm")].map(b => b.textContent); document.getElementById("tplcl").click();
+  const b = [...document.querySelectorAll("#tplbtns .nm")].length, ok = !!document.querySelector("#tplbtns .nm[onclick*=presence]"); closeOv("tpl"); return [a.length, a[2], b, ok] });
+ok(tp[0] === 3 && tp[1] === "Client" && tp[2] === Object.keys(await pg.evaluate(() => MODELES)).length - 2 && tp[3], "Nouvelle fiche : 3 boutons puis les fiches clients (" + tp.join("|") + ")");
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

@@ -25,7 +25,7 @@ const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,""
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10);
 const same=(a,b)=>String(a)===String(b);
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
-function openOv(id){if(id==="tpl")tplButtons();if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
+function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
 function closeOv(id){$("#"+id).classList.remove("on")}
 const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3});i.src=p});
