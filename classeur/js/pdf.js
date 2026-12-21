@@ -428,19 +428,25 @@ async function toPdf(){
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
       const nm=NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);
-      if(nm){doc.setFont("helvetica","normal");doc.setFontSize(11);const T=doc.splitTextToSize(nm[2],CW-6.5),lh=11*.43;need(lh+1);y+=.8;
-        doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y+lh-.45,{align:"center"});
-        doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);T.forEach((l,k)=>{if(k)need(lh);y+=lh;doc.text(l,M+6.5,y)});y+=1.2;continue}
-      if(!/^\s*(si\b|s'ils?\b)/i.test(L)){para(L,11,false,0);continue}
+      if(nm){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
+        doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y0+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y0+lh-.45,{align:"center"});doc.setTextColor(0,0,0);
+        rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+6.5,CW-6.5,false);y+=1.2;continue}
+      if(!/^\s*(si\b|s'ils?\b)/i.test(L)){if(NUMT&&/\(\d{1,2}\)/.test(L))rich(L.trim().split(/\s+/).map(w=>[w,0,[0,0,0]]),M,CW,false);else para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
       const C=red?ROUGE:[0,0,0],tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,C]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0,[0,0,0]]));
       y+=.6;rich(tok,M+5,CW-5,true);y+=.6}
     y+=2.5};
   /* mots [texte, gras, couleur] mis en lignes ; bar : petit trait gris à gauche (lignes « Si ») */
-  const rich=(tok,X0,MW,bar)=>{const lh=11*.43,ww=([w,b])=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
+  /* « (2) » au milieu d'une phrase : devient un rond de couleur avec le numéro (si l'étape a une photo en « Numéros seuls », Gio 21/12) */
+  const pz=tok=>!NUMT?tok:tok.flatMap(k=>{const m=k[0].match(/^(.*?)\((\d{1,2})\)(.*)$/);if(!m)return [k];return [m[1]&&[m[1],k[1],k[2]],[m[2],1,[255,255,255],"n",m[3]]].filter(Boolean)});/* m[3] : ponctuation collée après le rond (« (1), ») */
+  const rich=(tok,X0,MW,bar)=>{tok=pz(tok);const lh=11*.43,ww=([w,b,,n,sf])=>{if(n){doc.setFont("helvetica","normal");doc.setFontSize(11);return 5+(sf?doc.getTextWidth(sf):0)}doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
     const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
     lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
-      l.forEach(k=>{doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
+      /* mots qui se suivent avec le même style : écrits d'un coup (espaces réguliers) */
+      const G=[];l.forEach(k=>{const p=G[G.length-1];if(!k[3]&&p&&!p[3]&&p[1]===k[1]&&String(p[2])===String(k[2]))p[0]+=" "+k[0];else G.push(k.slice())});
+      G.forEach(k=>{if(k[3]==="n"){doc.setFillColor(...nrgb(k[0]));doc.circle(x+2.8,y-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(k[0],x+2.8,y-.45,{align:"center"});
+          if(k[4]){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);doc.text(k[4],x+5.2,y)}x+=ww(k)+(k[4]?.2:0)+sp;return}
+        doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
