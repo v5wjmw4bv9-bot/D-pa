@@ -48,7 +48,8 @@ const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],file
 const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
-function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("");tplThumbs()}
+/* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12) */
+function tplButtons(){$("#tplbtns").innerHTML=Object.keys(MODELES).map(k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`).join("");tplThumbs()}
 let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
