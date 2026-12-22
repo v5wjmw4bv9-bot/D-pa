@@ -336,7 +336,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
             if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c,q})/* pas de place autour : dans le coin de la zone */;return}
             const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
-          const COL=new Map();P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
+          const COL=new Map(),oo=p=>p.q&&p.q.o!=null?p.q.o:1e9;P.sort((p,q)=>oo(p)-oo(q)||p.y-q.y||p.x-q.x)/* numéros dans l'ordre où Gio les a tracés (o) ; anciens dessins sans ordre : de haut en bas */.forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
           sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
         drawShapes(ctx,sh,W0,false,.35/mm);
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
@@ -349,7 +349,11 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
 const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):Math.min(PCW/W,60/H);
 function annPaintPh(ctx,ph,shapes,W,H){annPaint(ctx,{shapes,lg:ph.lg,pl:ph.pl},W,H,annMM(ph,W,H))}
-function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);
+/* un numéro déjà posé ne change plus quand Gio en ajoute un (22/12) : à l'ouverture, les dessins sans ordre gardent leur numéro actuel (de haut en bas), puis chaque nouveau tracé prend le suivant */
+function annFreeze(){if(!A||!(E&&E.simple)||A.shapes.every(q=>q.o!=null))return;const W=A.im.width,H=A.im.height,c=document.createElement("canvas");c.width=c.height=1;
+  const T=A.shapes.map((q,i)=>Object.assign({},q,{_i:i,o:q.o}));const N=annPaint(c.getContext("2d"),{shapes:T,lg:A.lg},W,H,annMM(getPh(A.i,A.j,A.m),W,H));
+  let k=Math.max(0,...A.shapes.map(q=>q.o||0));N.forEach(p=>{const q=p.q&&A.shapes[p.q._i];if(q&&q.o==null)q.o=++k})}
+function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");{let k=Math.max(0,...A.shapes.map(q=>q.o||0));A.shapes.forEach(q=>{if(q.o==null&&["r","e","c","a"].includes(q.t))q.o=++k})}ctx.drawImage(A.im,0,0,cv.width,cv.height);
   if(E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
   else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
@@ -372,7 +376,7 @@ function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});doc
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}

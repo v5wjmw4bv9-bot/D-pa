@@ -261,6 +261,13 @@ const annc = await pg.evaluate(async () => { const cv = document.createElement("
   E = modelOf("procedure"); E.simple = true; E.sections[0].items = [{ t: "", files: [{ fid: id, rid: id, lg: "seul", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40 }, { t: "e", x: 500, y: 400, rx: 60, ry: 60 }] }] }];
   await annOpen(0, 0, "0"); for (let k = 0; k < 50 && !A; k++) await new Promise(r => setTimeout(r, 50));
   const d = $("#cv").getContext("2d").getImageData(0, 0, 800, 600).data; let blue = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 2] > 180 && d[i] < 90) blue++; annClose(false); E = null; return blue });
+const nord = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.simple = true; E.sections[0].items = [{ t: "", files: [{ fid: id, rid: id, lg: "seul", shapes: [{ t: "e", x: 500, y: 450, rx: 60, ry: 60 }, { t: "r", x: 200, y: 200, rx: 80, ry: 40 }] }] }];
+  await annOpen(0, 0, "0"); for (let k = 0; k < 50 && !A; k++) await new Promise(r => setTimeout(r, 50));
+  A.shapes.push({ t: "r", x: 600, y: 80, rx: 50, ry: 30 }); annDraw(); const c = document.createElement("canvas"); c.width = c.height = 1;
+  const N = annPaint(c.getContext("2d"), { shapes: A.shapes, lg: "seul" }, 800, 600, .1), n = y => (N.find(p => p.q && p.q.y === y) || {}).n; const r = [n(200), n(450), n(80)].join(","); annClose(false); E = null; return r });
+ok(nord === "1,2,3", "numéros : les anciens gardent leur numéro, un nouveau tracé prend le suivant (" + nord + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
