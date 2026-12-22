@@ -51,7 +51,7 @@ async function cleanup(){
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
 async function setDirty(v){S.dirty=v;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
-/* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
+/* Rappel discret : « Sauvegarde » est entouré en orange clair tant que des changements ne sont pas exportés */
 function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&S.fiches.length))}
 
 /* ---------- 8. EXPORT / IMPORT / PDF ---------- */
@@ -133,7 +133,7 @@ async function exportAll(){
       for(const k in C)for(const x of await clientPhotoEntries(k,C[k].L,"PDF/Clients/"+safeDir(C[k].nom)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
-    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : « Sauvegarde » reste orange */
+    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : « Sauvegarde » reste entouré en orange */
   }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
 }
 /* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
