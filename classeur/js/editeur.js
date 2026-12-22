@@ -299,12 +299,59 @@ function cmt(ctx,s,w,lw,fs){const H=ctx.canvas.height*(w/ctx.canvas.width)||ctx.
   ctx.strokeStyle=ctx.fillStyle="#ef4444";ctx.lineWidth=lw;ctx.beginPath();ctx.moveTo(ex,ty);ctx.lineTo(ax,ay);ctx.stroke();
   const g=Math.atan2(ay-ty,ax-ex),h=lw*4;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(ax-h*Math.cos(g-.45),ay-h*Math.sin(g-.45));ctx.lineTo(ax-h*Math.cos(g+.45),ay-h*Math.sin(g+.45));ctx.closePath();ctx.fill();
   const tx=right?w-tw-fs*.3:fs*.3;ctx.textBaseline="middle";ctx.lineWidth=fs/5;ctx.strokeStyle="#fff";ctx.strokeText(s.c,tx,ty,w*.45);ctx.fillStyle="#ef4444";ctx.fillText(s.c,tx,ty,w*.45);ctx.textBaseline="alphabetic"}
+/* Photo d'une fiche simple, dessinée comme dans le PDF : numéros (une couleur chacun) ou noms à côté des zones, flèches regroupées.
+   Sert au PDF (prep) et à l'écran « Annoter » pour que les deux se ressemblent (Gio 22/12). mm = millimètres par pixel de la photo dans le PDF. Renvoie les numéros posés. */
+const NUMCOL=["#D24441","#3673D9","#4C9C4F","#DC8A1D","#8754A7","#1F9191","#C6416F","#826751"]/* 8 couleurs entre vives et douces (Gio 21/12) ; le 9 reprend la couleur du 1, etc. */,ncol=n=>NUMCOL[(Math.max(1,+n)-1)%NUMCOL.length],nrgb=n=>{const h=ncol(n);return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
+function annPaint(ctx,x,W0,H0,mm){let nums=[];
+  let sh=(x.shapes||[]).map(q=>annMode(x)==="seul"&&["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q);
+  const NM=[];
+        /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
+           Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
+                {const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
+          ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
+          /* les numéros ne se chevauchent pas, et ne se posent pas sur une autre zone entourée (Gio 21/12) */
+          const ZB=sh.filter(q=>["r","e","c"].includes(q.t)).map(q=>{const X=q.t==="c"?q.r:q.rx||0,Y=q.t==="c"?q.r:q.ry||0;return {q,b:[q.x-X,q.y-Y,q.x+X,q.y+Y]}}),
+            inb=(x,y)=>x>r+2&&x<W0-r-2&&y>r+2&&y<H0-r-2,noN=(x,y)=>P.every(p=>Math.hypot(p.x-x,p.y-y)>r*2.4),
+            noZ=(x,y,me)=>ZB.every(z=>z.q===me||!(x+r>z.b[0]&&x-r<z.b[2]&&y+r>z.b[1]&&y-r<z.b[3])),
+            pick=(L,me)=>L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1])&&noZ(c[0],c[1],me))||L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1]))||L.find(c=>inb(c[0],c[1]));
+          /* plusieurs flèches qui partent du même point = un seul numéro (Gio 22/12) */
+          /* … dans les deux sens : des flèches dont les pointes se rejoignent sont retournées (pointes vers les choses montrées, départ commun = le numéro) */
+          {const tol=Math.max(W0,H0)/18,A0=sh.filter(q=>q.t==="a"),HG=new Map();
+            A0.forEach((q,k)=>{if(String(q.c||"").trim())return;/* une flèche avec son propre nom garde son numéro */const l=A0.slice(0,k).find(o=>(!HG.has(o)||HG.get(o)===o)&&Math.hypot(o.x2-q.x2,o.y2-q.y2)<tol);if(l){HG.set(q,l);if(!HG.has(l))HG.set(l,l)}});
+            if(HG.size){const P0=new Map();HG.forEach((l,q)=>{if(!P0.has(l))P0.set(l,{x:l.x2,y:l.y2})});
+              sh=sh.map(q=>{if(!HG.has(q))return q;const c=P0.get(HG.get(q));return Object.assign({},q,{x1:c.x,y1:c.y,x2:q.x1,y2:q.y1})})}}
+          const FOL=new Map(),AR=sh.filter(q=>q.t==="a");AR.forEach((q,k)=>{if(String(q.c||"").trim())return;const l=AR.slice(0,k).find(o=>!FOL.has(o)&&Math.hypot(o.x1-q.x1,o.y1-q.y1)<Math.max(W0,H0)/25);if(l)FOL.set(q,l)});
+          sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
+            else if(q.t==="a"&&FOL.has(q)){/* flèche qui part du même point qu'une autre : même numéro, même couleur */}
+            else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
+              if(nom){const tw=ctx.measureText(q.c).width,X=Math.cos(an)>=0?q.x1+fs*.4:Math.cos(an)<-.3?q.x1-fs*.4-tw:q.x1-tw/2,Y=Math.sin(an)>.3?q.y1+lf:Math.sin(an)<-.3?q.y1-lf*.3:q.y1+lf*.35;NM.push({s:q.c,x:cl(X,2,Math.max(2,W0-2-tw)),y:cl(Y,lf,H0-4)})}
+              else{const L=[1.2,2.6,4,5.5,7].flatMap(k=>[0,.5,-.5,1,-1].map(da=>[q.x1+Math.cos(an+da)*r*k,q.y1+Math.sin(an+da)*r*k])),o=pick(L,q)||L[0];P.push({x:o[0],y:o[1],s:q.c,q})}}
+            else if(q.c){
+            const RX=q.t==="c"?q.r:q.rx||0,RY=q.t==="c"?q.r:q.ry||0,tw=nom?ctx.measureText(q.c).width:0,D=nom?fs*1.6:r*4,g=fs*.3,
+              C=[[q.x+RX+D,q.y,q.x+RX,q.y,"r"],[q.x,q.y+RY+D,q.x,q.y+RY,"b"],[q.x-RX-D,q.y,q.x-RX,q.y,"l"],[q.x,q.y-RY-D,q.x,q.y-RY,"t"]],
+              box=([x,y,,,s])=>!nom?[x-r,y-r,x+r,y+r]:s==="r"?[x+g,y-lf*.6,x+g+tw,y+lf*.6]:s==="l"?[x-g-tw,y-lf*.6,x-g,y+lf*.6]:s==="b"?[x-tw/2,y+g,x+tw/2,y+g+lf*1.1]:[x-tw/2,y-g-lf*1.1,x+tw/2,y-g],
+              o=nom?C.find(c=>{const b=box(c);return b[0]>2&&b[2]<W0-2&&b[1]>2&&b[3]<H0-2}):
+                pick([1,1.6,2.3].flatMap(k=>{const d=D*k,e=d*.72;return [[q.x+RX+d,q.y,q.x+RX,q.y],[q.x,q.y+RY+d,q.x,q.y+RY],[q.x-RX-d,q.y,q.x-RX,q.y],[q.x,q.y-RY-d,q.x,q.y-RY],
+                  [q.x+RX*.7+e,q.y-RY*.7-e,q.x+RX*.7,q.y-RY*.7],[q.x+RX*.7+e,q.y+RY*.7+e,q.x+RX*.7,q.y+RY*.7],[q.x-RX*.7-e,q.y+RY*.7+e,q.x-RX*.7,q.y+RY*.7],[q.x-RX*.7-e,q.y-RY*.7-e,q.x-RX*.7,q.y-RY*.7]]}),q);
+            if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c,q})/* pas de place autour : dans le coin de la zone */;return}
+            const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
+            if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
+          const COL=new Map();P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
+          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
+        drawShapes(ctx,sh,W0,false,.35/mm);
+        ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
+  return nums}
 /* « Entourer » : le tracé à main levée devient un rond ou un rectangle propre, selon sa forme */
 function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
   const cx=(x0+x1)/2,cy=(y0+y1)/2,rx=(x1-x0)/2||1,ry=(y1-y0)/2||1;let eE=0,eR=0;
   P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
-function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
+/* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
+const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):Math.min(PCW/W,60/H);
+function annPaintPh(ctx,ph,shapes,W,H){annPaint(ctx,{shapes,lg:ph.lg,pl:ph.pl},W,H,annMM(ph,W,H))}
+function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,0,0,cv.width,cv.height);
+  if(E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
+  else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
    Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
@@ -320,7 +367,7 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
   w.addEventListener("touchmove",e=>{if(!P||e.touches.length!==2)return;e.preventDefault();const t=e.touches;annZoomTo(P.z*d(t)/P.d,(t[0].clientX+t[1].clientX)/2-P.r.left,(t[0].clientY+t[1].clientY)/2-P.r.top)},{passive:false});
   w.addEventListener("touchend",e=>{if(e.touches.length<2)P=null});
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
-function annLg(v){if(!A)return;A.lg=v;annLgShow()}
+function annLg(v){if(!A)return;A.lg=v;annDraw()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
@@ -334,7 +381,7 @@ async function annClose(save){
   if(A&&save){
     annOk();const ph=getPh(A.i,A.j,A.m);
     if(A.shapes.length){
-      const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);drawShapes(ctx,A.shapes,c.width);
+      const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);if(E&&E.simple)annPaintPh(ctx,{lg:A.lg,pl:ph.pl},A.shapes,c.width,c.height);else drawShapes(ctx,A.shapes,c.width);
       const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;
