@@ -8,11 +8,7 @@ const phFix=v=>{const o={};if(v&&typeof v==="object"&&!Array.isArray(v))for(cons
 const phIds=()=>Object.values(S.listes.photos||{}).flatMap(L=>L.flatMap(d=>d.ids));
 const phKeys=()=>Object.keys(S.listes.photos||{}).filter(k=>phDirs(k).length);
 const phDirs=k=>(S.listes.photos||{})[k]||[];
-const lightJpg=blob=>new Promise(ok=>{const u=URL.createObjectURL(blob),im=new Image();
-  im.onload=()=>{const k=Math.min(1,PHPX/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
-    /* fond blanc : les zones transparentes ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b),"image/jpeg",PHQ)};
-  im.onerror=()=>{URL.revokeObjectURL(u);ok(null)};im.src=u});
+const lightJpg=blob=>imgJpg(blob,PHPX,PHQ);
 async function phSave(){S.listes.photos=phFix(S.listes.photos);await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}
 
 /* Carte « 📷 Photos » en haut du dossier client */

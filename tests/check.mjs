@@ -410,10 +410,10 @@ await pg.evaluate(() => pvEdit()); await wait(200);
 await pg.evaluate(async () => { await edSave() }); await wait(300); /* 1er enregistrement : l'ancienne fiche passe au nouveau format (vrai changement) */
 await pg.evaluate(async () => { S.dirty = false; await setDirty(false); pvEdit() }); await wait(200);
 await pg.evaluate(async () => { await edSave() }); await wait(300);
-ok(await pg.evaluate(() => !S.dirty), "enregistrer sans rien changer : pas de bandeau Exporter");
+ok(await pg.evaluate(() => !S.dirty), "enregistrer sans rien changer : Sauvegarde pas en orange");
 await pg.evaluate(() => pvEdit()); await wait(200);
 await pg.evaluate(async () => { E.titre = "Test procédure 2"; await edSave() }); await wait(300);
-ok(await on("pv") && await pg.evaluate(() => S.dirty && getComputedStyle(document.getElementById("nb")).display !== "none"), "enregistrer une modification : PDF ouvert + bandeau Exporter");
+ok(await on("pv") && await pg.evaluate(() => S.dirty && document.getElementById("svb").classList.contains("due")), "enregistrer une modification : PDF ouvert + Sauvegarde en orange");
 await pg.evaluate(() => pdfClose()); await wait(200);
 ok(!(await on("pv")) && await pg.evaluate(() => getComputedStyle(document.getElementById("home")).display !== "none"), "Fermer revient à la liste");
 
@@ -511,10 +511,11 @@ const qp = await pg.evaluate(async () => {
   return { wn: await dim(n), wd: await dim(d), sn: n.size, sd: d.size, vis } });
 ok(qp.vis && qp.wn === 2000 && qp.wd === 3000 && qp.sd > qp.sn, `qualité des photos : normale ${qp.wn} px, haute qualité ${qp.wd} px (plus lourde : ${qp.sd > qp.sn})`);
 
-// Bandeau Exporter : « Plus tard » gardé après rechargement
-await pg.evaluate(async () => { await setDirty(true); await snooze() });
+// Sauvegarde en orange : gardé après rechargement, redevient normal après un export
+await pg.evaluate(async () => { await setDirty(true) });
 await pg.reload(); await wait(800);
-ok(await pg.evaluate(() => getComputedStyle(document.getElementById("nb")).display === "none"), "« Plus tard » reste caché après rechargement");
+const sv = await pg.evaluate(async () => { const due = () => document.getElementById("svb").classList.contains("due"), a = due(), d0 = dl; window.dl = async () => false; await exportAll(); await new Promise(z => setTimeout(z, 100)); const b = due(); window.dl = async () => true; await exportAll(); await new Promise(z => setTimeout(z, 100)); window.dl = d0; return [a, b, due()].join() });
+ok(sv === "true,true,false", "Sauvegarde en orange après rechargement et export annulé, normal après l'export (" + sv + ")");
 
 // Feuille de présence : menu Fonction (choix dans la liste ou « Autre » en texte libre)
 const fo = await pg.evaluate(() => { E = modelOf("presence"); const i = E.sections.findIndex(s => s.form === "stag"); E.sections[i].rows = [{}, { fonc: "Chef d'équipe" }]; edHtml();
@@ -657,6 +658,9 @@ const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   // client sans fiche : ses photos restent accessibles
   S.listes.photos["client orphelin"] = [{ n: "Armoire", ids: [id] }]; openClient(ALLC); r.orph = !!document.querySelector('#list [data-cl="client orphelin"]');
   openClient("client orphelin"); r.orph2 = S.client === "client orphelin" && document.getElementById("list").textContent.includes("Photos");
+  S.dirty = true; saveMark(); r.due = document.getElementById("svb").classList.contains("due"); await setDirty(false);
+  // équipement ajouté dans l'ancien classeur : disparaît quand le classeur importé ne l'a pas
+  const L0 = await DB.get("meta", "listes"); EQUIP.push(["x_ancien", "Ancien"]); await load(); r.eqx = !EQUIP.some(x => x[0] === "x_ancien") && EQUIP.length === 4 + S.listes.eqx.length; if (L0) await DB.put("meta", L0);
   delete S.listes.photos["client orphelin"]; goUp("c"); return r });
 ok(Object.values(rl).every((v, i) => Object.keys(rl)[i] === "n0" ? v === 1 : v), "relecture 22/12 : Ignorer, photo illisible, hors connexion, nombres, photos client (" + JSON.stringify(rl) + ")");
 

@@ -263,14 +263,14 @@ function renderHome(){renderList();
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
-  banner();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
+  saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
   /* Barre de recherche seulement dans Procédures et Procédures de dépannage (choix de Gio 19/12) : elle cherche dans ce dossier */
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
-    const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+c.charAt(0).toUpperCase()+c.slice(1),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
+    const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
     el.innerHTML=`<div class="dh"><button onclick="goUp('f')">‹ Accueil</button><h2>À finir</h2></div>`+GR.map(([t,F])=>`<div class="k">${esc(t)}</div>`+F.map(cardHtml).join("")).join("");return}S.af=false}
   /* Recherche : liste à plat des fiches trouvées dans ce dossier */
@@ -297,7 +297,7 @@ function renderList(){
       +(G.length?`<div class="fgrid">${G.map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;
-  const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
+  const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:capName(c),f:[]}).f.push(f)});
   /* client dont il ne reste que les photos (nom changé dans la fiche, fiche supprimée ou « À finir ») : son dossier reste visible */
   phKeys().forEach(k=>{if(!G[k])G[k]={nom:clientNom(k),f:[]}});
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));

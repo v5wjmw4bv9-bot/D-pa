@@ -303,20 +303,19 @@ async function toPdf(){
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   /* une couleur par numéro : le numéro, sa zone entourée ou sa flèche, et le rond du texte de l'étape (idée de Gio 21/12) */
+  /* photo d'origine dans un canevas (2000 ou 3000 px au plus), prête à recevoir ses dessins */
+  const phCv=async x=>{const r=await DB.get("fichiers",x.fid);if(!r)return null;
+    const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u});if(!im)return null;
+    const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+    const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);return {c,ctx,W0,H0}};
   const prep=async(x,fit=null)=>{
     /* « Numéros + légende » (et les anciennes photos « Numéros seuls ») : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; légende seulement pour celles qui ont un nom (Gio 22/12) */
     if(fit&&["seul","num"].includes(annMode(x)))x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
     const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[],nums=[];
     /* fit = [largeur, hauteur] max. en mm : photo d'une fiche simple, numéros ou noms posés à côté des zones (Gio 21/12) */
-    if(fit&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
-      const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
-        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);nums=annPaint(ctx,x,W0,H0,Math.min(fit[0]/W0,fit[1]/H0));
-        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}
-    else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
-      const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
-        const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
+    if(fit&&(L.length||Z.length)){const o=await phCv(x);if(o){const {c,ctx,W0,H0}=o;nums=annPaint(ctx,x,W0,H0,Math.min(fit[0]/W0,fit[1]/H0));
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}
+    else if(L.length||Z.length){const o=await phCv(x);if(o){const {c,ctx,W0,H0}=o;const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
         /* pour chaque zone : point d'accroche à droite (ax,ay) et en bas (bx,by) */
         const anc=q=>{if(q.t==="a")return {ax:q.x1,ay:q.y1,bx:q.x1,by:q.y1};const R=q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx,RY=q.t==="c"?q.r:q.t==="n"?fs*.8:q.ry;return {ax:q.x+R,ay:q.y,bx:q.x,by:q.y+RY}};
@@ -324,7 +323,7 @@ async function toPdf(){
           let a={ax:t.x,ay:t.y-fs/3,bx:t.x,by:t.y};if(best){const q=best;if(q.t==="a")a={ax:q.x2,ay:q.y2,bx:q.x2,by:q.y2};else if(q.t==="f"){const X=q.pts.map(p=>p.x),Y=q.pts.map(p=>p.y);a={ax:Math.max(...X),ay:q.pts[0].y,bx:q.pts[0].x,by:Math.max(...Y)}}else a=anc(q)}
           labs.push({s:t.s,...a})});
         Z.forEach(q=>labs.push({s:q.c,...anc(q)}));
-        labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}}
+        labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}
     if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d);if(m.bad)return null/* image illisible : sautée */}
     return {d,m,labs,nums};
   };

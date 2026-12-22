@@ -114,18 +114,18 @@ const procPick=(i,j,it)=>{const p=it.proc&&S.fiches.find(f=>same(f.id,it.proc));
   return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},${j})">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},${j})" aria-label="Enlever le lien">×</button></div>`
     :`<div class="acts"><button onclick="ppOpen(${i},${j})">📘 Lier une procédure</button></div>`};
 let PP=null;
+const ppCard=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`;
 function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null,q:""};ppDraw();openOv("ppick")}
 function ppGo(o){Object.assign(PP,o);ppDraw()}
 /* Recherche dans la fenêtre : dans le dossier ouvert (Procédures ou Procédures de dépannage), ou dans les deux depuis le début ; liste à plat */
 function ppQ(v){PP.q=v;ppRes()}
 function ppRes(){const words=norm(PP.q).split(/\s+/).filter(Boolean),el=$("#ppres");if(!el)return;
   if(!words.length){el.innerHTML=PP.h;return}
-  const card=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`,
-    A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words))]).filter(g=>g[1].length);
-  el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(card).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
+  const A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words))]).filter(g=>g[1].length);
+  el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(ppCard).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
 function ppDel(i,j){delete E.sections[i].items[j].proc;edHtml()}
 function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)E.sections[PP.i].items[PP.j].proc=p.id;PP=null;closeOv("ppick");edHtml()}
-function ppDraw(){const F=procList(),card=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`,cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(card).join(""):"";
+function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(ppCard).join(""):"";
   let t="Choisir une procédure",back=null,h="";
   if(!PP.cat)h=`<div class="fgrid">${AUTO.map(a=>ftile(esc(a[2]),plural(F.filter(f=>norm(f.categorie||"")===norm(a[0])).length,"fiche"),`ppGo({cat:'${a[0]}'})`,` data-pc="${a[0]}" style="--fd:${ICOL["a:"+a[0]]}"`)).join("")}</div>`;
   else{const a=AUTO.find(x=>x[0]===PP.cat),L=F.filter(f=>norm(f.categorie||"")===norm(a[0])),G=eqGroups(L),gr=PP.ek&&G.find(x=>x[0]===PP.ek);
@@ -249,11 +249,7 @@ const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.section
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
 function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
-const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,(q?3000:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
-    /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.75)};
-  im.onerror=()=>{URL.revokeObjectURL(u);ok(null)}/* image illisible (ex. HEIC sur un PC Windows) : refusée, avec un message */;im.src=u});
+const shrink=(file,q)=>imgJpg(file,q?3000:2000,q?q/100:.75);
 const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
