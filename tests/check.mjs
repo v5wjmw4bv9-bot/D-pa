@@ -278,9 +278,12 @@ const tapn = await pg.evaluate(async () => { const cv = document.createElement("
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
   E = modelOf("procedure"); E.simple = true; E.sections[0].items = [{ t: "", files: [{ fid: id, rid: id, lg: "num", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40 }, { t: "e", x: 500, y: 400, rx: 60, ry: 60, c: "Bornes" }] }] }];
   await annOpen(0, 0, "0"); for (let k = 0; k < 50 && !A; k++) await new Promise(r => setTimeout(r, 50)); openOv("ann"); await new Promise(r => setTimeout(r, 100));
-  const n = A.N.find(p => p.i === 1), c = $("#cv"), R = c.getBoundingClientRect(); c.dispatchEvent(new MouseEvent("click", { clientX: R.left + n.x * R.width / c.width, clientY: R.top + n.y * R.height / c.height, bubbles: true }));
-  const shown = $("#ct").value; $("#ct").value = "Cosses"; annOk(); const r = { N: A.N.length, shown, c: A.shapes[1].c }; annClose(false); E = null; return r });
-ok(tapn.N === 2 && tapn.shown === "Bornes" && tapn.c === "Cosses", "Annoter : toucher un numéro ouvre sa légende (" + JSON.stringify(tapn) + ")");
+  const n = A.N.find(p => p.i === 1), c = $("#cv"), R = c.getBoundingClientRect(); const ev = (t, x, y) => c.dispatchEvent(new PointerEvent(t, { clientX: R.left + x * R.width / c.width, clientY: R.top + y * R.height / c.height, pointerId: 1, isPrimary: true, bubbles: true }));
+  ev("pointerdown", n.x, n.y); ev("pointerup", n.x, n.y);
+  const shown = $("#ct").value; $("#ct").value = "Cosses"; annOk();
+  const m = A.N.find(p => p.i === 1); ev("pointerdown", m.x, m.y); ev("pointermove", m.x + 60, m.y + 40); ev("pointermove", 700, 100); ev("pointerup", 700, 100); const np = A.shapes[1].np, m2 = A.N.find(p => p.i === 1);
+  const r = { N: A.N.length, shown, c: A.shapes[1].c, moved: !!np && Math.abs(m2.x - 700) < 5 && Math.abs(m2.y - 100) < 5, ask: $("#cm").style.display }; annClose(false); E = null; return r });
+ok(tapn.N === 2 && tapn.shown === "Bornes" && tapn.c === "Cosses" && tapn.moved && tapn.ask === "none", "Annoter : toucher un numéro ouvre sa légende, le faire glisser le déplace (" + JSON.stringify(tapn) + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
