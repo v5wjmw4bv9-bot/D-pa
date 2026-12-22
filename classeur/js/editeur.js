@@ -376,11 +376,11 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
   w.addEventListener("touchend",e=>{if(e.touches.length<2)P=null});
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
-function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="seul"?"num":v))/* anciennes photos « Numéros seuls » : bouton Numéros allumé */)}
+function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)/* « Nom à côté » retiré (Gio 22/12) : les anciennes photos le gardent tant qu'on ne change pas */)}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
