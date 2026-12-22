@@ -459,7 +459,7 @@ const qp = await pg.evaluate(async () => {
   const n = await shrink(file), d = await shrink(file, 85);
   openOv("qual"); const vis = getComputedStyle(document.getElementById("qual")).display !== "none"; closeOv("qual");
   return { wn: await dim(n), wd: await dim(d), sn: n.size, sd: d.size, vis } });
-ok(qp.vis && qp.wn === 2000 && qp.wd === 2500 && qp.sd > qp.sn, `qualité des photos : normale ${qp.wn} px, document ${qp.wd} px (plus lourde : ${qp.sd > qp.sn})`);
+ok(qp.vis && qp.wn === 2000 && qp.wd === 3000 && qp.sd > qp.sn, `qualité des photos : normale ${qp.wn} px, haute qualité ${qp.wd} px (plus lourde : ${qp.sd > qp.sn})`);
 
 // Bandeau Exporter : « Plus tard » gardé après rechargement
 await pg.evaluate(async () => { await setDirty(true); await snooze() });

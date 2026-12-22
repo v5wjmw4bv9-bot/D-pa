@@ -190,7 +190,8 @@ function toSimple(){if(!toSimpleOk(E))return;const st=newSection("etapes","Étap
     else if(txt||s.files.length)st.items.push({t:txt,files:s.files.map(fix)})});
   if(!st.items.length)st.items.push({t:"",files:[]});E.sections=[st];E.simple=true}
 /* un seul bouton : l'iPhone propose lui-même « Prendre une photo » ou « Photothèque » (choix de Gio 19/12) */
-function galGo(i,j){PICK={i,j,q:0};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+/* choix de la qualité à chaque ajout de photo (Gio 22/12 : détails d'un schéma ou d'un écran illisibles) */
+function galGo(i,j){PICK={i,j};openOv("qual")}
 function edHtml(){
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
@@ -237,10 +238,10 @@ const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange
 function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(v==="n")delete ph.sz;else ph.sz=v}
 const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
-/* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « document à lire » (2500 px, JPEG 85 %, gardée dans la photo : q=85) */
+/* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
 function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new Image();
-  im.onload=()=>{const k=Math.min(1,(q?2500:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  im.onload=()=>{const k=Math.min(1,(q?3000:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.75)};
   im.onerror=()=>ok(file);im.src=u});

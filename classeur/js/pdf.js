@@ -310,7 +310,7 @@ async function toPdf(){
     /* fit = [largeur, hauteur] max. en mm : photo d'une fiche simple, numéros ou noms posés à côté des zones (Gio 21/12) */
     if(fit&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         let sh=x.shapes;
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const NM=[];
         /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
@@ -344,7 +344,7 @@ async function toPdf(){
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}
     else if(L.length||Z.length){const r0=await DB.get("fichiers",x.fid);if(r0){
       const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r0.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>ok(null);i.src=u});
-      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?2500:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
+      if(im){const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
         const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
         /* pour chaque zone : point d'accroche à droite (ax,ay) et en bas (bx,by) */
@@ -538,7 +538,7 @@ async function showPdf(blob,name){
     const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
     if(PV!==me)return;box.innerHTML="";
     for(let n=1;n<=pdf.numPages;n++){
-      const p=await pdf.getPage(n),vp=p.getViewport({scale:2}),cv=document.createElement("canvas");
+      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
       const LK=QUICK?PLNK.filter(l=>l.p===n):[];
       if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);
