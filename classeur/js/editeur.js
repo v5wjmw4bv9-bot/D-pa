@@ -307,7 +307,8 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
   const NM=[];
         /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
            Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
-                {const fn=2.75/mm,fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm;/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
+                {/* photo imprimée petite (en hauteur, côte à côte) : ronds plus petits, dans la même proportion que sur une photo large ; jamais moins de 1,4 mm (lisible) (Gio 22/12) */
+          const fn=Math.max(1.75/mm,Math.min(2.75/mm,.04*Math.sqrt(W0*H0))),fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm*fn/(2.75/mm);/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
           /* les numéros ne se chevauchent pas, et ne se posent pas sur une autre zone entourée (Gio 21/12) */
           const ZB=sh.filter(q=>["r","e","c"].includes(q.t)).map(q=>{const X=q.t==="c"?q.r:q.rx||0,Y=q.t==="c"?q.r:q.ry||0;return {q,b:[q.x-X,q.y-Y,q.x+X,q.y+Y]}}),
@@ -338,7 +339,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
           const COL=new Map(),oo=p=>p.q&&p.q.o!=null?p.q.o:1e9;P.sort((p,q)=>oo(p)-oo(q)||p.y-q.y||p.x-q.x)/* numéros dans l'ordre où Gio les a tracés (o) ; anciens dessins sans ordre : de haut en bas */.forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
           sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
-        drawShapes(ctx,sh,W0,false,.35/mm);
+        drawShapes(ctx,sh,W0,false,.35/mm*Math.max(.7,Math.min(1,.04*Math.sqrt(W0*H0)*mm/2.75)))/* traits plus fins aussi sur une photo imprimée petite */;
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
   return nums}
 /* « Entourer » : le tracé à main levée devient un rond ou un rectangle propre, selon sa forme */
