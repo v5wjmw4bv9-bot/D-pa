@@ -324,7 +324,12 @@ async function toPdf(){
             noZ=(x,y,me)=>ZB.every(z=>z.q===me||!(x+r>z.b[0]&&x-r<z.b[2]&&y+r>z.b[1]&&y-r<z.b[3])),
             pick=(L,me)=>L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1])&&noZ(c[0],c[1],me))||L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1]))||L.find(c=>inb(c[0],c[1]));
           /* plusieurs flèches qui partent du même point = un seul numéro (Gio 22/12) */
-          const FOL=new Map(),AR=sh.filter(q=>q.t==="a");AR.forEach((q,k)=>{const l=AR.slice(0,k).find(o=>!FOL.has(o)&&Math.hypot(o.x1-q.x1,o.y1-q.y1)<W0/40);if(l)FOL.set(q,l)});
+          /* … dans les deux sens : des flèches dont les pointes se rejoignent sont retournées (pointes vers les choses montrées, départ commun = le numéro) */
+          {const tol=Math.max(W0,H0)/18,A0=sh.filter(q=>q.t==="a"),HG=new Map();
+            A0.forEach((q,k)=>{if(String(q.c||"").trim())return;/* une flèche avec son propre nom garde son numéro */const l=A0.slice(0,k).find(o=>(!HG.has(o)||HG.get(o)===o)&&Math.hypot(o.x2-q.x2,o.y2-q.y2)<tol);if(l){HG.set(q,l);if(!HG.has(l))HG.set(l,l)}});
+            if(HG.size){const P0=new Map();HG.forEach((l,q)=>{if(!P0.has(l))P0.set(l,{x:l.x2,y:l.y2})});
+              sh=sh.map(q=>{if(!HG.has(q))return q;const c=P0.get(HG.get(q));return Object.assign({},q,{x1:c.x,y1:c.y,x2:q.x1,y2:q.y1})})}}
+          const FOL=new Map(),AR=sh.filter(q=>q.t==="a");AR.forEach((q,k)=>{if(String(q.c||"").trim())return;const l=AR.slice(0,k).find(o=>!FOL.has(o)&&Math.hypot(o.x1-q.x1,o.y1-q.y1)<Math.max(W0,H0)/25);if(l)FOL.set(q,l)});
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
             else if(q.t==="a"&&FOL.has(q)){/* flèche qui part du même point qu'une autre : même numéro, même couleur */}
             else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
