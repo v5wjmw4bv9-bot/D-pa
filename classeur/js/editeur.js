@@ -170,8 +170,17 @@ function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun te
   N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + bouton « Ajouter une photo » : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
-    ${(it.files||[]).map((f,k)=>`<div class="sph">${String(f.cap||"").trim()/* champ retiré (Gio 22/12 : le texte va dans l'étape) ; gardé seulement pour une photo qui en a déjà un, jusqu'à ce qu'il soit vidé */?`<input placeholder="Texte au-dessus de la photo" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr">`:""}<div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div><div class="seg">${[["","À droite du texte"],["c","Côte à côte"],["g","Grande, en dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div></div>`).join("")}
+    ${phsHtml(i,m,it.files||[])}
     <div class="row ph2"><button class="p" onclick="galGo(${i},'${m}')">Ajouter une photo</button></div>`;
+/* photos d'une étape. « + » à côté d'une photo : ajoute une photo à la suite, côte à côte (menus : photo 1, 2, 3…, Gio 22/12) ;
+   des photos côte à côte se montrent en rangée, sans choix de place ; une photo seule garde son choix */
+const phOne=(i,m,f,k)=>`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div>`;
+function phsHtml(i,m,F){let h="";for(let k=0;k<F.length;){const f=F[k];let e=k+1;if(f.pl==="c")while(e<F.length&&F[e].pl==="c")e++;const R=F.slice(k,e),row=R.length>1;
+    h+=`<div class="sph">${R.map((g,n)=>String(g.cap||"").trim()/* champ retiré (Gio 22/12 : le texte va dans l'étape) ; gardé seulement pour une photo qui en a déjà un, jusqu'à ce qu'il soit vidé */?`<input placeholder="Texte au-dessus de la photo" value="${esc(g.cap||"")}" oninput="capIn(${i},${k+n},'${m}',this.value)" spellcheck="true" lang="fr">`:"").join("")}
+      <div class="thumbs">${R.map((g,n)=>phOne(i,m,g,k+n)).join("")}<button class="phplus" onclick="galPlus(${i},'${m}',${e-1})" title="Ajouter une photo à côté">+</button></div>
+      ${row?`<div class="hint">Côte à côte : 3 par ligne dans le PDF, numéros à la suite</div>`:`<div class="seg">${[["","À droite du texte"],["c","Côte à côte"],["g","Grande, en dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div>`}</div>`;k=e}
+  return h}
+function galPlus(i,m,k){PICK={i,j:m,c:k};openOv("qual")}
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
@@ -251,7 +260,8 @@ async function onFiles(e){
   try{for(const file of files){
     const id=uid(),blob=ph?await shrink(file,T.q):file;
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
-    list.push(ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size});
+    const nf=ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size};
+    if(T.c!=null&&list[T.c]){list[T.c].pl="c";nf.pl="c";list.splice(++T.c,0,nf)}/* « + » : à la suite, côte à côte */else list.push(nf);
   }}catch(err){toast(err&&err.name==="QuotaExceededError"?"Plus de place sur le téléphone : exporte puis supprime des fiches.":"Photo non ajoutée : "+((err&&err.name)||"erreur"))}
   saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
@@ -308,7 +318,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
         /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
            Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
                 {/* photo imprimée petite (en hauteur, côte à côte) : ronds plus petits, dans la même proportion que sur une photo large ; jamais moins de 1,4 mm (lisible) (Gio 22/12) */
-          const fn=Math.max(1.75/mm,Math.min(2.75/mm,.04*Math.sqrt(W0*H0))),fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0)),P=[],nom=annMode(x)==="nom",lf=3.9/mm*fn/(2.75/mm);/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
+          const fn=Math.max(1.75/mm,Math.min(2.75/mm,.04*Math.sqrt(W0*H0))),fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(+x.n0||0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0))/* n0 : photos côte à côte, les numéros continuent après ceux des photos d'avant */,P=[],nom=annMode(x)==="nom",lf=3.9/mm*fn/(2.75/mm);/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
           /* les numéros ne se chevauchent pas, et ne se posent pas sur une autre zone entourée (Gio 21/12) */
           const ZB=sh.filter(q=>["r","e","c"].includes(q.t)).map(q=>{const X=q.t==="c"?q.r:q.rx||0,Y=q.t==="c"?q.r:q.ry||0;return {q,b:[q.x-X,q.y-Y,q.x+X,q.y+Y]}}),
@@ -349,7 +359,7 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
 const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):ph.pl==="c"?Math.min(59.3/W,60/H):Math.min(PCW/W,60/H);
-function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl},W,H,mm);
+function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl,n0:A?A.n0:0},W,H,mm);
   if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
 /* toucher un numéro de la photo : écrire ou changer sa légende */
 function annNumHit(p){if(!A||!A.N)return null;const cv=$("#cv"),tol=Math.max(cv.width/30,...A.N.map(n=>n.r*1.6));let b=null,bd=1e18;A.N.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<tol&&d<bd){bd=d;b=n}});return b}
@@ -382,10 +392,15 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)/* « Nom à côté » retiré (Gio 22/12) : les anciennes photos le gardent tant qu'on ne change pas */)}
+/* combien de numéros ont les photos côte à côte placées avant celle-ci (dans l'éditeur, comme dans le PDF) */
+async function annN0(i,j,m){if(!(E&&E.simple))return 0;let n0=0;const L=[];for(let k=j;k>0;k--){const p=getPh(i,k-1,m);if(!p||p.pl!=="c"||getPh(i,k,m).pl!=="c")break;L.unshift(p)}
+  for(const p of L){if(annMode(p)==="nom")continue;const r=await DB.get("fichiers",p.fid).catch(()=>null);if(!r)continue;const b=await createImageBitmap(r.blob).catch(()=>null);if(!b)continue;
+    const c=document.createElement("canvas");c.width=c.height=1;n0+=annPaint(c.getContext("2d"),{shapes:p.shapes||[],lg:p.lg,pl:p.pl},b.width,b.height,annMM(p,b.width,b.height)).length}
+  return n0}
 async function annOpen(i,j,m){
-  const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
+  const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m);
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}

@@ -125,7 +125,9 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .sst b{font-size:1.05rem}
 .sst textarea{min-height:70px;margin-top:6px}
 .ph2{gap:8px;margin-top:8px}.ph2 button{flex:1;padding:14px 8px;font-size:1.05rem}
-.sph{margin-top:10px}.sph .thumbs{margin-top:6px}
+.sph{margin-top:10px}.sph .thumbs{margin-top:6px;align-items:center}
+.phplus{width:84px;height:84px;border-radius:8px;border:2px dashed var(--line,#c8c6c0);background:none;font-size:34px;color:var(--acc);padding:0}
+.sph .hint{font-size:14px;opacity:.65;margin-top:6px}
 .sst input.stt{margin-top:6px;font-weight:600}
 .ssub{border-left:3px solid var(--line);padding-left:10px;margin:12px 0 0 4px}
 .pst{margin-top:10px}

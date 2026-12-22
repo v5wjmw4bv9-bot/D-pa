@@ -284,6 +284,14 @@ const tapn = await pg.evaluate(async () => { const cv = document.createElement("
   const m = A.N.find(p => p.i === 1); ev("pointerdown", m.x, m.y); ev("pointermove", m.x + 60, m.y + 40); ev("pointermove", 700, 100); ev("pointerup", 700, 100); const np = A.shapes[1].np, m2 = A.N.find(p => p.i === 1);
   const r = { N: A.N.length, shown, c: A.shapes[1].c, moved: !!np && Math.abs(m2.x - 700) < 5 && Math.abs(m2.y - 100) < 5, ask: $("#cm").style.display }; annClose(false); E = null; return r });
 ok(tapn.N === 2 && tapn.shown === "Bornes" && tapn.c === "Cosses" && tapn.moved && tapn.ask === "none", "Annoter : toucher un numéro ouvre sa légende, le faire glisser le déplace (" + JSON.stringify(tapn) + ")");
+const suite = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  const z = (a, b) => ({ fid: id, rid: id, pl: "c", lg: "num", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40, c: a }, { t: "e", x: 500, y: 400, rx: 60, ry: 60, c: b }] });
+  E = modelOf("procedure"); E.simple = true; E.titre = "Suite"; E.sections[0].items = [{ t: "Menus", files: [z("Menu", "Alternateur"), z("Réglages", "Tension")] }];
+  const h = document.createElement("div"); h.innerHTML = phsHtml(0, "0", E.sections[0].items[0].files); const ui = h.querySelectorAll(".sph").length === 1 && h.querySelectorAll(".sph img").length === 2 && !!h.querySelector(".phplus") && !h.querySelector(".seg");
+  const n0 = await annN0(0, 1, "0");
+  PREF = E; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; E = null; const t = window.__txt; return { ui, n0, n4: t.includes("4") && t.includes("Tension") } });
+ok(suite.ui && suite.n0 === 2 && suite.n4, "photos ajoutées avec « + » : en rangée, numéros à la suite d'une photo à l'autre (" + JSON.stringify(suite) + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");

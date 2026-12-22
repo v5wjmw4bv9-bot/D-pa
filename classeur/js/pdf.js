@@ -386,8 +386,8 @@ async function toPdf(){
   const PRC=new Map(),LGS=new Set();
   /* photos « côte à côte » : 3 par ligne sur toute la largeur, dans l'ordre ; la 4e passe à la ligne dessous ; une ligne ne se coupe pas entre deux pages */
   const PRG=4,PRW=(TW-2*PRG)/3;
-  const picRow=async L=>{for(let i=0;i<L.length;i+=3){const R=L.slice(i,i+3);let hm=0;
-    for(const x of R){const P=await prep(x,[PRW,60]);if(!P)continue;PRC.set(x,P);const k=Math.min(PRW/P.m.w,60/P.m.h);
+  const picRow=async L=>{let off=0;for(let i=0;i<L.length;i+=3){const R=L.slice(i,i+3);let hm=0;
+    for(const x of R){const P=await prep(Object.assign({},x,{n0:off}),[PRW,60]);if(!P)continue;PRC.set(x,P);off+=P.nums.length;/* numéros à la suite d'une photo à l'autre */const k=Math.min(PRW/P.m.w,60/P.m.h);
       hm=Math.max(hm,P.m.h*k+(String(x.cap||"").trim()?6:0)+(annMode(x)==="seul"?0:P.nums.filter(p=>String(p.s).trim()).length*5.5)+8)}
     need(hm);const y0=y;let yb=y;for(let j=0;j<R.length;j++){y=y0;await picR(R[j],PRW,60,1,M+j*(PRW+PRG),1);yb=Math.max(yb,y)}y=yb}};
   const picR=async(x,W=PCW,MH=60,left=0,X0=null,keep=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=X0!=null?X0:left?M:M+TW-w,cap=String(x.cap||"").trim();
