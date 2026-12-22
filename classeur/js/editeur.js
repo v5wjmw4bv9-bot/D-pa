@@ -348,12 +348,16 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
 const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):ph.pl==="c"?Math.min(59.3/W,60/H):Math.min(PCW/W,60/H);
-function annPaintPh(ctx,ph,shapes,W,H){annPaint(ctx,{shapes,lg:ph.lg,pl:ph.pl},W,H,annMM(ph,W,H))}
+function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl},W,H,mm);
+  if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
+/* toucher un numéro de la photo : écrire ou changer sa légende */
+function annNumAt(p){if(!A||!A.N)return null;const cv=$("#cv"),tol=Math.max(cv.width/30,...A.N.map(n=>n.r*1.6));let b=null,bd=1e18;A.N.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<tol&&d<bd){bd=d;b=n}});return b?A.shapes[b.i]:null}
+function annAsk(z){A.pend=z;$("#ct").value=String(z.c||"").trim();$("#cm").style.display="flex";$("#ct").focus()}
 /* un numéro déjà posé ne change plus quand Gio en ajoute un (22/12) : à l'ouverture, les dessins sans ordre gardent leur numéro actuel (de haut en bas), puis chaque nouveau tracé prend le suivant */
 function annFreeze(){if(!A||!(E&&E.simple)||A.shapes.every(q=>q.o!=null))return;const W=A.im.width,H=A.im.height,c=document.createElement("canvas");c.width=c.height=1;
   const T=A.shapes.map((q,i)=>Object.assign({},q,{_i:i,o:q.o}));const N=annPaint(c.getContext("2d"),{shapes:T,lg:A.lg},W,H,annMM(getPh(A.i,A.j,A.m),W,H));
   let k=Math.max(0,...A.shapes.map(q=>q.o||0));N.forEach(p=>{const q=p.q&&A.shapes[p.q._i];if(q&&q.o==null)q.o=++k})}
-function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");{let k=Math.max(0,...A.shapes.map(q=>q.o||0));A.shapes.forEach(q=>{if(q.o==null&&["r","e","c","a"].includes(q.t))q.o=++k})}ctx.drawImage(A.im,0,0,cv.width,cv.height);
+function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");A.N=null;{let k=Math.max(0,...A.shapes.map(q=>q.o||0));A.shapes.forEach(q=>{if(q.o==null&&["r","e","c","a"].includes(q.t))q.o=++k})}ctx.drawImage(A.im,0,0,cv.width,cv.height);
   if(E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
   else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
@@ -402,10 +406,12 @@ async function annClose(save){
   cv.addEventListener("pointermove",e=>{if(!A||!A.cur)return;e.preventDefault();const p=pt(e);
     A.cur.pts.push(p);annDraw()});
   const end=()=>{if(!A||!A.cur)return;const s=A.cur;A.cur=null;
-    const ask=z=>{A.pend=z;$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus()};
+    const ask=annAsk;
+    const P0=s.pts,ln=P0.reduce((a,q,k)=>k?a+Math.hypot(q.x-P0[k-1].x,q.y-P0[k-1].y):0,0);if(ln<cv.width/40){const z=annNumAt(P0[0]);if(z){annAsk(z);annDraw()}return}/* simple toucher : numéro → légende */
     /* trait presque droit = flèche automatique, pointe au bout du trait (Gio 21/12) */
     const P=s.pts,a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y),dv=L?Math.max(...P.map(q=>Math.abs((b.x-a.x)*(a.y-q.y)-(a.x-q.x)*(b.y-a.y))/L)):1e9;
     if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y},o=A.shapes.find(q=>q.t==="a"&&(Math.hypot(q.x1-a.x,q.y1-a.y)<cv.width/20||Math.hypot(q.x2-b.x,q.y2-b.y)<cv.width/18));if(o){if(Math.hypot(o.x1-a.x,o.y1-a.y)<cv.width/20){r.x1=o.x1;r.y1=o.y1}else{r.x2=o.x2;r.y2=o.y2}}/* même départ, ou même pointe (dans le PDF les pointes sont retournées) *//* commencée au départ d'une autre flèche : collée à elle, même numéro (Gio 22/12) */A.shapes.push(r);if(!o)ask(r);annDraw();return}
     const c=tidy(P);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw()};
+  cv.addEventListener("click",e=>{if(!A||A.draw)return;const z=annNumAt(pt(e));if(z)annAsk(z)})/* « Entourer » éteint : toucher un numéro marche aussi */;
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();

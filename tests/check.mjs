@@ -274,6 +274,13 @@ const cote = await pg.evaluate(async () => { const cv = document.createElement("
   PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; E = null; const I = window.__imgs.slice(-4);
   return { n: I.length, row1: new Set(I.slice(0, 3).map(a => Math.round(a[2]))).size, cols: new Set(I.slice(0, 3).map(a => Math.round(a[1]))).size, row2: I[3] && I[3][2] > I[0][2] + 30 && Math.round(I[3][1]) === Math.round(I[0][1]) } });
 ok(cote.n === 4 && cote.row1 === 1 && cote.cols === 3 && cote.row2, "photos côte à côte : 3 par ligne, la 4e dessous (" + JSON.stringify(cote) + ")");
+const tapn = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .9)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.simple = true; E.sections[0].items = [{ t: "", files: [{ fid: id, rid: id, lg: "num", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40 }, { t: "e", x: 500, y: 400, rx: 60, ry: 60, c: "Bornes" }] }] }];
+  await annOpen(0, 0, "0"); for (let k = 0; k < 50 && !A; k++) await new Promise(r => setTimeout(r, 50)); openOv("ann"); await new Promise(r => setTimeout(r, 100));
+  const n = A.N.find(p => p.i === 1), c = $("#cv"), R = c.getBoundingClientRect(); c.dispatchEvent(new MouseEvent("click", { clientX: R.left + n.x * R.width / c.width, clientY: R.top + n.y * R.height / c.height, bubbles: true }));
+  const shown = $("#ct").value; $("#ct").value = "Cosses"; annOk(); const r = { N: A.N.length, shown, c: A.shapes[1].c }; annClose(false); E = null; return r });
+ok(tapn.N === 2 && tapn.shown === "Bornes" && tapn.c === "Cosses", "Annoter : toucher un numéro ouvre sa légende (" + JSON.stringify(tapn) + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
