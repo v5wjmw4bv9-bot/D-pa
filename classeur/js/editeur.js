@@ -170,7 +170,7 @@ function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun te
   N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + bouton « Ajouter une photo » : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
-    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div><div class="seg">${[["","À droite du texte"],["g","Grande, en dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div></div>`).join("")}
+    ${(it.files||[]).map((f,k)=>`<div class="sph"><input placeholder="Texte au-dessus de la photo (facultatif), ex : Entrée APM – Menu 55" value="${esc(f.cap||"")}" oninput="capIn(${i},${k},'${m}',this.value)" spellcheck="true" lang="fr"><div class="thumbs"><div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${k},'${m}')">×</b><i onclick="annOpen(${i},${k},'${m}')">✎</i></div></div><div class="seg">${[["","À droite du texte"],["c","Côte à côte"],["g","Grande, en dessous"]].map(([v,l])=>`<button class="${(f.pl||"")===v?"on":""}" onclick="plSet(${i},${k},'${m}','${v}')">${l}</button>`).join("")}</div></div>`).join("")}
     <div class="row ph2"><button class="p" onclick="galGo(${i},'${m}')">Ajouter une photo</button></div>`;
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
@@ -347,7 +347,7 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
   P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
-const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):Math.min(PCW/W,60/H);
+const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):ph.pl==="c"?Math.min(59.3/W,60/H):Math.min(PCW/W,60/H);
 function annPaintPh(ctx,ph,shapes,W,H){annPaint(ctx,{shapes,lg:ph.lg,pl:ph.pl},W,H,annMM(ph,W,H))}
 /* un numéro déjà posé ne change plus quand Gio en ajoute un (22/12) : à l'ouverture, les dessins sans ordre gardent leur numéro actuel (de haut en bas), puis chaque nouveau tracé prend le suivant */
 function annFreeze(){if(!A||!(E&&E.simple)||A.shapes.every(q=>q.o!=null))return;const W=A.im.width,H=A.im.height,c=document.createElement("canvas");c.width=c.height=1;

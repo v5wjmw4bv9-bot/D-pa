@@ -268,6 +268,12 @@ const nord = await pg.evaluate(async () => { const cv = document.createElement("
   A.shapes.push({ t: "r", x: 600, y: 80, rx: 50, ry: 30 }); annDraw(); const c = document.createElement("canvas"); c.width = c.height = 1;
   const N = annPaint(c.getContext("2d"), { shapes: A.shapes, lg: "seul" }, 800, 600, .1), n = y => (N.find(p => p.q && p.q.y === y) || {}).n; const r = [n(200), n(450), n(80)].join(","); annClose(false); E = null; return r });
 ok(nord === "1,2,3", "numéros : les anciens gardent leur numéro, un nouveau tracé prend le suivant (" + nord + ")");
+const cote = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.simple = true; E.titre = "Menus"; E.sections[0].items = [{ t: "Aller dans les menus", files: [0, 1, 2, 3].map(() => ({ fid: id, rid: id, pl: "c" })) }];
+  PREF = E; window.__imgs = []; CAP = []; await toPdf(); CAP = null; PREF = null; E = null; const I = window.__imgs.slice(-4);
+  return { n: I.length, row1: new Set(I.slice(0, 3).map(a => Math.round(a[2]))).size, cols: new Set(I.slice(0, 3).map(a => Math.round(a[1]))).size, row2: I[3] && I[3][2] > I[0][2] + 30 && Math.round(I[3][1]) === Math.round(I[0][1]) } });
+ok(cote.n === 4 && cote.row1 === 1 && cote.cols === 3 && cote.row2, "photos côte à côte : 3 par ligne, la 4e dessous (" + JSON.stringify(cote) + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
