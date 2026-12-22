@@ -194,45 +194,32 @@ async function clSaveGo(){const files=CLS&&CLS.files;if(files&&files.length&&awa
   document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopPropagation()}},true);
   document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;e.preventDefault();if(!fired)clSaveOpen(el.dataset.cl)});
 })();
-async function fromOld(o){
-  const f={id:String(o.id||uid()),titre:String(o.titre||"Sans titre"),categorie:({procedure:"Procédures",mise:"Mise en service"})[o.type]||"Dépannage",automate:o.automate||"",moteur:o.moteur||"",sections:[],createdAt:o.createdAt||o.date||Date.now(),updatedAt:o.date||Date.now()};
-  for(const c of o.cas||[]){
-    const s=newSection("etapes",c.nom||"Cas");
-    for(const e of c.etapes||[]){
-      const t=[e.verif&&"Je vérifie : "+e.verif,e.resultat&&"Si je constate : "+e.resultat,e.action&&"Alors : "+e.action].filter(Boolean).join("\n"),it={t,files:[]};
-      for(const p of e.photos||[]){const id=uid();await DB.put("fichiers",{id,name:"photo.jpg",type:"image/jpeg",blob:dataBlob(p)});it.files.push({fid:id,rid:id,shapes:[]})}
-      if(t||it.files.length)s.items.push(it);
-    }
-    if(s.items.length)f.sections.push(s);
-  }
-  return f;
-}
-/* true = bouton « Ajouter des fiches » : une sauvegarde ZIP choisie là n'efface jamais le classeur */
-let IMPADD=false;
+/* « Importer » : remet une sauvegarde ZIP à la place du classeur actuel.
+   Le fichier est vérifié et préparé d'abord (IMPQ) ; si le classeur n'est pas vide, on demande confirmation avant de remplacer. */
+let IMPQ=null;
 async function importFile(e){
-  const f=e.target.files[0],add=IMPADD;e.target.value="";IMPADD=false;if(!f)return;
-  if(add&&/\.zip$/i.test(f.name)){toast("Ce fichier est une sauvegarde complète : pour la remettre, utilise « Restaurer une sauvegarde ».");return}
+  const f=e.target.files[0];e.target.value="";IMPQ=null;if(!f)return;
   try{
-    if(/\.zip$/i.test(f.name)){
-      const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
-      if(!Array.isArray(j.fiches))throw 0;
-      /* 1. tout est vérifié et préparé AVANT d'effacer quoi que ce soit */
-      const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
-      const P=arr(j.manifest).filter(m=>m&&m.id&&z[m.path]).map(m=>({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([z[m.path]],{type:m.type||""})}));
-      /* 2. remplacement en une seule opération : si une écriture échoue, rien n'est effacé */
-      await new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
-        const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();P.forEach(x=>b.put(x));F.forEach(x=>a.put(x));if(j.listes&&typeof j.listes==="object")t.objectStore("meta").put({k:"listes",v:j.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}});
-      for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
-    }else{
-      const d=JSON.parse(await f.text()),L0=Array.isArray(d)?d:d&&d.fiches;if(!Array.isArray(L0))throw 0;
-      /* Fichier de fiches à ajouter : les photos/documents sont joints en base64 dans « fichiers » */
-      /* chaque fiche est vérifiée et complétée avant d'être enregistrée */
-      const L=[];for(const o of L0){const x=o&&o.sections?fixFiche(o):o&&typeof o==="object"?await fromOld(o):null;if(x)L.push(x)}if(!L.length)throw 0;
-      for(const m of arr(!Array.isArray(d)&&d.fichiers)){if(!m||!m.id)continue;const b=atob(String(m.data||"").split(",").pop());await DB.put("fichiers",{id:m.id,name:m.name||"",type:m.type||"",blob:new Blob([Uint8Array.from(b,c=>c.charCodeAt(0))],{type:m.type||""})})}
-      for(const x of L){if(S.fiches.some(g=>same(g.id,x.id)))x.id=uid();/* « ne remplace rien » : même identifiant qu'une fiche du classeur → copie à part */await DB.put("fiches",x)}
-      await load();closeOv("menu");closeOv("restore");renderHome();await setDirty(true);toast(L.length>1?L.length+" fiches ajoutées.":"Fiche ajoutée.");return;
-    }
-    await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur restauré.");
-  }catch(err){toast("Fichier non reconnu.")}
+    const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
+    if(!Array.isArray(j.fiches))throw 0;
+    const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
+    const P=arr(j.manifest).filter(m=>m&&m.id&&z[m.path]).map(m=>({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([z[m.path]],{type:m.type||""})}));
+    IMPQ={F,P,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
+    if(!S.fiches.length&&!phIds().length)return await impGo();
+    const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
+    $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`;
+    openOv("impq");
+  }catch(err){IMPQ=null;toast("Fichier non reconnu.")}
+}
+function impNo(){IMPQ=null;closeOv("impq")}
+async function impGo(){
+  const q=IMPQ;if(!q)return;IMPQ=null;closeOv("impq");
+  try{
+    /* remplacement en une seule opération : si une écriture échoue, rien n'est effacé */
+    await new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
+      const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}});
+    for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
+    await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
+  }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }
 function openMenu(){openOv("menu")}

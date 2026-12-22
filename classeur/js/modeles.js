@@ -127,9 +127,3 @@ function exOf(k){
   if(!f.titre)f.titre=EXN+(MODELES[k].titre||MODELES[k].nom);
   else if(!f.titre.startsWith(EXN))f.titre=EXN+f.titre;
   return f}
-async function demo(){
-  const f={id:uid(),titre:"EXEMPLE FICTIF – à supprimer",categorie:"Exemples",createdAt:Date.now(),updatedAt:Date.now(),sections:[newSection("texte","Texte"),newSection("etapes","Étapes")]};
-  f.sections[0].texte="Ceci est une fiche d’exemple, entièrement fictive. Elle ne contient aucune information technique.";
-  f.sections[1].items=[{t:"Étape d’exemple numéro 1"},{t:"Étape d’exemple numéro 2"}];
-  await DB.put("fiches",f);await load();await setDirty(true);closeOv("menu");renderHome();toast("Exemple fictif ajouté.");
-}

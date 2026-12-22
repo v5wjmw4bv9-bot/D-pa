@@ -151,4 +151,4 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* correcteur d'orthographe */
 .orc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}.orx{margin:4px 0;line-height:1.4}.orx mark{background:#fde2e2;color:#b91c1c;border-radius:3px;padding:0 2px}.orb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.orb button{padding:8px 12px}.orok{color:var(--ok);font-weight:600}
 .afc{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:10px 0 4px;font-weight:600}.afc input{width:22px;height:22px;margin:0;flex:none}.afc small{font-weight:400;color:var(--mut)}
-#tplbtns .fh{background:none;position:static;padding:0 0 4px}#tplbtns .fh h2{font-size:1.6rem;font-weight:800;margin:0}#sheet .fh{background:none;position:static;margin-bottom:8px}
+#tplbtns .fh,#menu .fh{background:none;position:static;padding:0 0 4px}#tplbtns .fh h2,#menu .fh h2{font-size:1.6rem;font-weight:800;margin:0}#sheet .fh{background:none;position:static;margin-bottom:8px}

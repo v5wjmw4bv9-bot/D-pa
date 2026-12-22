@@ -350,7 +350,8 @@ ok(!oc.r3, "une nouvelle procédure ne recrée plus les dossiers automatiquement
 // Import d'une fiche incomplète (rubrique sans étapes ni photos) : complétée, le classeur redémarre normalement
 const imp = await pg.evaluate(async () => {
   const j = { fiches: [{ id: "imp1", titre: "Fiche importée", categorie: "procédure", sections: [{ type: "texte", titre: "Commentaire", texte: "Bonjour" }, null] }] };
-  await importFile({ target: { files: [new File([JSON.stringify(j)], "ajout.json")], value: "" } });
+  j.fiches.unshift(...S.fiches);
+  await importFile({ target: { files: [new File([zip([{ n: "fiches.json", d: new TextEncoder().encode(JSON.stringify(j)) }])], "s.zip")], value: "" } }); await impGo();
   const x = await DB.get("fiches", "imp1"); CAP = []; S.cur = "imp1"; await toPdf(); const n = CAP.length; CAP = null; S.cur = null;
   return { ok: !!x && x.sections.length === 1 && Array.isArray(x.sections[0].items) && Array.isArray(x.sections[0].files), pdf: n } });
 ok(imp.ok, "fiche importée incomplète : complétée avant d'être enregistrée");
@@ -367,21 +368,28 @@ const rz = await pg.evaluate(async () => {
   const bad = { app: "classeur-depannage", schema: 6, fiches: [{ id: "z1", titre: "Z", sections: [] }], manifest: [{ id: "m1", path: "fichiers/m1.bin", name: "x", type: "" }], listes: {} };
   const blob = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify(bad)) }, { n: "fichiers/m1.bin", d: new Uint8Array([1, 2, 3]) }]);
   const orig = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { if (v && v.id === "m1") throw new Error("plein"); return orig.apply(this, arguments) };
-  try { await importFile({ target: { files: [new File([blob], "s.zip")], value: "" } }) } finally { IDBObjectStore.prototype.put = orig }
+  try { await importFile({ target: { files: [new File([blob], "s.zip")], value: "" } }); await impGo() } finally { IDBObjectStore.prototype.put = orig }
   const after = (await DB.all("fiches")).length;
   const good = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ ...bad, fiches: [...S.fiches, ...bad.fiches] })) }, { n: "fichiers/m1.bin", d: new Uint8Array([1, 2, 3]) }]);
-  await importFile({ target: { files: [new File([good], "s.zip")], value: "" } });
+  await importFile({ target: { files: [new File([good], "s.zip")], value: "" } }); await impGo();
   const ok2 = !!(await DB.get("fiches", "z1")) && !!(await DB.get("fichiers", "m1"));
   await DB.del("fiches", "z1"); await load(); return { before, after, ok2 } });
 ok(rz.before > 0 && rz.after === rz.before, "restauration ZIP qui échoue : rien n'est effacé (" + rz.after + "/" + rz.before + " fiches)");
 ok(rz.ok2, "restauration ZIP normale");
-// « Ajouter des fiches » avec une sauvegarde ZIP : refusé, rien n'est effacé
+// Écran Sauvegarde (22/12) : flèche retour, Exporter, Importer ; importer demande confirmation avant de remplacer
 const az = await pg.evaluate(async () => {
-  const before = (await DB.all("fiches")).length, enc = new TextEncoder();
-  const z = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ app: "classeur-depannage", schema: 6, fiches: [{ id: "z2", titre: "Z2", sections: [] }], manifest: [], listes: {} })) }]);
-  IMPADD = true; await importFile({ target: { files: [new File([z], "s.zip")], value: "" } });
-  return { before, after: (await DB.all("fiches")).length, z2: !!(await DB.get("fiches", "z2")), reset: IMPADD === false } });
-ok(az.after === az.before && !az.z2 && az.reset, "« Ajouter des fiches » avec un ZIP : refusé, le classeur n'est pas remplacé (" + JSON.stringify(az) + ")");
+  const vis = id => document.getElementById(id).classList.contains("on"), btn = t => [...document.querySelectorAll("#impq button")].find(b => b.textContent === t);
+  const r = {}, before = (await DB.all("fiches")).length, keep = zip([{ n: "fiches.json", d: new TextEncoder().encode(JSON.stringify({ fiches: S.fiches, listes: S.listes })) }]);
+  openMenu(); r.btns = [...document.querySelectorAll("#menu button")].map(b => b.textContent.trim()).filter(Boolean).join("|"); document.querySelector("#menu .hback").click(); r.back = !vis("menu");
+  const z = zip([{ n: "fiches.json", d: new TextEncoder().encode(JSON.stringify({ exportedAt: "2026-12-20T10:00:00Z", fiches: [{ id: "z2", titre: "Z2", sections: [] }], manifest: [] })) }]);
+  const imp = b => importFile({ target: { files: [new File([b], "s.zip")], value: "" } });
+  await imp(z); r.ask = vis("impq") && /20\/12\/2026/.test(document.getElementById("impqt").textContent) && (await DB.all("fiches")).length === before;
+  btn("Annuler").click(); await impGo(); r.no = !vis("impq") && (await DB.all("fiches")).length === before;
+  await imp(z); btn("Remplacer mon classeur").click(); await new Promise(ok => setTimeout(ok, 300)); r.yes = S.fiches.length === 1 && S.fiches[0].id === "z2";
+  await DB.clr("fiches"); await load(); await imp(keep); r.empty = !vis("impq") && S.fiches.length === before; return r });
+ok(az.btns === "Exporter|Importer" && az.back, "écran Sauvegarde : flèche retour, Exporter, Importer (" + az.btns + ")");
+ok(az.ask && az.no, "Importer : demande confirmation, Annuler ne change rien");
+ok(az.yes && az.empty, "Importer : remplace après accord, sans question si le classeur est vide");
 
 // Ouvrir une fiche => PDF, Modifier, Retour sans modification, Retour avec modification, Enregistrer
 await pg.evaluate(async () => { await setDirty(false) });
@@ -608,23 +616,19 @@ const vb = await pg.evaluate(async () => { const on = i => document.getElementBy
   document.getElementById("tplcl").click(); await useModel("essai"); edBack(); const b = on("tpl") && TPLC && !on("ed");
   closeOv("tpl"); return a && b && S.fiches.length === n });
 ok(vb, "fiche vide + retour : revient à Nouvelle fiche / Fiche client sans rien enregistrer");
-// Relecture 21/12 : un seul PDF à la fois, « Ajouter des fiches » ne remplace rien, dossier avec virgule, brouillon inutile évité
+// Relecture 21/12 : un seul PDF à la fois, dossier avec virgule, brouillon inutile évité
 const au = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); const r = {};
   const f = modelOf("procedure"); f.titre = "Série PDF"; await DB.put("fiches", f); await load();
   const pb = pdfBlob(f); S.cur = f.id; PV = null; const vp = viewPdf(); const b = await pb; await vp;
   r.serial = !!b && document.getElementById("pv").classList.contains("on") && PV && /série pdf/i.test(PV.name); closeOv("pv"); PV = null; S.cur = null;
-  const old = S.fiches.find(x => x.id === f.id).titre, j = { fiches: [Object.assign(JSON.parse(JSON.stringify(f)), { titre: "Copie importée" })] };
-  await importFile({ target: { files: [new File([JSON.stringify(j)], "ajout.json")], value: "" } });
-  r.keep = S.fiches.find(x => x.id === f.id).titre === old && S.fiches.some(x => x.titre === "Copie importée" && x.id !== f.id);
   const g = modelOf("procedure"); g.titre = "Virgule"; g.dossier = "Moteur, alternateur"; await DB.put("fiches", g); await load();
   r.comma = S.listes.dossier.includes("Moteur, alternateur") && !S.listes.dossier.includes("alternateur");
-  for (const x of S.fiches.filter(x => ["Série PDF", "Copie importée", "Virgule"].includes(x.titre))) await DB.del("fiches", x.id);
+  for (const x of S.fiches.filter(x => ["Série PDF", "Virgule"].includes(x.titre))) await DB.del("fiches", x.id);
   S.listes.dossier = S.listes.dossier.filter(d => d !== "Moteur, alternateur"); await load();
   await DB.del("meta", "draft"); E = modelOf("procedure"); edOpen(); await saveDraft(); r.noDraft = !(await DB.get("meta", "draft"));
   E.titre = "change"; await saveDraft(); r.draft = !!(await DB.get("meta", "draft")); E.titre = ""; await saveDraft(); r.back = !(await DB.get("meta", "draft"));
   await dropDraft(); closeOv("ed"); E = null; return r });
 ok(au.serial, "un seul PDF à la fois (miniature + aperçu en même temps)");
-ok(au.keep, "« Ajouter des fiches » ne remplace jamais une fiche du classeur");
 ok(au.comma, "un nom de dossier avec une virgule reste un seul dossier");
 ok(au.noDraft && au.draft && au.back, "brouillon gardé seulement si la fiche a changé (" + JSON.stringify(au) + ")");
 
