@@ -51,7 +51,7 @@ async function cleanup(){
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
 async function setDirty(v){S.dirty=v;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
-/* Rappel discret : « Sauvegarde » devient orange clair tant que des changements ne sont pas exportés */
+/* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
 function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&S.fiches.length))}
 
 /* ---------- 8. EXPORT / IMPORT / PDF ---------- */
