@@ -153,11 +153,12 @@ async function clientPdfFiles(k){
   return out;
 }
 const capName=c=>c.charAt(0).toUpperCase()+c.slice(1);
+const clientNom=k=>{const f=clientFiches(k)[0];return capName(f?clientOf(f):k)};
 async function clSaveOpen(k){
   if(!k)return;
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
-  const L=clientFiches(k);if(!L.length){toast("Aucune fiche pour ce client.");return}
-  const nom=capName(clientOf(L[0])),me={k,files:null,photos:null};CLS=me;
+  const L=clientFiches(k);if(!L.length&&!phDirs(k).length){toast("Aucune fiche pour ce client.");return}
+  const nom=clientNom(k),me={k,files:null,photos:null};CLS=me;
   $("#clst").textContent="📁 "+nom;
   $("#clsm").textContent="Préparation des PDF…";$("#clsp").textContent="";
   const b=$("#clsb"),bp=$("#clspb");b.disabled=true;b.textContent="Enregistrer";bp.disabled=true;bp.textContent="📷 Photos allégées";
@@ -165,7 +166,7 @@ async function clSaveOpen(k){
   let files=[];try{files=await clientPdfFiles(k)}catch(e){}
   if(CLS!==me)return;
   me.files=files;
-  $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":"Aucun PDF n’a pu être créé pour ce client.";
+  $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":L.length?"Aucun PDF n’a pu être créé pour ce client.":"Aucune fiche pour ce client, seulement des photos.";
   if(files.length){b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false}
   $("#clsp").textContent="Préparation des photos allégées…";
   let ph=[];try{ph=await clientPhotoEntries(k,L,"Photos "+safeDir(nom)+"/")}catch(e){}

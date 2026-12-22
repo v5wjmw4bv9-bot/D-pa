@@ -6,6 +6,7 @@
 const PHPX=1600,PHQ=.7;
 const phFix=v=>{const o={};if(v&&typeof v==="object"&&!Array.isArray(v))for(const k in v){const L=arr(v[k]).filter(d=>d&&typeof d==="object"&&d.n).map(d=>({n:String(d.n),ids:arr(d.ids).filter(Boolean).map(String)}));if(L.length)o[k]=L}return o};
 const phIds=()=>Object.values(S.listes.photos||{}).flatMap(L=>L.flatMap(d=>d.ids));
+const phKeys=()=>Object.keys(S.listes.photos||{}).filter(k=>phDirs(k).length);
 const phDirs=k=>(S.listes.photos||{})[k]||[];
 const lightJpg=blob=>new Promise(ok=>{const u=URL.createObjectURL(blob),im=new Image();
   im.onload=()=>{const k=Math.min(1,PHPX/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));

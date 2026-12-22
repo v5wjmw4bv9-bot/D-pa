@@ -282,6 +282,7 @@ function pvDraw(f,K){
   return doc;
 }
 let PLNK=[];
+const PTW=178,PRG=4,PRW=(PTW-2*PRG)/3;/* largeur du texte (page en portrait) ; photos « côte à côte » : écart et largeur (3 par ligne) */
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
@@ -298,7 +299,7 @@ async function toPdf(){
   const pgN=()=>doc.internal.getCurrentPageInfo().pageNumber,PEND={},nextP=()=>{const n=pgN();PEND[n]=Math.max(PEND[n]||0,y);if(n<doc.getNumberOfPages())doc.setPage(n+1);else doc.addPage();y=M};
   const need=h=>{if(y+h>PB)nextP()},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),CW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
-  let CW=TW,NUMT=false;/* NUMT : l'étape a une photo en « Numéros seuls » → les numéros du texte en rond rouge *//* largeur du texte (plus étroite quand les photos sont à droite) */
+  let CW=TW,NUMT=0;/* NUMT : plus grand numéro possible sur les photos de l'étape (0 = pas de numéros) ; dans le texte, un nombre plus grand (« 10 minutes ») reste du texte *//* largeur du texte (plus étroite quand les photos sont à droite) */
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   /* une couleur par numéro : le numéro, sa zone entourée ou sa flèche, et le rond du texte de l'étape (idée de Gio 21/12) */
@@ -324,7 +325,7 @@ async function toPdf(){
           labs.push({s:t.s,...a})});
         Z.forEach(q=>labs.push({s:q.c,...anc(q)}));
         labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}}
-    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d)}
+    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d);if(m.bad)return null/* image illisible : sautée au lieu de bloquer le PDF */}
     return {d,m,labs,nums};
   };
   const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2;doc.setFillColor(239,68,68);doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
@@ -354,9 +355,9 @@ async function toPdf(){
   const pics=async list=>{list=list.filter(Boolean);let run=[];
     const flush=async()=>{const R=run;run=[];if(R.length<2){for(const x of R)await pic(x)}else await grp(R)};
     for(const x of list){if(x.sz==="g"||x.sz==="tg"){await flush();await pic(x)}else run.push(x)}await flush()};
-  const grp=async(list,per=3,MH2)=>{
+  const grp=async list=>{const per=3;
     for(let i=0;i<list.length;i+=per){const G=(await Promise.all(list.slice(i,i+per).map(async x=>{const P=await prep(x);return P&&Object.assign(P,{sz:x.sz,cap:String(x.cap||"").trim()})}))).filter(Boolean);if(!G.length)continue;
-      const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=MH2||(n===2?60:48);
+      const n=Math.max(2,G.length),gap=6,cw=(TW-gap*(n-1))/n,MH=n===2?60:48;
       G.forEach(g=>{g.k=Math.min(cw/g.m.w,MH/g.m.h);if(g.sz==="p")g.k=Math.min(g.k,SZ.p[0]/g.m.w,SZ.p[1]/g.m.h);g.w=g.m.w*g.k;g.h=g.m.h*g.k;g.labs.sort((p,q)=>p.bx-q.bx);
         doc.setFont("helvetica","normal");doc.setFontSize(10);g.T=g.labs.map(l=>doc.splitTextToSize(String(l.s).replace(/’/g,"'"),cw));g.lh=g.T.reduce((a,t)=>a+t.length*4.3+2,0)});
       /* texte au-dessus de chaque photo (facultatif) */
@@ -373,26 +374,28 @@ async function toPdf(){
     const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
-  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.some(f=>["seul","num"].includes(annMode(f)));const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
       const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
       /* « Numéros + légende » : la légende (rond de couleur + nom) s'écrit à gauche, sous le texte de l'étape (idée de Gio 22/12) */
       const LG=[];for(const x of F)if(annMode(x)==="num"){const P=await prep(x,[PCW,60]);if(P){PRC.set(x,P);LGS.add(x);P.nums.filter(p=>String(p.s).trim()).forEach(p=>LG.push("\u0001"+p.n+"\u0001"+String(p.s).trim()))}}
-      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,it,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
+      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
       if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}await picRow(FC);for(const x of FG)await picR(x,TW,120,1);return}
-    await stxt(lab,sz,it,t,pr,gap);await picRow(FC);for(const x of FG)await picR(x,TW,120,1)};
+    await stxt(lab,sz,t,pr,gap);await picRow(FC);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
   const PRC=new Map(),LGS=new Set();
   /* photos « côte à côte » : 3 par ligne sur toute la largeur, dans l'ordre ; la 4e passe à la ligne dessous ; une ligne ne se coupe pas entre deux pages */
-  const PRG=4,PRW=(TW-2*PRG)/3;
   const picRow=async L=>{let off=0;for(let i=0;i<L.length;i+=3){const R=L.slice(i,i+3);let hm=0;
     for(const x of R){const P=await prep(Object.assign({},x,{n0:off}),[PRW,60]);if(!P)continue;PRC.set(x,P);off+=P.nums.length;/* numéros à la suite d'une photo à l'autre */const k=Math.min(PRW/P.m.w,60/P.m.h);
-      hm=Math.max(hm,P.m.h*k+(String(x.cap||"").trim()?6:0)+(annMode(x)==="seul"?0:P.nums.filter(p=>String(p.s).trim()).length*5.5)+8)}
+      /* hauteur réelle, légendes sur plusieurs lignes comprises : sinon elles sortaient en bas de la page */
+      const g=picT(x,P,PRW);hm=Math.max(hm,P.m.h*k+(g.C.length?g.C.length*4.2+1.2:0)+(g.nh?g.nh+5:8))}
     need(hm);const y0=y;let yb=y;for(let j=0;j<R.length;j++){y=y0;await picR(R[j],PRW,60,1,M+j*(PRW+PRG),1);yb=Math.max(yb,y)}y=yb}};
-  const picR=async(x,W=PCW,MH=60,left=0,X0=null,keep=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=X0!=null?X0:left?M:M+TW-w,cap=String(x.cap||"").trim();
-    doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");
-    doc.setFontSize(11);const NL=(annMode(x)==="seul"||LGS.has(x)?[]:P.nums.filter(p=>String(p.s).trim())).map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)})),nh=NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0);
+  /* textes d'une photo : C = texte au-dessus, NL = légendes dessous (nh = leur hauteur) */
+  const picT=(x,P,W)=>{const cap=String(x.cap||"").trim();doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");
+    doc.setFontSize(11);const NL=(annMode(x)==="seul"||LGS.has(x)?[]:P.nums.filter(p=>String(p.s).trim())).map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)}));
+    return {C,NL,nh:NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0)}};
+  const picR=async(x,W=PCW,MH=60,left=0,X0=null,keep=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=X0!=null?X0:left?M:M+TW-w,{C,NL,nh}=picT(x,P,W);
     if(!keep&&y+C.length*4.2+h+(nh?nh+3:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);y+=h;
@@ -400,7 +403,7 @@ async function toPdf(){
     if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
       doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
     y+=5};
-  const stxt=async(lab,sz,it,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
+  const stxt=async(lab,sz,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
     /* sous-étape : « 1.1 – Automate : relever… » sur une seule ligne (numéro et début en bleu gras, consigne en gras) */
     if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim();
@@ -414,7 +417,7 @@ async function toPdf(){
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
       const nm=L.match(/^\u0001(\d+)\u0001(.*)$/)||NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);/* \u0001 : ligne de légende d'une photo « Numéros + légende » */
-      if(nm){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
+      if(nm&&(L[0]==="\u0001"||+nm[1]<=NUMT)){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
         doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y0+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y0+lh-.45,{align:"center"});doc.setTextColor(0,0,0);
         rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+6.5,CW-6.5,false);y+=1.2;continue}
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){if(NUMT&&/\(\d{1,2}\)/.test(L))rich(L.trim().split(/\s+/).map(w=>[w,0,[0,0,0]]),M,CW,false);else para(L,11,false,0);continue}
@@ -424,7 +427,7 @@ async function toPdf(){
     y+=2.5};
   /* mots [texte, gras, couleur] mis en lignes ; bar : petit trait gris à gauche (lignes « Si ») */
   /* « (2) » au milieu d'une phrase : devient un rond de couleur avec le numéro (si l'étape a une photo en « Numéros seuls », Gio 21/12) */
-  const pz=tok=>!NUMT?tok:tok.flatMap(k=>{const m=k[0].match(/^(.*?)\((\d{1,2})\)(.*)$/);if(!m)return [k];return [m[1]&&[m[1],k[1],k[2]],[m[2],1,[255,255,255],"n",m[3]]].filter(Boolean)});/* m[3] : ponctuation collée après le rond (« (1), ») */
+  const pz=tok=>!NUMT?tok:tok.flatMap(k=>{const m=k[0].match(/^(.*?)\((\d{1,2})\)(.*)$/);if(!m||+m[2]>NUMT)return [k];return [m[1]&&[m[1],k[1],k[2]],[m[2],1,[255,255,255],"n",m[3]]].filter(Boolean)});/* m[3] : ponctuation collée après le rond (« (1), ») */
   const rich=(tok,X0,MW,bar)=>{tok=pz(tok);const lh=11*.43,ww=([w,b,,n,sf])=>{if(n){doc.setFont("helvetica","normal");doc.setFontSize(11);return 5+(sf?doc.getTextWidth(sf):0)}doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
     const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
     lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}

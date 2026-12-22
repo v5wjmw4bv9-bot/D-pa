@@ -55,7 +55,7 @@ const TPLP=["depannage","procedure"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
   const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
-  $("#tplbtns").innerHTML=hd+(TPLC?""+Object.keys(MODELES).filter(k=>!TPLP.includes(k)).map(nm).join("")
+  $("#tplbtns").innerHTML=hd+(TPLC?Object.keys(MODELES).filter(k=>!TPLP.includes(k)).map(nm).join("")
     :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`);
   tplThumbs()}
 let THB=false;
@@ -78,10 +78,10 @@ function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categ
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
-function prefill(E,force){const k=S.client;if(!k||k===ALLC)return;
+function prefill(E){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
-  E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(force||!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
+  E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
 /* Procédure ou procédure de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
 async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!eqVals(E,S.eq[0]).length)E[S.eq[0]]=S.eq[1]/* créée dans le dossier « APM 802 » : automate déjà rempli */}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */

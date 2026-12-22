@@ -31,5 +31,5 @@ function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";cl
 function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
 function closeOv(id){$("#"+id).classList.remove("on")}
 const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
-const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3});i.src=p});
+const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3,bad:true});i.src=p});
 const dataBlob=p=>{const a=atob(p.split(",")[1]);return new Blob([Uint8Array.from(a,c=>c.charCodeAt(0))],{type:"image/jpeg"})};

@@ -628,6 +628,34 @@ ok(au.keep, "« Ajouter des fiches » ne remplace jamais une fiche du classeur")
 ok(au.comma, "un nom de dossier avec une virgule reste un seul dossier");
 ok(au.noDraft && au.draft && au.back, "brouillon gardé seulement si la fiche a changé (" + JSON.stringify(au) + ")");
 
+// Relecture 22/12 : Annoter « Ignorer », photo illisible, sous-étapes hors connexion, nombres du texte, légendes longues, photos d'un client sans fiche
+const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); const r = {}, T = ms => new Promise(k => setTimeout(k, ms));
+  const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob: await new Promise(k => cv.toBlob(k, "image/jpeg")) });
+  const z = { t: "r", x: 300, y: 300, rx: 60, ry: 50, c: "Borne" }, P = o => Object.assign({ fid: id, rid: id, lg: "num", shapes: [JSON.parse(JSON.stringify(z))] }, o || {});
+  E = modelOf("procedure"); E.titre = "Relecture"; const it = E.sections[0].items[0];
+  it.files = [P({ pl: "c" }), P(), P({ pl: "c" })]; edOpen(); const avant = JSON.stringify(E);
+  await annOpen(0, 2, "0"); await T(200); r.n0 = A.n0; r.lg = document.getElementById("anlg").style.display === "";
+  A.shapes[0].np = { x: 1, y: 1 }; A.shapes[0].c = "Autre"; await annClose(false); r.ign = JSON.stringify(E) === avant;
+  await annOpen(0, 1, "0"); await T(200); A.shapes[0].c = "Autre"; const a = annClose(true), b = annClose(true); await a; await b;
+  r.term = it.files[1].shapes[0].c === "Autre" && it.files[1].rid !== id && !document.getElementById("ann").classList.contains("on");
+  // photo illisible (HEIC sur PC) : refusée ; déjà dans une fiche : sautée dans le PDF
+  PICK = { i: 0, j: "0" }; await onFiles({ target: { files: [new File([new Uint8Array(50)], "a.heic", { type: "image/heic" })], value: "" } }); r.heic = it.files.length === 3 && /illisible/.test(document.getElementById("toast").textContent);
+  const bad = uid(); await DB.put("fichiers", { id: bad, name: "photo.jpg", type: "image/heic", blob: new Blob([new Uint8Array(50)]) });
+  const pdf = async items => { const f = modelOf("procedure"); f.titre = "x"; f.sections[0].items = items; window.__txt = []; window.__imgs = []; CAP = []; PREF = f; try { await toPdf(); return [window.__txt, window.__imgs.length] } finally { CAP = null; PREF = null } };
+  r.bad = (await pdf([{ t: "a", files: [{ fid: bad, rid: bad, shapes: [] }] }]))[1] === 0;
+  // « 10 minutes » reste du texte, « 1 borne » devient un rond
+  const n = (await pdf([{ t: "10 minutes\n1 borne", files: [P()] }]))[0]; r.nb = n.includes("10 minutes") && n.includes("1") && !n.includes("1 borne");
+  r.nb0 = (await pdf([{ t: "1 borne", files: [P({ shapes: [] })] }]))[0].includes("1 borne");
+  // hors connexion : titre d'étape et sous-étapes visibles
+  const h = secView({ ...newSection("etapes", "É"), items: [{ ti: "Titre étape", t: "a", files: [], subs: [{ t: "Sous texte", files: [P()] }] }] }); r.sub = h.includes("Titre étape") && h.includes("1.1") && h.includes("Sous texte") && h.includes(id);
+  await dropDraft(); closeOv("ed"); E = null;
+  // client sans fiche : ses photos restent accessibles
+  S.listes.photos["client orphelin"] = [{ n: "Armoire", ids: [id] }]; openClient(ALLC); r.orph = !!document.querySelector('#list [data-cl="client orphelin"]');
+  openClient("client orphelin"); r.orph2 = S.client === "client orphelin" && document.getElementById("list").textContent.includes("Photos");
+  delete S.listes.photos["client orphelin"]; goUp("c"); return r });
+ok(Object.values(rl).every((v, i) => Object.keys(rl)[i] === "n0" ? v === 1 : v), "relecture 22/12 : Ignorer, photo illisible, hors connexion, nombres, photos client (" + JSON.stringify(rl) + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

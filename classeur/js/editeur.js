@@ -253,16 +253,18 @@ const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new
   im.onload=()=>{const k=Math.min(1,(q?3000:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.75)};
-  im.onerror=()=>ok(file);im.src=u});
+  im.onerror=()=>{URL.revokeObjectURL(u);ok(null)}/* image illisible (ex. HEIC sur un PC Windows) : refusée, sinon elle bloquait tout le PDF */;im.src=u});
+const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
-  const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
+  let bad=0;const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
   try{for(const file of files){
-    const id=uid(),blob=ph?await shrink(file,T.q):file;
+    const id=uid(),blob=ph?await shrink(file,T.q):file;if(!blob){bad++;continue}
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     const nf=ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size};
     if(T.c!=null&&list[T.c]){list[T.c].pl="c";nf.pl="c";list.splice(++T.c,0,nf)}/* « + » : à la suite, côte à côte */else list.push(nf);
-  }}catch(err){toast(err&&err.name==="QuotaExceededError"?"Plus de place sur le téléphone : exporte puis supprime des fiches.":"Photo non ajoutée : "+((err&&err.name)||"erreur"))}
+  }if(bad)toast(bad+" photo"+(bad>1?"s":"")+" illisible"+(bad>1?"s":"")+" (format non reconnu) : non ajoutée"+(bad>1?"s":"")+".")}
+  catch(err){toast(err&&err.name==="QuotaExceededError"?NOPLACE:"Photo non ajoutée : "+((err&&err.name)||"erreur"))}
   saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
@@ -358,7 +360,7 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
   P.forEach(q=>{const u=(q.x-cx)/rx,v=(q.y-cy)/ry;eE+=Math.abs(Math.hypot(u,v)-1);eR+=Math.abs(Math.max(Math.abs(u),Math.abs(v))-1)});
   const pad=Math.max(rx,ry)*.04;return {t:eR<eE?"r":"e",x:cx,y:cy,rx:rx+pad,ry:ry+pad}}
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
-const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(186/W,120/H):ph.pl==="c"?Math.min(59.3/W,60/H):Math.min(PCW/W,60/H);
+const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(PTW/W,120/H):ph.pl==="c"?Math.min(PRW/W,60/H):Math.min(PCW/W,60/H);
 function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl,n0:A?A.n0:0},W,H,mm);
   if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
 /* toucher un numéro de la photo : écrire ou changer sa légende */
@@ -380,40 +382,42 @@ function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");A.N=null;{let k=Mat
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
 /* bouton « Entourer » : tant qu'il n'est pas allumé, le doigt fait défiler sans dessiner ; zoom en pinçant à deux doigts, 1× à 4× (Gio 21/12 ; boutons − / + et texte d'aide retirés le 22/12) */
 function annDrawOn(v){if(!A)return;A.draw=!!v;$("#cv").classList.toggle("draw",A.draw);$("#anon").classList.toggle("on",A.draw)}
-/* zoom vers z (1 à 4) en gardant fixe le point (px,py) de la fenêtre photo (par défaut son centre) */
+/* zoom vers z (1 à 4) en gardant fixe le point (px,py) de la fenêtre photo */
 function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(1,Math.min(4,z));if(Math.abs(z-z0)<.01)return;
-  if(px==null){px=w.clientWidth/2;py=w.clientHeight/2}const cx=(w.scrollLeft+px)/z0,cy=(w.scrollTop+py)/z0;A.z=z;$("#cv").style.width=z*100+"%";
+  const cx=(w.scrollLeft+px)/z0,cy=(w.scrollTop+py)/z0;A.z=z;$("#cv").style.width=z*100+"%";
   w.scrollLeft=cx*z-px;w.scrollTop=cy*z-py}
 /* pincer avec deux doigts pour zoomer (Gio 21/12) ; un 2e doigt annule le trait commencé */
 (()=>{const w=$("#cvw");let P=null;const d=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  w.addEventListener("touchstart",e=>{if(!A||e.touches.length!==2)return;e.preventDefault();A.cur=null;annDraw();const r=w.getBoundingClientRect();P={d:d(e.touches),z:A.z||1,r}},{passive:false});
+  w.addEventListener("touchstart",e=>{if(!A||e.touches.length!==2)return;e.preventDefault();A.cur=null;if(A.drag){const D=A.drag;A.drag=null;if(D.G)D.G.forEach(g=>{g.o["x"+g.k]=g.x;g.o["y"+g.k]=g.y});else if(D.np)D.q.np=D.np;else delete D.q.np}/* 2e doigt : le numéro reprend sa place */annDraw();const r=w.getBoundingClientRect();P={d:d(e.touches),z:A.z||1,r}},{passive:false});
   w.addEventListener("touchmove",e=>{if(!P||e.touches.length!==2)return;e.preventDefault();const t=e.touches;annZoomTo(P.z*d(t)/P.d,(t[0].clientX+t[1].clientX)/2-P.r.left,(t[0].clientY+t[1].clientY)/2-P.r.top)},{passive:false});
   w.addEventListener("touchend",e=>{if(e.touches.length<2)P=null});
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)/* « Nom à côté » retiré (Gio 22/12) : les anciennes photos le gardent tant qu'on ne change pas */)}
 /* combien de numéros ont les photos côte à côte placées avant celle-ci (dans l'éditeur, comme dans le PDF) */
-async function annN0(i,j,m){if(!(E&&E.simple))return 0;let n0=0;const L=[];for(let k=j;k>0;k--){const p=getPh(i,k-1,m);if(!p||p.pl!=="c"||getPh(i,k,m).pl!=="c")break;L.unshift(p)}
+async function annN0(i,j,m){if(!(E&&E.simple))return 0;let n0=0;if(getPh(i,j,m).pl!=="c")return 0;const L=[];for(let k=0;k<j;k++){const p=getPh(i,k,m);if(p.pl==="c"&&(p.shapes||[]).length)L.push(p)}
   for(const p of L){if(annMode(p)==="nom")continue;const r=await DB.get("fichiers",p.fid).catch(()=>null);if(!r)continue;const b=await createImageBitmap(r.blob).catch(()=>null);if(!b)continue;
     const c=document.createElement("canvas");c.width=c.height=1;n0+=annPaint(c.getContext("2d"),{shapes:p.shapes||[],lg:p.lg,pl:p.pl},b.width,b.height,annMM(p,b.width,b.height)).length}
   return n0}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m);
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annFreeze();annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:JSON.parse(JSON.stringify(ph.shapes||[]))/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
 function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
 async function annClose(save){
-  if(A&&save){
+  if(A&&A.busy)return;if(A&&save){
+    A.busy=true;/* double toucher sur « Terminer » */
     annOk();const ph=getPh(A.i,A.j,A.m);
-    if(A.shapes.length){
+    try{if(A.shapes.length){
       const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);if(E&&E.simple)annPaintPh(ctx,{lg:A.lg,pl:ph.pl},A.shapes,c.width,c.height);else drawShapes(ctx,A.shapes,c.width);
       const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
-    }else ph.rid=ph.fid;
-    ph.shapes=A.shapes;if(A.lg)ph.lg=A.lg;
+    }else ph.rid=ph.fid;}
+    catch(err){A.busy=false;toast(err&&err.name==="QuotaExceededError"?NOPLACE:"Dessin non enregistré : "+((err&&err.name)||"erreur"));return}
+    ph.shapes=A.shapes;if(A.lg&&A.shapes.length)ph.lg=A.lg;else if(!A.shapes.length)delete ph.lg;
   }
   A=null;closeOv("ann");edHtml();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
 }
@@ -423,7 +427,7 @@ async function annClose(save){
   cv.addEventListener("touchstart",e=>{if(!A||A.draw||e.touches.length!==1)return;if(annNumAt(pt(e.touches[0])))e.preventDefault()},{passive:false});
   cv.addEventListener("pointerdown",e=>{
     if(A&&!A.draw&&e.isPrimary){const p=pt(e),n=annNumHit(p);if(!n)return;e.preventDefault();annOk();cv.setPointerCapture(e.pointerId);const q=A.shapes[n.i];
-      A.drag={p,n,q,mv:false,G:q.t!=="a"?null:(()=>{const e1=Math.hypot(q.x1-n.x,q.y1-n.y)<=Math.hypot(q.x2-n.x,q.y2-n.y)?1:2,X=q["x"+e1],Y=q["y"+e1],tol=cv.width/18;
+      A.drag={p,n,q,np:q.np,mv:false,G:q.t!=="a"?null:(()=>{const e1=Math.hypot(q.x1-n.x,q.y1-n.y)<=Math.hypot(q.x2-n.x,q.y2-n.y)?1:2,X=q["x"+e1],Y=q["y"+e1],tol=Math.max(cv.width,cv.height)/18;
         return A.shapes.filter(o=>o.t==="a").flatMap(o=>[1,2].filter(k=>Math.hypot(o["x"+k]-X,o["y"+k]-Y)<tol).slice(0,1).map(k=>({o,k,x:o["x"+k],y:o["y"+k]})))})()};return}
     if(!A||!A.draw||!e.isPrimary)return;e.preventDefault();annOk();const p=pt(e);cv.setPointerCapture(e.pointerId);
     A.cur={t:"f",pts:[p]};

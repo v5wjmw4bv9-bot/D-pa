@@ -175,7 +175,7 @@ const topKey=()=>{if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c
 const openAf=()=>{S.ph=null;S.af=true;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
 const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
-function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm)).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
+function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm).concat(phKeys())).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
   AUTO.forEach((a,i)=>{const k="a:"+a[0],n=base.filter(f=>autoOf(f)===a&&!inSub(f,k)).length;FD.push([k,tile(k,a[2],cnt(n,k),`openAuto(${i})`)])});
@@ -189,7 +189,6 @@ const newHere=k=>`<div class="nh" data-k="${esc(k)}"><button class="nhb" onclick
 /* Dossiers automatiques par équipement : [[clé, libellé, [[valeur, fiches]…]]…], valeurs triées, « Tous » ne crée pas de dossier */
 /* Titre des dossiers automatiques (le champ de la fiche et le PDF gardent « Régulateur », choix de Gio 19/12) */
 /* Chaque équipement = un dossier qui contient un sous-dossier par valeur (Procédures → Automate → APM 802 ; Régulateur de tension → D550), choix de Gio 19/12 */
-const isEqK=k=>EQUIP.some(x=>x[0]===k);/* équipements de base + ceux ajoutés par Gio */
 const eqLbl=k=>k==="regulateur"?"Régulateur de tension":EQUIP.find(x=>x[0]===k)[1];
 const eqGroups=L=>EQUIP.map(([k])=>{const l=eqLbl(k);const V=[...new Set(L.flatMap(f=>eqVals(f,k)).filter(v=>v!=="Tous"))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true}));
   const T=L.filter(f=>eqVals(f,k).includes("Tous"));/* fiches « Tous » : aussi rangées directement dans le dossier de l'équipement */
@@ -289,18 +288,18 @@ function renderList(){
     const vTiles=(ek,V)=>`<div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`;
     if(S.eq){const [ek,ev]=S.eq,gr=G.find(x=>x[0]===ek);
       /* Dossier d'un équipement : un sous-dossier par modèle, puis les fiches « Tous » directement dedans */
-      if(gr&&ev==null&&isEqK(ek)){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(eqLbl(ek))}</h2></div>`+vTiles(ek,gr[2])+(gr[3].length?`<div class="k">${EQTOUS[ek]||"Pour tous"}</div>`+gr[3].map(cardHtml).join(""):"");return}
+      if(gr&&ev==null){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(eqLbl(ek))}</h2></div>`+vTiles(ek,gr[2])+(gr[3].length?`<div class="k">${EQTOUS[ek]||"Pour tous"}</div>`+gr[3].map(cardHtml).join(""):"");return}
       const g=gr&&gr[2].find(x=>x[0]===ev);
-      if(g){const up=isEqK(ek)?`openEq('${ek}')">‹ ${esc(eqLbl(ek))}`:`openEq()">‹ ${esc(a[2])}`;
-        el.innerHTML=`<div class="dh"><button onclick="${up}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(eqLbl(ek))}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
+      if(g){el.innerHTML=`<div class="dh"><button onclick="openEq('${ek}')">‹ ${esc(eqLbl(ek))}</button><h2>${esc(ev)}</h2></div><div class="k">${esc(eqLbl(ek))}</div>`+g[1].map(cardHtml).join("");return}S.eq=null}
     const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3]))),R=L.filter(f=>!inF.has(f));
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
       +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
-      +(G.some(x=>isEqK(x[0]))?`<div class="fgrid">${G.filter(x=>isEqK(x[0])).map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
-      +G.filter(x=>!isEqK(x[0])).map(([ek,el2,V])=>`<div class="k">${esc(el2)}</div>`+vTiles(ek,V)).join("")
+      +(G.length?`<div class="fgrid">${G.map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
       +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(cardHtml).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
   S.eq=null;
   const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:c.charAt(0).toUpperCase()+c.slice(1),f:[]}).f.push(f)});
+  /* client dont il ne reste que les photos (nom changé dans la fiche, fiche supprimée ou « À finir ») : son dossier reste visible */
+  phKeys().forEach(k=>{if(!G[k])G[k]={nom:clientNom(k),f:[]}});
   const keys=Object.keys(G).sort((a,b)=>G[a].nom.localeCompare(G[b].nom,"fr"));
   /* Navigation : Accueil → Clients → nom du client → fiches rangées par type */
   if(S.client&&S.client!==ALLC&&!G[S.client])S.client=ALLC;
@@ -324,6 +323,7 @@ function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$(
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
   if(!has(s))return "";
+  const phv=L=>L&&L.length?`<div class="ph">${L.map(x=>`${x.cap?`<div>${esc(x.cap)}</div>`:""}<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:"";
   let h=`<div class="sec"><h3>${esc(s.titre)}</h3>`;
   h+=fdata(s).map(([l,v])=>`<div class="kv"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("");
   if(s.data&&s.data.sigF)h+=`<div class="k">Signature du formateur</div><img class="sg" src="${esc(s.data.sigF)}" alt="">`;
@@ -332,8 +332,8 @@ function secView(s){
   const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${esc(r[k])}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
   if(s.form==="iso")h+=[...new Set((s.rows||[]).map(r=>r.proc).filter(Boolean))].map(id=>procBtn({proc:id})).join("");
   if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
-  if(s.items.length)h+=`<ol class="steps">${s.items.map(x=>`<li>${stepView(x)}${procBtn(x)}${x.files.length?`<div class="ph">${x.files.map(f=>`<img data-f="${esc(f.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:""}</li>`).join("")}</ol>`;
-  if(s.files.length)h+=s.type!=="docs"?`<div class="ph">${s.files.map(x=>`<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:s.files.map(x=>`<div class="acts"><button onclick="docDl('${esc(x.fid)}')">📄 ${esc(x.name)}</button></div>`).join("");
+  if(s.items.length)h+=`<ol class="steps">${s.items.map((x,n)=>`<li>${x.ti?`<b>${esc(x.ti)}</b>`:""}${stepView(x)}${procBtn(x)}${phv(x.files)}${(x.subs||[]).map((u,j)=>`<div style="margin-top:8px"><b>${n+1}.${j+1}</b> ${esc(u.t)}</div>${phv(u.files)}`).join("")}</li>`).join("")}</ol>`;
+  if(s.files.length)h+=s.type!=="docs"?phv(s.files):s.files.map(x=>`<div class="acts"><button onclick="docDl('${esc(x.fid)}')">📄 ${esc(x.name)}</button></div>`).join("");
   return h+"</div>";
 }
 function renderSheet(){
