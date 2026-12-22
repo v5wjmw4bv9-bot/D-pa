@@ -253,7 +253,7 @@ const shrink=(file,q)=>new Promise(ok=>{const u=URL.createObjectURL(file),im=new
   im.onload=()=>{const k=Math.min(1,(q?3000:2000)/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
     const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||file),"image/jpeg",q?q/100:.75)};
-  im.onerror=()=>{URL.revokeObjectURL(u);ok(null)}/* image illisible (ex. HEIC sur un PC Windows) : refusée, sinon elle bloquait tout le PDF */;im.src=u});
+  im.onerror=()=>{URL.revokeObjectURL(u);ok(null)}/* image illisible (ex. HEIC sur un PC Windows) : refusée, avec un message */;im.src=u});
 const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
 async function onFiles(e){
   const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";

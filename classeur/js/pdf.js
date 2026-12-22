@@ -325,7 +325,7 @@ async function toPdf(){
           labs.push({s:t.s,...a})});
         Z.forEach(q=>labs.push({s:q.c,...anc(q)}));
         labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}}
-    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d);if(m.bad)return null/* image illisible : sautée au lieu de bloquer le PDF */}
+    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d);if(m.bad)return null/* image illisible : sautée */}
     return {d,m,labs,nums};
   };
   const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2;doc.setFillColor(239,68,68);doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
