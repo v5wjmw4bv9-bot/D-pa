@@ -245,7 +245,7 @@ const asis = await pg.evaluate(async () => { const cv = document.createElement("
     $("#cvw").dispatchEvent(new TouchEvent("touchend", { touches: [], cancelable: true, bubbles: true })); const zp = A.z; annZoomTo(1);
     annDrawOn(true); window.__zp = zp; const cv = $("#cv"), R = cv.getBoundingClientRect(), ev = (t, x, y) => cv.dispatchEvent(new PointerEvent(t, { clientX: R.left + x * R.width, clientY: R.top + y * R.height, pointerId: 1, isPrimary: true, bubbles: true }));
     ev("pointerdown", .1, .5); for (let k = 1; k <= 10; k++) ev("pointermove", .1 + k * .06, .5 + k * .02); ev("pointerup", .7, .7); const t = A.shapes[A.shapes.length - 1].t; annClose(false); ok(t) });
-  const ui = sk === "a" && Math.abs(window.__zp - 2) < .05 && !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 3 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
+  const ui = sk === "a" && Math.abs(window.__zp - 2) < .05 && !document.querySelector("#ann #tools") && document.querySelectorAll("#anlg button").length === 2 && annMode({ shapes: [{ t: "r", c: "a" }] }) === "nom" && annMode({ lg: "num", shapes: [] }) === "num";
   const r = { ui, sk, imgs: window.__imgs.length, below: ["le nom du label", "en bleu la variable", "tapé l'entrée"].filter(x => t.includes(x)).join("|") }; E = null; return r });
 const seul = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });

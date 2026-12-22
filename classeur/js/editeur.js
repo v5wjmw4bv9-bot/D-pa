@@ -303,7 +303,7 @@ function cmt(ctx,s,w,lw,fs){const H=ctx.canvas.height*(w/ctx.canvas.width)||ctx.
    Sert au PDF (prep) et à l'écran « Annoter » pour que les deux se ressemblent (Gio 22/12). mm = millimètres par pixel de la photo dans le PDF. Renvoie les numéros posés. */
 const NUMCOL=["#D24441","#3673D9","#4C9C4F","#DC8A1D","#8754A7","#1F9191","#C6416F","#826751"]/* 8 couleurs entre vives et douces (Gio 21/12) ; le 9 reprend la couleur du 1, etc. */,ncol=n=>NUMCOL[(Math.max(1,+n)-1)%NUMCOL.length],nrgb=n=>{const h=ncol(n);return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16))};
 function annPaint(ctx,x,W0,H0,mm){let nums=[];
-  let sh=(x.shapes||[]).map(q=>annMode(x)==="seul"&&["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q);
+  let sh=(x.shapes||[]).map(q=>["seul","num"].includes(annMode(x))&&["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q);
   const NM=[];
         /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
            Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
@@ -372,7 +372,7 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
   w.addEventListener("touchend",e=>{if(e.touches.length<2)P=null});
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
-function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
+function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===(v==="seul"?"num":v))/* anciennes photos « Numéros seuls » : bouton Numéros allumé */)}
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();

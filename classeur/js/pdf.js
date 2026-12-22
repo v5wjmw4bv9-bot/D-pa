@@ -303,8 +303,8 @@ async function toPdf(){
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
   /* une couleur par numéro : le numéro, sa zone entourée ou sa flèche, et le rond du texte de l'étape (idée de Gio 21/12) */
   const prep=async(x,fit=null)=>{
-    /* « Numéros seuls » : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; pas de légende (Gio écrit le numéro dans le texte de l'étape) */
-    if(fit&&annMode(x)==="seul")x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
+    /* « Numéros + légende » (et les anciennes photos « Numéros seuls ») : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; légende seulement pour celles qui ont un nom (Gio 22/12) */
+    if(fit&&["seul","num"].includes(annMode(x)))x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
     const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[],nums=[];
     /* fit = [largeur, hauteur] max. en mm : photo d'une fiche simple, numéros ou noms posés à côté des zones (Gio 21/12) */
     if(fit&&(L.length||Z.length)){const r0=await DB.get("fichiers",x.fid);if(r0){
@@ -373,23 +373,26 @@ async function toPdf(){
     const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
-  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.some(f=>annMode(f)==="seul");const F=F0.filter(x=>x.pl!=="g"),FG=F0.filter(x=>x.pl==="g"),B=F.length>0;/* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
+  const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.some(f=>["seul","num"].includes(annMode(f)));const F=F0.filter(x=>x.pl!=="g"),FG=F0.filter(x=>x.pl==="g"),B=F.length>0;/* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
       const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
-      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,it,t,pr);const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
+      /* « Numéros + légende » : la légende (rond de couleur + nom) s'écrit à gauche, sous le texte de l'étape (idée de Gio 22/12) */
+      const LG=[];for(const x of F)if(annMode(x)==="num"){const P=await prep(x,[PCW,60]);if(P){PRC.set(x,P);LGS.add(x);P.nums.filter(p=>String(p.s).trim()).forEach(p=>LG.push("\u0001"+p.n+"\u0001"+String(p.s).trim()))}}
+      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,it,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
       if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}for(const x of FG)await picR(x,TW,120,1);return}
     await stxt(lab,sz,it,t,pr,gap);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
-  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
+  const PRC=new Map(),LGS=new Set();
+  const picR=async(x,W=PCW,MH=60,left=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=left?M:M+TW-w,cap=String(x.cap||"").trim();
     doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");
-    doc.setFontSize(11);const NL=(annMode(x)==="seul"?[]:P.nums).map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)})),nh=NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0);
+    doc.setFontSize(11);const NL=(annMode(x)==="seul"||LGS.has(x)?[]:P.nums.filter(p=>String(p.s).trim())).map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)})),nh=NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0);
     if(y+C.length*4.2+h+(nh?nh+3:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);y+=h;
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
     if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
-      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(...nrgb(p.n));p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
+      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
     y+=5};
   const stxt=async(lab,sz,it,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
@@ -404,7 +407,7 @@ async function toPdf(){
   const stext=t=>{
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
-      const nm=NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);
+      const nm=L.match(/^\u0001(\d+)\u0001(.*)$/)||NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);/* \u0001 : ligne de légende d'une photo « Numéros + légende » */
       if(nm){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
         doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y0+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y0+lh-.45,{align:"center"});doc.setTextColor(0,0,0);
         rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+6.5,CW-6.5,false);y+=1.2;continue}
