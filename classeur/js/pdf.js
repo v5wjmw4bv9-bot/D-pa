@@ -323,7 +323,10 @@ async function toPdf(){
             inb=(x,y)=>x>r+2&&x<W0-r-2&&y>r+2&&y<H0-r-2,noN=(x,y)=>P.every(p=>Math.hypot(p.x-x,p.y-y)>r*2.4),
             noZ=(x,y,me)=>ZB.every(z=>z.q===me||!(x+r>z.b[0]&&x-r<z.b[2]&&y+r>z.b[1]&&y-r<z.b[3])),
             pick=(L,me)=>L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1])&&noZ(c[0],c[1],me))||L.find(c=>inb(c[0],c[1])&&noN(c[0],c[1]))||L.find(c=>inb(c[0],c[1]));
+          /* plusieurs flèches qui partent du même point = un seul numéro (Gio 22/12) */
+          const FOL=new Map(),AR=sh.filter(q=>q.t==="a");AR.forEach((q,k)=>{const l=AR.slice(0,k).find(o=>!FOL.has(o)&&Math.hypot(o.x1-q.x1,o.y1-q.y1)<W0/40);if(l)FOL.set(q,l)});
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
+            else if(q.t==="a"&&FOL.has(q)){/* flèche qui part du même point qu'une autre : même numéro, même couleur */}
             else if(q.t==="a"&&q.c){/* flèche avec un nom : numéro ou nom au départ de la flèche */const an=Math.atan2(q.y1-q.y2,q.x1-q.x2);
               if(nom){const tw=ctx.measureText(q.c).width,X=Math.cos(an)>=0?q.x1+fs*.4:Math.cos(an)<-.3?q.x1-fs*.4-tw:q.x1-tw/2,Y=Math.sin(an)>.3?q.y1+lf:Math.sin(an)<-.3?q.y1-lf*.3:q.y1+lf*.35;NM.push({s:q.c,x:cl(X,2,Math.max(2,W0-2-tw)),y:cl(Y,lf,H0-4)})}
               else{const L=[1.2,2.6,4,5.5,7].flatMap(k=>[0,.5,-.5,1,-1].map(da=>[q.x1+Math.cos(an+da)*r*k,q.y1+Math.sin(an+da)*r*k])),o=pick(L,q)||L[0];P.push({x:o[0],y:o[1],s:q.c,q})}}
@@ -337,8 +340,8 @@ async function toPdf(){
             if(!o){if(nom){const b=box(C[1]),dx=cl(b[0],2,Math.max(2,W0-2-tw))-b[0];NM.push({s:q.c,x:b[0]+dx,y:cl(b[3]-lf*.25,lf,H0-4)})}else P.push({x:q.x+RX-r*1.5,y:q.y-RY+r*1.5,s:q.c,q})/* pas de place autour : dans le coin de la zone */;return}
             const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
-          const COL=new Map();P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});
-          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c)return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
+          const COL=new Map();P.sort((p,q)=>p.y-q.y||p.x-q.x).forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
+          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
         drawShapes(ctx,sh,W0,false,.35/mm);
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
         d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}}

@@ -354,7 +354,7 @@ async function annClose(save){
     const ask=z=>{A.pend=z;$("#ct").value="";$("#cm").style.display="flex";$("#ct").focus()};
     /* trait presque droit = flèche automatique, pointe au bout du trait (Gio 21/12) */
     const P=s.pts,a=P[0],b=P[P.length-1],L=Math.hypot(b.x-a.x,b.y-a.y),dv=L?Math.max(...P.map(q=>Math.abs((b.x-a.x)*(a.y-q.y)-(a.x-q.x)*(b.y-a.y))/L)):1e9;
-    if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y};A.shapes.push(r);ask(r);annDraw();return}
+    if(L>cv.width/25&&dv<Math.max(L*.12,cv.width/80)){const r={t:"a",x1:a.x,y1:a.y,x2:b.x,y2:b.y},o=A.shapes.find(q=>q.t==="a"&&Math.hypot(q.x1-a.x,q.y1-a.y)<cv.width/20);if(o){r.x1=o.x1;r.y1=o.y1}/* commencée au départ d'une autre flèche : collée à elle, même numéro (Gio 22/12) */A.shapes.push(r);if(!o)ask(r);annDraw();return}
     const c=tidy(P);if(c&&Math.max(c.rx,c.ry)>cv.width/60){A.shapes.push(c);ask(c)}annDraw()};
   cv.addEventListener("pointerup",end);cv.addEventListener("pointercancel",end);
 })();
