@@ -396,7 +396,7 @@ async function toPdf(){
     return {C,NL,nh:NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0)}};
   const picR=async(x,W=PCW,MH=60,left=0,X0=null,keep=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=X0!=null?X0:left?M:M+TW-w,{C,NL,nh}=picT(x,P,W);
     if(!keep&&y+C.length*4.2+h+(nh?nh+3:0)>PB)nextP();
-    if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);C.forEach(l=>{y+=4.2;doc.text(l,X,y)});y+=1.2}
+    if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);const XC=X0!=null||left?X:Math.min(X,M+TW-Math.max(...C.map(l=>doc.getTextWidth(l))));/* photo en hauteur, plus étroite que son texte : le texte ne sort pas de la page */C.forEach(l=>{y+=4.2;doc.text(l,XC,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);y+=h;
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
     if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});

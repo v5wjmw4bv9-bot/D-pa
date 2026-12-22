@@ -409,7 +409,7 @@ async function annClose(save){
     annOk();const ph=getPh(A.i,A.j,A.m);
     try{if(A.shapes.length){
       const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);if(E&&E.simple)annPaintPh(ctx,{lg:A.lg,pl:ph.pl},A.shapes,c.width,c.height);else drawShapes(ctx,A.shapes,c.width);
-      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();
+      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();if(!blob)throw new Error();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;}
     catch(err){A.busy=false;toast(err&&err.name==="QuotaExceededError"?NOPLACE:"Dessin non enregistré : "+((err&&err.name)||"erreur"));return}

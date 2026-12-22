@@ -36,5 +36,5 @@ const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width
 const imgJpg=(blob,max,q)=>new Promise(ok=>{const u=URL.createObjectURL(blob),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(ok,"image/jpeg",q)};
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||blob)/* mémoire pleine : la photo d'origine est gardée */,"image/jpeg",q)};
   im.onerror=()=>{URL.revokeObjectURL(u);ok(null)};im.src=u});

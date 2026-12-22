@@ -652,6 +652,10 @@ const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   // « 10 minutes » reste du texte, « 1 borne » devient un rond
   const n = (await pdf([{ t: "10 minutes\n1 borne", files: [P()] }]))[0]; r.nb = n.includes("10 minutes") && n.includes("1") && !n.includes("1 borne");
   r.nb0 = (await pdf([{ t: "1 borne", files: [P({ shapes: [] })] }]))[0].includes("1 borne");
+  // texte au-dessus d'une photo en hauteur : ne sort pas de la page à droite (faux PDF : 2 mm par lettre)
+  { const c2 = document.createElement("canvas"); c2.width = 300; c2.height = 400; c2.getContext("2d").fillRect(0, 0, 300, 400); const v = uid(); await DB.put("fichiers", { id: v, name: "v.jpg", type: "image/jpeg", blob: await new Promise(k => c2.toBlob(k, "image/jpeg")) });
+    const o = pdfNew; let x = null; window.pdfNew = q => { const d = o(q), t = d.text; d.text = (s, a, ...z) => { if (s === "x".repeat(35)) x = a; return t(s, a, ...z) }; return d };
+    await pdf([{ t: "a", files: [{ fid: v, rid: v, shapes: [], cap: "x".repeat(35) }] }]); window.pdfNew = o; r.cap = x === 124 }
   // hors connexion : titre d'étape et sous-étapes visibles
   const h = secView({ ...newSection("etapes", "É"), items: [{ ti: "Titre étape", t: "a", files: [], subs: [{ t: "Sous texte", files: [P()] }] }] }); r.sub = h.includes("Titre étape") && h.includes("1.1") && h.includes("Sous texte") && h.includes(id);
   await dropDraft(); closeOv("ed"); E = null;
