@@ -45,8 +45,6 @@ label button.on{background:var(--bad);color:#fff;border-color:var(--bad)}
 #cvw{overflow:auto;max-height:58vh;border-radius:8px;-webkit-overflow-scrolling:touch}#cv.draw{touch-action:none}#anon.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #cv{width:100%;max-width:none;height:auto;touch-action:pan-x pan-y;border-radius:8px;background:#000;display:block}
 .thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
-.nb{display:none;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--acc);border-radius:10px;padding:10px 12px;margin-bottom:12px}
-.nb span{flex:1;min-width:180px}
 .fh{position:sticky;top:0;background:var(--bg);padding:6px 0;display:flex;gap:8px;align-items:center;z-index:2}
 .fh h2{flex:1;font-size:1.1rem}
 
@@ -94,7 +92,9 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 /* ---------- Accueil sobre, dossiers comme dans l'appli Fichiers ---------- */
 .hb{display:flex;align-items:center;gap:10px;min-height:62px;max-width:620px;margin:auto;padding:14px 14px 8px}
 .hb h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
-button.lk{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}
+button.lk{background:none;border:0;color:var(--acc);padding:6px 10px;margin-right:-6px;font-weight:600}
+/* des changements ne sont pas encore exportés : bouton tout orange (Gio 22/12, remplace le message) */
+#svb.due{background:#d96c00;color:#fff;border-radius:10px}
 header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;border:0;border-radius:11px;background:color-mix(in srgb,var(--mut) 16%,transparent);padding:10px 12px 10px 36px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='8.5' cy='8.5' r='5.5' fill='none' stroke='%238e8e93' stroke-width='2'/%3E%3Cpath d='M13 13l4 4' stroke='%238e8e93' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px center;background-size:17px}
 .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 14px;margin:10px 0 22px}

@@ -264,7 +264,7 @@ function renderHome(){renderList();
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
-  banner();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
+  saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
   /* Barre de recherche seulement dans Procédures et Procédures de dépannage (choix de Gio 19/12) : elle cherche dans ce dossier */
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");

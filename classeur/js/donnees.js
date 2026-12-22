@@ -6,7 +6,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
 const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
-const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,dirty:false,snooze:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
+const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,dirty:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
 let E=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
@@ -50,9 +50,9 @@ async function cleanup(){
   phIds().forEach(id=>used.add(id));
   for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
 }
-async function setDirty(v){S.dirty=v;S.snooze=false;try{await DB.put("meta",{k:"dirty",v});await DB.put("meta",{k:"snooze",v:false})}catch(e){}banner()}
-async function snooze(){S.snooze=true;banner();try{await DB.put("meta",{k:"snooze",v:true})}catch(e){}}
-function banner(){const e=$("#nb");if(e)e.style.display=(S.dirty&&!S.snooze&&S.fiches.length)?"flex":"none"}
+async function setDirty(v){S.dirty=v;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
+/* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
+function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&S.fiches.length))}
 
 /* ---------- 8. EXPORT / IMPORT / PDF ---------- */
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
@@ -133,7 +133,7 @@ async function exportAll(){
       for(const k in C)for(const x of await clientPhotoEntries(k,C[k].L,"PDF/Clients/"+safeDir(C[k].nom)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
-    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : le rappel « Pense à exporter » reste */
+    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : « Sauvegarde » reste orange */
   }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
 }
 /* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
