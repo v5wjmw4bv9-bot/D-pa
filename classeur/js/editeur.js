@@ -307,14 +307,12 @@ function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");ctx.drawImage(A.im,
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
    Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
-/* bouton « Entourer » : tant qu'il n'est pas allumé, le doigt fait défiler sans dessiner ; zoom 1× à 4× pour entourer précisément (Gio 21/12) */
-function annDrawOn(v){if(!A)return;A.draw=!!v;$("#cv").classList.toggle("draw",A.draw);$("#anon").classList.toggle("on",A.draw);
-  $("#anhelp").textContent=A.draw?"Dessine un rond, un carré ou un trait (flèche). Touche « Entourer » pour arrêter et faire glisser la photo.":"Touche « Entourer » pour dessiner. Pince avec deux doigts (ou + / −) pour zoomer, puis fais glisser la photo avec un doigt."}
-function annZoom(d){if(!A)return;const z0=A.z||1;annZoomTo(d>0?Math.floor(z0)+1:Math.ceil(z0)-1)}
+/* bouton « Entourer » : tant qu'il n'est pas allumé, le doigt fait défiler sans dessiner ; zoom en pinçant à deux doigts, 1× à 4× (Gio 21/12 ; boutons − / + et texte d'aide retirés le 22/12) */
+function annDrawOn(v){if(!A)return;A.draw=!!v;$("#cv").classList.toggle("draw",A.draw);$("#anon").classList.toggle("on",A.draw)}
 /* zoom vers z (1 à 4) en gardant fixe le point (px,py) de la fenêtre photo (par défaut son centre) */
 function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(1,Math.min(4,z));if(Math.abs(z-z0)<.01)return;
   if(px==null){px=w.clientWidth/2;py=w.clientHeight/2}const cx=(w.scrollLeft+px)/z0,cy=(w.scrollTop+py)/z0;A.z=z;$("#cv").style.width=z*100+"%";
-  $("#anz").textContent=(Math.round(z*10)/10).toString().replace(".",",")+"×";w.scrollLeft=cx*z-px;w.scrollTop=cy*z-py}
+  w.scrollLeft=cx*z-px;w.scrollTop=cy*z-py}
 /* pincer avec deux doigts pour zoomer (Gio 21/12) ; un 2e doigt annule le trait commencé */
 (()=>{const w=$("#cvw");let P=null;const d=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
   w.addEventListener("touchstart",e=>{if(!A||e.touches.length!==2)return;e.preventDefault();A.cur=null;annDraw();const r=w.getBoundingClientRect();P={d:d(e.touches),z:A.z||1,r}},{passive:false});
@@ -326,7 +324,7 @@ function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});doc
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;
   const u=URL.createObjectURL(r.blob),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anz").textContent="1×";annDrawOn(false);annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,shapes:(ph.shapes||[]).slice(),cur:null,pend:null,lg:ph.lg};URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";annDrawOn(false);annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
