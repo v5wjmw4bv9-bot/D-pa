@@ -252,6 +252,11 @@ const seul = await pg.evaluate(async () => { const cv = document.createElement("
   E = modelOf("procedure"); E.titre = "Numéros seuls"; E.sections[0].items = [{ t: "1 Taper l'entrée\nVoir la variable (2), puis valider.\n24 V sur la borne", files: [{ fid: id, rid: id, lg: "seul", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40 }, { t: "e", x: 500, y: 400, rx: 60, ry: 60 }] }] }, { t: "24 V sur la borne (3)", files: [] }];
   PREF = E; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt; E = null;
   return { n1: t.includes("1") && t.some(x => x.startsWith("Taper")), n2: t.includes("2") && t.includes(",") && t.some(x => x.startsWith("puis")), keep: t.some(x => x.includes("24 V sur la borne (3)")) } });
+const grp = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; cv.getContext("2d").fillRect(0, 0, 800, 600);
+  const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  E = modelOf("procedure"); E.titre = "Flèches"; E.sections[0].items = [{ t: "1 Les cosses", files: [{ fid: id, rid: id, lg: "num", shapes: [{ t: "a", x1: 100, y1: 100, x2: 300, y2: 300, c: "Cosses" }, { t: "a", x1: 101, y1: 101, x2: 500, y2: 200 }, { t: "a", x1: 100, y1: 100, x2: 200, y2: 500 }] }] }];
+  PREF = E; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt; E = null; return { one: t.filter(x => x === "Cosses").length, two: t.includes("2") } });
+ok(grp.one === 1 && !grp.two, "plusieurs flèches qui partent du même point : un seul numéro (" + JSON.stringify(grp) + ")");
 ok(seul.n1 && seul.n2 && seul.keep, "« Numéros seuls » : numéros du texte de l'étape dans un rond, seulement si l'étape a une telle photo (" + JSON.stringify(seul) + ")");
 ok(asis.imgs === 2 && asis.below === "le nom du label|en bleu la variable" && asis.ui, "photo annotée : seulement « Entourer » ; plusieurs zones = numéros + légende en bas, une seule = nom à côté (" + JSON.stringify(asis) + ")");
 
