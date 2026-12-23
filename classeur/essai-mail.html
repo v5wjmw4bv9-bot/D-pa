@@ -31,7 +31,7 @@ const L=1000,H=750,T={style:"color:#111;font-family:Arial,sans-serif;font-size:1
 let photos=[];
 /* rond, flèche et numéro, comme sur les photos annotées du classeur */
 function annoter(g,x,y,r,n,col){g.strokeStyle=g.fillStyle=col;g.lineWidth=6;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
-  const nx=x+r+130,ny=y-60,an=Math.atan2(y-ny,x-nx),px=x-Math.cos(an)*r,py=y-Math.sin(an)*r;
+  const nx=x+r+170>L?x-r-130:x+r+130,ny=y<100?y+60:y-60,an=Math.atan2(y-ny,x-nx),px=x-Math.cos(an)*r,py=y-Math.sin(an)*r;
   g.beginPath();g.moveTo(nx,ny);g.lineTo(px,py);g.stroke();
   g.beginPath();g.moveTo(px,py);for(const d of [-.45,.45])g.lineTo(px-26*Math.cos(an+d),py-26*Math.sin(an+d));g.fill();
   g.beginPath();g.arc(nx,ny,32,0,7);g.fill();g.fillStyle="#fff";g.font="bold 40px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText(n,nx,ny+2)}
@@ -53,10 +53,13 @@ $("#b1").onclick=()=>{const s=getSelection(),r=document.createRange();r.selectNo
 /* essai 2 : texte et photos envoyés directement au presse-papiers */
 $("#b2").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html()],{type:"text/html"}),"text/plain":new Blob([texte()],{type:"text/plain"})})]);
   dire("Essai 2 copié. Va le coller dans un mail.")}catch(e){dire("L’essai 2 n’a pas pu copier.")}};
-/* une vraie photo à la place de la première (recadrée, rond au milieu) ; elle reste sur le téléphone */
+/* une vraie photo ou capture à la place de la première, en entier ; toucher la photo place le rond. Elle reste sur le téléphone */
+let mienne=null;
+function poser(x,y){photos[0]=image(g=>{const i=mienne,k=Math.min(L/i.width,H/i.height),w=i.width*k,h=i.height*k;g.drawImage(i,(L-w)/2,(H-h)/2,w,h);annoter(g,x,y,45,1,"#D24441")});montrer()}
+$("#cr").onclick=e=>{const i=e.target;if(!mienne||i.tagName!=="IMG"||i!==$("#cr img"))return;const b=i.getBoundingClientRect();poser((e.clientX-b.left)/b.width*L,(e.clientY-b.top)/b.height*H)};
 $("#f").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const u=URL.createObjectURL(f),i=new Image();
-  i.onload=()=>{photos[0]=image(g=>{const k=Math.max(L/i.width,H/i.height),w=i.width*k,h=i.height*k;g.drawImage(i,(L-w)/2,(H-h)/2,w,h);annoter(g,500,375,85,1,"#D24441")});URL.revokeObjectURL(u);montrer();dire("Photo mise. Touche « Copier ».")};
-  i.onerror=()=>{URL.revokeObjectURL(u);dire("Photo illisible.")};i.src=u};
+  i.onload=()=>{mienne=i;poser(L/2,H/2);dire("Touche la photo là où il faut le rond, puis « Copier ».")};
+  i.onerror=()=>{dire("Photo illisible.")};i.src=u};
 </script>
 </body>
 </html>
