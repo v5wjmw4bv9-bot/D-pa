@@ -315,6 +315,31 @@ const afc = await pg.evaluate(async () => { E = modelOf("essai"); edHtml(); cons
   await DB.del("fiches", f.id); await load(); openAuto(null); return { box, inAf, notCl } });
 ok(Object.values(afc).every(Boolean), "fiche client « À finir » rangée sous le nom du client dans « À finir » (" + JSON.stringify(afc) + ")");
 
+// Photos à placer : réserve d'une fiche « À finir » (originaux intacts, placées à une étape, case bloquée tant qu'il en reste)
+const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(await DB.get("fichiers", id)), tick = () => document.querySelector("#edbody .afc input");
+  const c = document.createElement("canvas"); c.width = 3200; c.height = 2400; c.getContext("2d").fillRect(0, 0, 900, 900); const b = await new Promise(k => c.toBlob(k, "image/jpeg", .95));
+  const mk = n => new File([b], n, { type: "image/jpeg" }), give = L => onFiles({ target: { files: L, value: "" } });
+  E = modelOf("procedure"); E.titre = "Réserve"; edOpen(); r.hid = !document.querySelector("#edbody .rsv"); openOv("qual"); r.plain = !document.querySelector("#qualr img"); closeOv("qual");
+  afSet(true); r.shown = !!document.querySelector("#edbody .rsv"); PICK = { res: 1 }; await give([mk("a.jpg"), mk("b.jpg"), mk("c.jpg"), new File([new Uint8Array(50)], "x.heic", { type: "image/heic" })]);
+  r.three = E.res.length === 3 && /illisible/.test(document.querySelector("#toast").textContent); const [A1, B1, C1] = E.res; r.orig = (await DB.get("fichiers", A1.fid)).blob.size === b.size;
+  tick().checked = false; afSet(false); r.lock = E.afinir === 1 && tick().checked;
+  const id = E.id; await edSave(); closeOv("pv"); await cleanup(); r.keep = await has(A1.fid) && await has(A1.rid); r.dirty = S.dirty;
+  // la copie n'emporte pas la réserve
+  S.cur = id; await dupSheet(); r.dup = !E.res && E.id !== id; const cid = E.id; await dropDraft(); closeOv("ed"); await DB.del("fiches", cid); await load();
+  // b puis a placées dans l'étape 1, dans l'ordre touché, allégées ; c reste
+  S.cur = id; editSheet(); galGo(0, "0"); r.list = document.querySelectorAll("#qualr img").length === 3; rsPick(1); rsPick(0); await qualGo(0);
+  const F = E.sections[0].items[0].files, sz = await imgSize(await furl(F[0].fid)); r.placed = F.length === 2 && sz.w === 2000 && E.res.length === 1 && E.res[0].fid === C1.fid;
+  // autre photo : toujours possible, la réserve ne bouge pas
+  galGo(0, "0"); closeOv("qual"); PICK.q = 85; await give([mk("d.jpg")]); r.other = E.sections[0].items[0].files.length === 3 && E.res.length === 1;
+  // abandon : la fiche enregistrée garde ses 3 photos à placer
+  edCancel(); await cleanup(); r.cancel = S.fiches.find(f => f.id === id).res.length === 3 && await has(A1.fid);
+  S.cur = id; editSheet(); galGo(0, "0"); rsPick(0); rsPick(1); await qualGo(85); r.hq = E.sections[0].items[0].files[0].q === 85;
+  const x = document.querySelector("#edbody .rsv .thumbs b"); rsDel(0, x); r.arm = E.res.length === 1; rsDel(0, x); r.gone = E.res.length === 0;
+  tick().checked = false; afSet(false); r.free = !E.afinir && !document.querySelector("#edbody .rsv");
+  await edSave(); closeOv("pv"); r.del = !await has(A1.fid) && !await has(B1.fid) && !await has(C1.fid) && await has(S.fiches.find(f => f.id === id).sections[0].items[0].files[0].fid);
+  await DB.del("fiches", id); await load(); await cleanup(); await setDirty(false); S.back = []; closeSheet(); openAuto(null); return r });
+ok(Object.values(rsv).every(Boolean), "photos à placer d'une fiche « À finir » (" + JSON.stringify(rsv) + ")");
+
 // Plusieurs automates sur une fiche (APM 802, APM 202) : la fiche est dans les 2 dossiers ; plus de « + Nouveau dossier ici » dans les procédures
 const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");

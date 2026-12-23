@@ -15,6 +15,7 @@
    fiche = {id, titre, categorie, sections:[…], createdAt, updatedAt}
    section = {id, type:"texte|etapes|photos|docs|form|paliers", titre, texte, items:[{t, files, proc (id de la fiche procédure liée), wl/wt (avertissement), m + mp/ma/mc/mv/mr/mo (mesure), b + sok/snok (si OK / si NOK), c + ck/cv (contrôle « pas à pas » : comment contrôler / ce qui est bon)}], pap (étapes « pas à pas »), files:[…],
    form (clé du formulaire), data:{champ:valeur}, rows:[{palier}]}
+   fiche « À finir » : res:[{fid (photo d'origine), rid (miniature)}] = photos à placer
    photo = {fid (original), rid (image affichée), shapes (annotations)}
    Les images et documents sont rangés à part (magasin « fichiers »).
    ===================================================================== */
@@ -28,7 +29,7 @@ const same=(a,b)=>String(a)===String(b);
 /* flèche « retour » des boutons ronds (même dessin partout) */
 const BACKSVG='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg>';
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
-function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secButtons();$("#"+id).classList.add("on")}
+function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secButtons();if(id==="qual")rsQual();$("#"+id).classList.add("on")}
 function closeOv(id){$("#"+id).classList.remove("on")}
 const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3,bad:true});i.src=p});

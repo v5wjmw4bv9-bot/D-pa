@@ -232,8 +232,43 @@ function autoCalc(si,ri,k){
 }
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
 /* Case « À finir » : la fiche va dans le dossier À finir de l'accueil (et nulle part ailleurs) jusqu'à ce que la case soit décochée */
-const afHtml=()=>`<label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir <small>(rangée dans le dossier « À finir »)</small></label>`;
-function afSet(v){if(v)E.afinir=1;else delete E.afinir;saveDraft()}
+const afHtml=()=>`<label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir <small>(rangée dans le dossier « À finir »)</small></label>${rsHtml()}`;
+function afSet(v){const n=resOf(E).length;
+  if(!v&&n)toast(`Il reste ${plural(n,"photo")} à placer : mets-les dans les étapes ou retire-les.`);/* la case reste cochée */
+  else if(v)E.afinir=1;else delete E.afinir;
+  saveDraft();edHtml()}
+/* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature}].
+   « Ajouter une photo » propose d'abord ces photos ; une photo placée est allégée à la qualité choisie et quitte la réserve. */
+const rsHtml=()=>{const R=resOf(E);return E.afinir||R.length?`<div class="rsv"><b>Photos à placer${R.length?" ("+R.length+")":""}</b>
+    ${R.length?`<div class="thumbs">${R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b></div>`).join("")}</div>`:""}
+    <div class="acts"><button onclick="rsAdd()">+ Mettre des photos de côté</button></div>
+    <p class="mut">${R.length?"Pour les placer : « Ajouter une photo » dans une étape.":"Gardées en qualité d’origine, pour les placer plus tard."}</p></div>`:""};
+function rsAdd(){PICK={res:1};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+async function rsZoom(k){const x=resOf(E)[k],u=x&&await furl(x.fid);if(u)zoom(u)}
+let rsArm=null;
+function rsDel(k,btn){const x=resOf(E)[k];if(!x)return;
+  if(rsArm!==x){rsArm=x;btn.textContent="?";setTimeout(()=>{if(rsArm===x){rsArm=null;btn.textContent="×"}},3000);return}
+  rsArm=null;E.res.splice(k,1);saveDraft();edHtml()}
+async function rsFiles(files){let bad=0;const F=E;
+  toast("Ajout de "+plural(files.length,"photo")+"…");
+  try{for(const file of files){const mini=await imgJpg(file,400,.7);if(!mini){bad++;continue}
+      const fid=uid(),rid=uid();await DB.put("fichiers",{id:fid,name:file.name||"photo.jpg",type:file.type||"image/jpeg",blob:file});
+      await DB.put("fichiers",{id:rid,name:"miniature.jpg",type:"image/jpeg",blob:mini});(F.res=resOf(F)).push({fid,rid});F.afinir=1}
+    toast(bad?badMsg(bad):"Photos mises de côté.")}
+  catch(err){toast(phErr(err))}
+  saveDraft();if(E===F)edHtml()}
+/* Fenêtre « Ajouter une photo » : les photos à placer d'abord ; on les touche dans l'ordre voulu, puis on choisit la qualité */
+let RSEL=[];
+function rsQual(){RSEL=[];rsQualDraw()}
+function rsPick(k){const x=resOf(E)[k],n=RSEL.indexOf(x);if(!x)return;if(n<0)RSEL.push(x);else RSEL.splice(n,1);rsQualDraw()}
+function rsQualDraw(){const R=resOf(E),el=$("#qualr"),n=RSEL.length;
+  $("#qualm").textContent=n?`${plural(n,"photo")} à placer ici : choisis la qualité.`:R.length?"Touche tes photos à placer. Ou choisis directement la qualité pour prendre une autre photo.":"Choisis la qualité de la photo.";
+  el.innerHTML=R.length?`<div class="k">Photos à placer</div><div class="thumbs">${R.map((x,k)=>{const o=RSEL.indexOf(x);return `<div class="${o<0?"":"sel"}" onclick="rsPick(${k})"><img data-f="${esc(x.rid)}" alt="">${o<0?"":`<b>${o+1}</b>`}</div>`}).join("")}</div>`:"";
+  hydrate(el)}
+/* photos choisies dans la réserve → étape ; chacune ne quitte la réserve qu'une fois bien enregistrée */
+async function rsPlace(T,sel){const L=[];for(const x of sel){const r=await DB.get("fichiers",x.fid).catch(()=>null);if(r&&r.blob)L.push([r.blob,x])}
+  if(L.length<sel.length)toast("Photo introuvable.");
+  if(L.length)await addPhotos(T,L.map(l=>l[0]),L.map(l=>l[1]))}
 function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="titre")edTitle()}else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value}
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{E.sections.splice(i,1);edHtml()};
@@ -248,19 +283,25 @@ function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(
 const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
-function qualGo(q){PICK.q=q;closeOv("qual");const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL;RSEL=[];return rsPlace(PICK,s)}const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 const shrink=(file,q)=>imgJpg(file,q?3000:2000,q?q/100:.75);
 const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
-async function onFiles(e){
-  const T=PICK,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
-  let bad=0;const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
-  try{for(const file of files){
+const badMsg=n=>n+" photo"+(n>1?"s":"")+" illisible"+(n>1?"s":"")+" (format non reconnu) : non ajoutée"+(n>1?"s":"")+".";
+const phErr=err=>err&&err.name==="QuotaExceededError"?NOPLACE:"Photo non ajoutée : "+((err&&err.name)||"erreur");
+async function onFiles(e){const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
+  if(!files.length)return;return PICK.res?rsFiles(files):addPhotos(PICK,files)}
+/* from : photos de la réserve d'où viennent les fichiers (même ordre) */
+async function addPhotos(T,files,from){
+  const F=E,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
+  let bad=0;
+  try{for(const [n,file] of files.entries()){
     const id=uid(),blob=ph?await shrink(file,T.q):file;if(!blob){bad++;continue}
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     const nf=ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size};
     if(T.c!=null&&list[T.c]){list[T.c].pl="c";nf.pl="c";list.splice(++T.c,0,nf)}/* « + » : à la suite, côte à côte */else list.push(nf);
-  }if(bad)toast(bad+" photo"+(bad>1?"s":"")+" illisible"+(bad>1?"s":"")+" (format non reconnu) : non ajoutée"+(bad>1?"s":"")+".")}
-  catch(err){toast(err&&err.name==="QuotaExceededError"?NOPLACE:"Photo non ajoutée : "+((err&&err.name)||"erreur"))}
+    if(from)F.res=resOf(F).filter(x=>x!==from[n]);
+  }if(bad)toast(badMsg(bad));else if(from&&!F.res.length)toast("Toutes les photos sont placées.")}
+  catch(err){toast(phErr(err))}
   saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
@@ -270,6 +311,8 @@ async function edSave(){
   const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
+    /* photos sorties de la réserve : l'original, lourd, est effacé tout de suite */
+    if(old&&old.res){const keep=new Set(S.fiches.flatMap(resIds));for(const id of resIds(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
     S.cur=E.id;toast("Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     await openFiche(E.id)}
