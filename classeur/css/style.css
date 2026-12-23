@@ -107,7 +107,7 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
-#sheet,#ed .box,#pv .box,#isoproc .box,#orth .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
+#sheet,#ed .box,#rsv .box,#pv .box,#isoproc .box,#orth .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Fiches dans les listes : carte sobre (blanche en mode clair, gris foncé en mode sombre) avec une fine barre bleue */
 #list .card:not(.fold){--fc:#fff;background:var(--fc);border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
@@ -153,5 +153,5 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .afc{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:10px 0 4px;font-weight:600}.afc input{width:22px;height:22px;margin:0;flex:none}
 #tplbtns .fh,#menu .fh{background:none;position:static;padding:0 0 4px}#tplbtns .fh h2,#menu .fh h2{font-size:1.6rem;font-weight:800;margin:0}#sheet .fh{background:none;position:static;margin-bottom:8px}
 /* Photos à placer (fiche « À finir ») */
-.rsv{border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}.afr{display:flex;align-items:center;gap:8px;min-height:46px;margin:10px 0 4px}.afr .afc{flex:1;margin:0}.cam{padding:7px 11px;line-height:0;color:var(--acc)}.cam svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+#rsv{z-index:34}#rsvb{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;margin:14px 0 6px}#rsvb img{width:100%;height:auto;aspect-ratio:1;display:block}#rsvb i{top:auto;bottom:-4px}.afr{display:flex;align-items:center;gap:8px;min-height:46px;margin:10px 0 4px}.afr .afc{flex:1;margin:0}.cam{display:flex;align-items:center;gap:6px;padding:7px 11px;line-height:1;color:var(--acc)}.cam svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 #qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}

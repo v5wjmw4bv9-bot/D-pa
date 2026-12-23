@@ -233,21 +233,30 @@ function autoCalc(si,ri,k){
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
 /* Case « À finir » : la fiche va dans le dossier À finir de l'accueil (et nulle part ailleurs) jusqu'à ce que la case soit décochée */
 const CAMSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13" r="3.8"/></svg>';
-const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button class="cam" aria-label="Mettre des photos de côté" onclick="rsAdd()">${CAMSVG}</button>`:""}</div>${rsHtml()}`;
+const PICSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="M3.5 17.5l5.5-5 3.5 3 3.5-3.5 4.5 4.5"/></svg>';
+const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button class="cam" aria-label="Mettre des photos de côté" onclick="rsAdd()">${CAMSVG}</button>${resOf(E).length?`<button class="cam" aria-label="Voir les photos à placer" onclick="rsOpen()">${PICSVG}<span>${resOf(E).length}</span></button>`:""}`:""}</div>`;
 function afSet(v){const n=resOf(E).length;
   if(!v&&n)toast(`Il reste ${plural(n,"photo")} à placer : mets-les dans les étapes ou retire-les.`);/* la case reste cochée */
   else if(v)E.afinir=1;else delete E.afinir;
   saveDraft();edHtml()}
-/* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature}].
+/* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature, et si elle est entourée : shapes, lg, w}].
    « Ajouter une photo » propose d'abord ces photos ; une photo placée est allégée à la qualité choisie et quitte la réserve. */
-const rsHtml=()=>{const R=resOf(E);return R.length?`<div class="rsv"><b>Photos à placer (${R.length})</b>
-    <div class="thumbs">${R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b></div>`).join("")}</div></div>`:""};
 function rsAdd(){PICK={res:1};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
-async function rsZoom(k){const x=resOf(E)[k],u=x&&await furl(x.fid);if(u)zoom(u)}
+/* 2e petit logo, avec le nombre de photos (Gio 23/12) : voir les photos mises de côté, les agrandir, les entourer, les supprimer */
+function rsOpen(){rsDraw();openOv("rsv")}
+function rsDraw(){const R=resOf(E);if(!R.length)return closeOv("rsv");$("#rsvn").textContent="Photos à placer ("+R.length+")";
+  $("#rsvb").innerHTML=R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b><i onclick="annOpen('res',${k})">✎</i></div>`).join("");hydrate($("#rsvb"))}
+let rsUrl="";
+async function rsZoom(k){const x=resOf(E)[k],r=x&&await DB.get("fichiers",x.fid);if(!r)return;let b=r.blob;
+  if((x.shapes||[]).length)b=await rsDrawn(x,await shrink(b))||b;
+  if(rsUrl)URL.revokeObjectURL(rsUrl);zoom(rsUrl=URL.createObjectURL(b))}
+/* dessins faits dans la réserve : positions notées pour une photo de largeur x.w, mises à l'échelle de la photo placée */
+const rsScale=(S0,k)=>JSON.parse(JSON.stringify(S0||[]),(n,v)=>typeof v==="number"&&["x","y","x1","y1","x2","y2","r","rx","ry"].includes(n)?v*k:v);
+async function rsDrawn(x,blob,q){const im=blob&&await createImageBitmap(blob).catch(()=>null);return im?annJpg(im,x,rsScale(x.shapes,im.width/(x.w||im.width)),q||.85):null}
 let rsArm=null;
 function rsDel(k,btn){const x=resOf(E)[k];if(!x)return;
   if(rsArm!==x){rsArm=x;btn.textContent="?";setTimeout(()=>{if(rsArm===x){rsArm=null;btn.textContent="×"}},3000);return}
-  rsArm=null;E.res.splice(k,1);saveDraft();edHtml()}
+  rsArm=null;E.res.splice(k,1);saveDraft();edHtml();rsDraw()}
 async function rsFiles(files){let bad=0;const F=E;
   toast("Ajout de "+plural(files.length,"photo")+"…");
   try{for(const file of files){const mini=await imgJpg(file,400,.7);if(!mini){bad++;continue}
@@ -279,7 +288,7 @@ const delFile=(i,j,m)=>{(m==null?E.sections[i].files:itemOf(i,m).files).splice(j
 const PHSZ=[["p","Petit"],["n","Normal"],["g","Grand"],["tg","Très gd"]];
 const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value)">${PHSZ.map(([v,l])=>`<option value="${v}"${(x.sz||"n")===v?" selected":""}>${l}</option>`).join("")}</select>`;
 function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(v==="n")delete ph.sz;else ph.sz=v}
-const getPh=(i,j,m)=>m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
+const getPh=(i,j,m)=>i==="res"?resOf(E)[j]:m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
 function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL;RSEL=[];return rsPlace(PICK,s)}const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
@@ -297,8 +306,12 @@ async function addPhotos(T,files,from){
     const id=uid(),blob=ph?await shrink(file,T.q):file;if(!blob){bad++;continue}
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     const nf=ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size};
+    const x=from&&from[n];if(x&&(x.shapes||[]).length){/* entourée dans la réserve : les dessins suivent */
+      const d=await imgSize(await furl(id)),b=await rsDrawn(x,blob,T.q?T.q/100:.75);
+      if(b){nf.rid=uid();await DB.put("fichiers",{id:nf.rid,name:"photo-annotee.jpg",type:"image/jpeg",blob:b})}
+      nf.shapes=rsScale(x.shapes,d.w/(x.w||d.w));if(x.lg)nf.lg=x.lg}
     if(T.c!=null&&list[T.c]){list[T.c].pl="c";nf.pl="c";list.splice(++T.c,0,nf)}/* « + » : à la suite, côte à côte */else list.push(nf);
-    if(from)F.res=resOf(F).filter(x=>x!==from[n]);
+    if(from)F.res=resOf(F).filter(y=>y!==x);
   }if(bad)toast(badMsg(bad));else if(from&&!F.res.length)toast("Toutes les photos sont placées.")}
   catch(err){toast(phErr(err))}
   saveDraft();edHtml();if(row&&IP)isoProcRender();
@@ -433,13 +446,16 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)/* « Nom à côté » retiré (Gio 22/12) : les anciennes photos le gardent tant qu'on ne change pas */)}
 /* combien de numéros ont les photos côte à côte placées avant celle-ci (dans l'éditeur, comme dans le PDF) */
-async function annN0(i,j,m){if(!(E&&E.simple))return 0;let n0=0;if(getPh(i,j,m).pl!=="c")return 0;const L=[];for(let k=0;k<j;k++){const p=getPh(i,k,m);if(p.pl==="c"&&(p.shapes||[]).length)L.push(p)}
+/* photo avec ses dessins, en JPEG */
+async function annJpg(im,ph,shapes,q){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0);if(E&&E.simple)annPaintPh(ctx,ph,shapes,c.width,c.height);else drawShapes(ctx,shapes,c.width);
+  return new Promise(ok=>c.toBlob(ok,"image/jpeg",q))}
+async function annN0(i,j,m){if(i==="res"||!(E&&E.simple))return 0;let n0=0;if(getPh(i,j,m).pl!=="c")return 0;const L=[];for(let k=0;k<j;k++){const p=getPh(i,k,m);if(p.pl==="c"&&(p.shapes||[]).length)L.push(p)}
   for(const p of L){if(annMode(p)==="nom")continue;const r=await DB.get("fichiers",p.fid).catch(()=>null);if(!r)continue;const b=await createImageBitmap(r.blob).catch(()=>null);if(!b)continue;
     const c=document.createElement("canvas");c.width=c.height=1;n0+=annPaint(c.getContext("2d"),{shapes:p.shapes||[],lg:p.lg,pl:p.pl},b.width,b.height,annMM(p,b.width,b.height)).length}
   return n0}
 async function annOpen(i,j,m){
-  const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m);
-  const u=URL.createObjectURL(r.blob),im=new Image();
+  const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m),src=i==="res"?await shrink(r.blob):r.blob/* original de l'iPhone : trop grand pour dessiner dessus */;if(!src)return;
+  const u=URL.createObjectURL(src),im=new Image();
   im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:JSON.parse(JSON.stringify(ph.shapes||[]))/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
@@ -449,15 +465,14 @@ async function annClose(save){
   if(A&&A.busy)return;if(A&&save){
     A.busy=true;/* double toucher sur « Terminer » */
     annOk();const ph=getPh(A.i,A.j,A.m);
-    try{if(A.shapes.length){
-      const c=document.createElement("canvas");c.width=A.im.width;c.height=A.im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(A.im,0,0);if(E&&E.simple)annPaintPh(ctx,{lg:A.lg,pl:ph.pl},A.shapes,c.width,c.height);else drawShapes(ctx,A.shapes,c.width);
-      const blob=await new Promise(ok=>c.toBlob(ok,"image/jpeg",ph.q?ph.q/100:.75)),id=uid();if(!blob)throw new Error();
+    try{if(A.i==="res"||A.shapes.length){
+      let blob=await annJpg(A.im,{lg:A.lg,pl:ph.pl},A.shapes,ph.q?ph.q/100:.75);const id=uid();if(blob&&A.i==="res"){blob=await imgJpg(blob,400,.7);ph.w=A.im.width}/* réserve : seule la miniature change, l'original reste intact */if(!blob)throw new Error();
       await DB.put("fichiers",{id,name:"photo-annotee.jpg",type:"image/jpeg",blob});ph.rid=id;
     }else ph.rid=ph.fid;}
     catch(err){A.busy=false;toast(err&&err.name==="QuotaExceededError"?NOPLACE:"Dessin non enregistré : "+((err&&err.name)||"erreur"));return}
     ph.shapes=A.shapes;if(A.lg&&A.shapes.length)ph.lg=A.lg;else if(!A.shapes.length)delete ph.lg;
   }
-  A=null;closeOv("ann");edHtml();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
+  const rs=A&&A.i==="res";A=null;closeOv("ann");edHtml();if(rs)rsDraw();if(IP&&$("#isoproc").classList.contains("on"))isoProcRender();
 }
 (()=>{const cv=$("#cv");
   const pt=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*cv.width/r.width,y:(e.clientY-r.top)*cv.height/r.height}};

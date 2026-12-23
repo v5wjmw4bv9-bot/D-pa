@@ -320,8 +320,13 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
   const c = document.createElement("canvas"); c.width = 3200; c.height = 2400; c.getContext("2d").fillRect(0, 0, 900, 900); const b = await new Promise(k => c.toBlob(k, "image/jpeg", .95));
   const mk = n => new File([b], n, { type: "image/jpeg" }), give = L => onFiles({ target: { files: L, value: "" } });
   E = modelOf("procedure"); E.titre = "Réserve"; edOpen(); r.hid = !document.querySelector("#edbody .afr button"); openOv("qual"); r.plain = !document.querySelector("#qualr img"); closeOv("qual");
-  afSet(true); r.shown = !!document.querySelector("#edbody .afr button") && !document.querySelector("#edbody .rsv"); PICK = { res: 1 }; await give([mk("a.jpg"), mk("b.jpg"), mk("c.jpg"), new File([new Uint8Array(50)], "x.heic", { type: "image/heic" })]);
+  afSet(true); r.shown = !!document.querySelector("#edbody .afr button") && document.querySelectorAll("#edbody .cam").length === 1; PICK = { res: 1 }; await give([mk("a.jpg"), mk("b.jpg"), mk("c.jpg"), new File([new Uint8Array(50)], "x.heic", { type: "image/heic" })]);
   r.three = E.res.length === 3 && /illisible/.test(document.querySelector("#toast").textContent); const [A1, B1, C1] = E.res; r.orig = (await DB.get("fichiers", A1.fid)).blob.size === b.size;
+  // logo « voir » : nombre de photos, entourer dans la réserve sans toucher à l'original, puis le dessin suit la photo dans l'étape
+  r.cnt = document.querySelectorAll("#edbody .cam")[1].textContent === "3"; rsOpen(); r.grid = document.querySelectorAll("#rsvb img").length === 3;
+  await annOpen("res", 0); await new Promise(k => setTimeout(k, 400)); const W = A.im.width; A.shapes.push({ t: "e", x: W / 2, y: 600, rx: 200, ry: 100, c: "Borne" }); const rid0 = A1.rid; await annClose(true);
+  r.ann = W === 2000 && E.res[0].shapes.length === 1 && E.res[0].rid !== rid0 && (await DB.get("fichiers", A1.fid)).blob.size === b.size && document.getElementById("rsv").classList.contains("on"); closeOv("rsv");
+  { const o = E; E = JSON.parse(JSON.stringify(E)); galGo(0, "0"); rsPick(0); await qualGo(85); const q = E.sections[0].items[0].files[0]; r.follow = q.shapes[0].x === 1500 && q.shapes[0].rx === 300 && q.shapes[0].c === "Borne" && q.rid !== q.fid; E = o; edHtml() }
   tick().checked = false; afSet(false); r.lock = E.afinir === 1 && tick().checked;
   const id = E.id; await edSave(); closeOv("pv"); await cleanup(); r.keep = await has(A1.fid) && await has(A1.rid); r.dirty = S.dirty;
   // la copie n'emporte pas la réserve
@@ -334,8 +339,8 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
   // abandon : la fiche enregistrée garde ses 3 photos à placer
   edCancel(); await cleanup(); r.cancel = S.fiches.find(f => f.id === id).res.length === 3 && await has(A1.fid);
   S.cur = id; editSheet(); galGo(0, "0"); rsPick(0); rsPick(1); await qualGo(85); r.hq = E.sections[0].items[0].files[0].q === 85;
-  const x = document.querySelector("#edbody .rsv .thumbs b"); rsDel(0, x); r.arm = E.res.length === 1; rsDel(0, x); r.gone = E.res.length === 0;
-  tick().checked = false; afSet(false); r.free = !E.afinir && !document.querySelector("#edbody .rsv");
+  rsOpen(); const x = document.querySelector("#rsvb b"); rsDel(0, x); r.arm = E.res.length === 1; rsDel(0, x); r.gone = E.res.length === 0 && !document.getElementById("rsv").classList.contains("on");
+  tick().checked = false; afSet(false); r.free = !E.afinir && !document.querySelector("#edbody .cam");
   await edSave(); closeOv("pv"); r.del = !await has(A1.fid) && !await has(B1.fid) && !await has(C1.fid) && await has(S.fiches.find(f => f.id === id).sections[0].items[0].files[0].fid);
   await DB.del("fiches", id); await load(); await cleanup(); await setDirty(false); S.back = []; closeSheet(); openAuto(null); return r });
 ok(Object.values(rsv).every(Boolean), "photos à placer d'une fiche « À finir » (" + JSON.stringify(rsv) + ")");
