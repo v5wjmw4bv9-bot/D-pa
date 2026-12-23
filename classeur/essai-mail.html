@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Essai : coller dans un mail</title>
+<!-- Page d'essai provisoire, à part du classeur : ne lit ni ne change aucune fiche. À supprimer après l'essai. -->
+<style>
+body{margin:0;padding:16px 16px 40px;font:17px/1.45 -apple-system,system-ui,sans-serif;background:#f2f2f7;color:#111}
+h1{font-size:22px;margin:0 0 8px}
+p.a{margin:0 0 14px}
+button,label.b{display:block;box-sizing:border-box;width:100%;margin:0 0 10px;padding:14px;border:0;border-radius:12px;background:#5468D4;color:#fff;font:600 17px -apple-system,system-ui,sans-serif;text-align:center}
+label.b{background:#fff;color:#5468D4}
+#etat{min-height:26px;font-weight:600;margin:4px 0 14px}
+#cr{background:#fff;color:#111;border-radius:12px;padding:14px}
+#cr img{max-width:100%;height:auto}
+</style>
+</head>
+<body>
+<h1>Essai : coller dans un mail</h1>
+<p class="a">Touche un bouton, ouvre un nouveau mail, puis appuie longtemps dans le texte et choisis « Coller ».</p>
+<button id="b1">Copier – essai 1</button>
+<button id="b2">Copier – essai 2</button>
+<label class="b">Mettre une de mes photos<input id="f" type="file" accept="image/*" hidden></label>
+<div id="etat" role="status"></div>
+<div id="cr"></div>
+<script>
+const $=s=>document.querySelector(s),dire=t=>{$("#etat").textContent=t};
+const L=1000,H=750,T={style:"color:#111;font-family:Arial,sans-serif;font-size:16px"};
+let photos=[];
+/* rond, flèche et numéro, comme sur les photos annotées du classeur */
+function annoter(g,x,y,r,n,col){g.strokeStyle=g.fillStyle=col;g.lineWidth=6;g.beginPath();g.arc(x,y,r,0,7);g.stroke();
+  const nx=x+r+130,ny=y-60,an=Math.atan2(y-ny,x-nx),px=x-Math.cos(an)*r,py=y-Math.sin(an)*r;
+  g.beginPath();g.moveTo(nx,ny);g.lineTo(px,py);g.stroke();
+  g.beginPath();g.moveTo(px,py);for(const d of [-.45,.45])g.lineTo(px-26*Math.cos(an+d),py-26*Math.sin(an+d));g.fill();
+  g.beginPath();g.arc(nx,ny,32,0,7);g.fill();g.fillStyle="#fff";g.font="bold 40px Arial";g.textAlign="center";g.textBaseline="middle";g.fillText(n,nx,ny+2)}
+function image(dessin){const c=document.createElement("canvas");c.width=L;c.height=H;const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,L,H);dessin(g);return c.toDataURL("image/jpeg",.8)}
+function pupitre(g){g.fillStyle="#59636e";g.fillRect(0,0,L,H);g.fillStyle="#d8dbde";g.fillRect(120,80,760,590);
+  [["#2f9e44",300],["#111",500],["#c92a2a",700]].forEach(([c,x])=>{g.fillStyle="#9aa1a8";g.beginPath();g.arc(x,430,72,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(x,430,54,0,7);g.fill()});
+  g.fillStyle="#1d3b2a";g.fillRect(260,150,480,150);g.fillStyle="#9be8b0";g.font="44px Arial";g.fillText("EXEMPLE",400,240)}
+function bornier(g){g.fillStyle="#c9ccd0";g.fillRect(0,0,L,H);for(let i=0;i<8;i++){g.fillStyle="#6c757d";g.fillRect(90+i*105,270,90,220);g.fillStyle="#e9ecef";g.beginPath();g.arc(135+i*105,380,26,0,7);g.fill()}}
+/* le compte rendu fictif : chaque photo juste sous sa phrase, styles écrits dans le texte pour que le mail les garde */
+function html(){const p=t=>`<p style="${T.style};margin:0 0 10px">${t}</p>`,im=(s,a)=>`<p style="margin:0 0 16px"><img src="${s}" width="480" height="360" alt="${a}"></p>`;
+  return p("Bonjour,")+p("Voici le compte rendu de mon passage (exemple fictif).")+p("<b>Ce que j’ai vu</b>")+p("Le bouton noir (1) est HS.")+im(photos[0],"Photo 1")+
+    p("<b>Ce que j’ai fait</b>")+p("J’ai resserré la borne (2).")+im(photos[1],"Photo 2")+p("Cordialement")}
+function texte(){return $("#cr").innerText}
+function montrer(){$("#cr").innerHTML=html()}
+photos=[image(g=>{pupitre(g);annoter(g,500,430,85,1,"#D24441")}),image(g=>{bornier(g);annoter(g,450,380,50,2,"#3673D9")})];montrer();
+/* essai 1 : comme si on sélectionnait tout à la main puis « Copier » */
+$("#b1").onclick=()=>{const s=getSelection(),r=document.createRange();r.selectNodeContents($("#cr"));s.removeAllRanges();s.addRange(r);
+  let ok=false;try{ok=document.execCommand("copy")}catch(e){}s.removeAllRanges();dire(ok?"Essai 1 copié. Va le coller dans un mail.":"L’essai 1 n’a pas pu copier.")};
+/* essai 2 : texte et photos envoyés directement au presse-papiers */
+$("#b2").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html()],{type:"text/html"}),"text/plain":new Blob([texte()],{type:"text/plain"})})]);
+  dire("Essai 2 copié. Va le coller dans un mail.")}catch(e){dire("L’essai 2 n’a pas pu copier.")}};
+/* une vraie photo à la place de la première (recadrée, rond au milieu) ; elle reste sur le téléphone */
+$("#f").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;const u=URL.createObjectURL(f),i=new Image();
+  i.onload=()=>{photos[0]=image(g=>{const k=Math.max(L/i.width,H/i.height),w=i.width*k,h=i.height*k;g.drawImage(i,(L-w)/2,(H-h)/2,w,h);annoter(g,500,375,85,1,"#D24441")});URL.revokeObjectURL(u);montrer();dire("Photo mise. Touche « Copier ».")};
+  i.onerror=()=>{URL.revokeObjectURL(u);dire("Photo illisible.")};i.src=u};
+</script>
+</body>
+</html>
