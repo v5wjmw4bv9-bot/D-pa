@@ -31,7 +31,7 @@ function isoRowPh(si,ri,r){const F=r.files||[],st=/^stator principal/i.test(r.ci
   return `<div class="k" style="margin-top:6px">Photos de ce circuit</div>${F.map((x,k)=>`<div style="margin-top:8px"><img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)" style="width:100%;border-radius:8px;background:#fff"><div class="row" style="margin-top:4px"><button onclick="annOpen(${si},${k},'r${ri}')">✎ Annoter</button><button class="d" onclick="isoPhDel(${k})">× Retirer</button></div></div>`).join("")}
   <div class="acts"><button onclick="PICK={i:${si},r:${ri}};openOv('qual')">+ Photo</button>${F.length&&st?`<button onclick="isoPhStator()">Copier sur les autres phases du stator</button>`:""}</div>
   <p class="mut">Ou lie une fiche procédure complète :</p>`}
-function isoPhDel(k){const [si,ri]=IP,r=E.sections[si].rows[ri];r.files.splice(k,1);isoProcBtn(si,ri);isoProcRender()}
+function isoPhDel(k){const [si,ri]=IP,r=E.sections[si].rows[ri];rsBack(r.files.splice(k,1));isoProcBtn(si,ri);isoProcRender()}
 function isoPhStator(){const [si,ri]=IP,s=E.sections[si],F=s.rows[ri].files||[];let n=0;s.rows.forEach((r,k)=>{if(k!==ri&&/^stator principal/i.test(r.circ||"")){r.files=F.map(x=>JSON.parse(JSON.stringify(x)));n++;isoProcBtn(si,k)}});toast(n?`Photos copiées sur ${n} autre(s) phase(s).`:"Aucune autre phase du stator.")}
 /* Photo propre à chaque circuit (ex : schéma avec le stator entouré), choisie parmi les photos de la procédure liée */
 const isoPhotos=p=>p.sections.filter(s=>s.type!=="docs").flatMap(s=>secFiles(Object.assign({},s,{rows:[]}))).filter(x=>x&&x.rid);
@@ -355,7 +355,7 @@ async function delSheet(btn){
 const cloneFile=async id=>{const r=await DB.get("fichiers",id);if(!r)return id;const n=uid();await DB.put("fichiers",{...r,id:n});return n};
 async function dupSheet(){
   const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
-  for(const s of c.sections){s.id=uid();for(const x of secFiles(s)){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a}}
+  for(const s of c.sections){s.id=uid();for(const x of secFiles(s)){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a;delete x.src/* l'original reste à la fiche d'origine */}}
   /* les photos à placer restent à la fiche d'origine (sauf celles qu'elle n'a pas encore enregistrées, pour ne pas les perdre) */
   {const o=new Set(resIds(S.fiches.find(f=>same(f.id,S.cur))));c.res=resOf(c).filter(x=>!o.has(x.fid));if(!c.res.length)delete c.res}
   await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();

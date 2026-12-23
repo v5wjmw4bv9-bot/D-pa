@@ -84,7 +84,7 @@ function genRows(i){
   if(/^Relevés à 100 %/.test(s.titre||""))s.titre=`Relevés à 100 % pendant ${dt} (relevé toutes les ${String(iv).replace(".",",")} minutes)`;
   edHtml();R.forEach((r,ri)=>{autoCalc(i,ri,"charge");alertRow(i,ri)});toast(R.length+" lignes créées.")}
 const addRow=i=>{E.sections[i].rows.push({});edHtml()};
-const delRow=(i,r)=>{E.sections[i].rows.splice(r,1);edHtml()};
+const delRow=(i,r)=>{rsBack(E.sections[i].rows.splice(r,1).flatMap(x=>x.files||[]));edHtml()};
 function secEditor(s,i){
   if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${esc(D.sigF)}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
   if(s.type==="form"){
@@ -184,7 +184,7 @@ function galPlus(i,m,k){PICK={i,j:m,c:k};openOv("qual")}
 /* Étape ou sous-étape à partir de sa clé : 2 → étape 3 ; "2.0" → sous-étape 3.1 */
 const itemOf=(i,m)=>{const [a,b]=String(m).split("."),it=E.sections[i].items[+a];if(b==null)return it;it.subs=it.subs||[];return it.subs[+b]};
 const addSub=(i,j)=>{const it=E.sections[i].items[j];(it.subs=it.subs||[]).push({t:"",files:[]});edHtml()};
-const delSub=(i,j,n)=>{E.sections[i].items[j].subs.splice(n,1);edHtml()};
+const delSub=(i,j,n)=>{rsBack(E.sections[i].items[j].subs.splice(n,1).flatMap(u=>u.files||[]));edHtml()};
 /* place de la photo dans le PDF : à droite du texte (8 × 6 cm) ou grande en dessous (pleine largeur) */
 function plSet(i,k,j,v){const p=getPh(i,k,j);if(!p)return;if(v)p.pl=v;else delete p.pl;saveDraft();edHtml()}
 function capIn(i,k,j,v){const p=getPh(i,k,j);if(!p)return;v=v.trim()?v:"";if(v)p.cap=v;else delete p.cap;saveDraft()}
@@ -289,17 +289,25 @@ function rsQualDraw(){const R=resOf(E),el=$("#qualr"),n=RSEL.length;
   $("#qualm").textContent=n?`${plural(n,"photo")} à placer ici : choisis la qualité.`:R.length?"Touche tes photos à placer. Ou choisis directement la qualité pour prendre une autre photo.":"Choisis la qualité de la photo.";
   el.innerHTML=R.length?`<div class="k">Photos à placer</div><div class="thumbs">${R.map((x,k)=>{const o=RSEL.indexOf(x);return `<div class="${o<0?"":"sel"}" onclick="rsPick(${k})"><img data-f="${esc(x.rid)}" alt="">${o<0?"":`<b>${o+1}</b>`}</div>`}).join("")}</div>`:"";
   hydrate(el)}
+/* Fiche « À finir » : toute photo retirée d'une étape (ou étape supprimée) va dans les photos à placer, avec ses dessins : rien ne se perd (Gio 23/12).
+   On la supprime pour de bon depuis la réserve. Une fois la fiche finie et enregistrée, une photo retirée est supprimée comme avant. */
+async function rsBack(files){const F=E,L=files.filter(x=>x&&x.shapes&&(F.afinir||x.src));if(!L.length)return;F.afinir=1;
+  const N=L.map(x=>{const n={fid:x.src?x.src.fid:x.fid,rid:x.rid};if(x.shapes.length){n.shapes=x.shapes;if(x.src)n.w=x.src.w;if(x.lg)n.lg=x.lg}return n});
+  F.res=resOf(F).concat(N);toast(N.length>1?N.length+" photos remises dans les photos à placer.":"Photo remise dans les photos à placer.");
+  for(const [k,n] of N.entries()){try{if(n.shapes&&!n.w)n.w=(await imgSize(await furl(n.fid))).w;if(!await DB.get("fichiers",n.fid))n.fid=L[k].fid;/* original absent : la photo placée le remplace */
+      const r=await DB.get("fichiers",L[k].rid),m=r&&await imgJpg(r.blob,400,.7);if(m){const id=uid();await DB.put("fichiers",{id,name:"miniature.jpg",type:"image/jpeg",blob:m});n.rid=id}}catch(e){}}
+  saveDraft()}
 /* photos choisies dans la réserve → étape ; chacune ne quitte la réserve qu'une fois bien enregistrée */
 async function rsPlace(T,sel){const L=[];for(const x of sel){const r=await DB.get("fichiers",x.fid).catch(()=>null);if(r&&r.blob)L.push([r.blob,x])}
   if(L.length<sel.length)toast("Photo introuvable.");
   if(L.length)await addPhotos(T,L.map(l=>l[0]),L.map(l=>l[1]))}
 function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="titre")edTitle()}else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value}
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
-const delSec=i=>{E.sections.splice(i,1);edHtml()};
+const delSec=i=>{rsBack(E.sections.splice(i,1).flatMap(secFiles));edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
 const addItem=i=>{const s=E.sections[i];s.items.push(s.pap?papItem():{t:"",files:[]});edHtml()};
-const delItem=(i,j)=>{E.sections[i].items.splice(j,1);edHtml()};
-const delFile=(i,j,m)=>{(m==null?E.sections[i].files:itemOf(i,m).files).splice(j,1);edHtml()};
+const delItem=(i,j)=>{rsBack(E.sections[i].items.splice(j,1).flatMap(it=>[it].concat(it.subs||[]).flatMap(u=>u.files||[])));edHtml()};
+const delFile=(i,j,m)=>{rsBack((m==null?E.sections[i].files:itemOf(i,m).files).splice(j,1));edHtml()};
 /* Taille d'une photo dans le PDF : p = petit (5 cm), n = normal (8 cm, par défaut), g = grand (12 cm), tg = très grand (toute la largeur) */
 const PHSZ=[["p","Petit"],["n","Normal"],["g","Grand"],["tg","Très gd"]];
 const szSel=(x,a)=>`<select class="szs" aria-label="Taille dans le PDF" onchange="phSz(${a},this.value)">${PHSZ.map(([v,l])=>`<option value="${v}"${(x.sz||"n")===v?" selected":""}>${l}</option>`).join("")}</select>`;
@@ -322,8 +330,9 @@ async function addPhotos(T,files,from){
     const id=uid(),blob=ph?await shrink(file,T.q):file;if(!blob){bad++;continue}
     await DB.put("fichiers",{id,name:ph?"photo.jpg":file.name,type:blob.type||file.type,blob});
     const nf=ph?{fid:id,rid:id,shapes:[],...(T.q?{q:T.q}:{})}:{fid:id,rid:id,name:file.name,size:file.size};
-    const x=from&&from[n];if(x&&(x.shapes||[]).length){/* entourée dans la réserve : les dessins suivent */
-      const d=await imgSize(await furl(id)),b=await rsDrawn(x,blob,T.q?T.q/100:.75);
+    const x=from&&from[n],d=x&&await imgSize(await furl(id));if(x)nf.src={fid:x.fid,w:d.w};
+    if(x&&(x.shapes||[]).length){/* entourée dans la réserve : les dessins suivent */
+      const b=await rsDrawn(x,blob,T.q?T.q/100:.75);
       if(b){nf.rid=uid();await DB.put("fichiers",{id:nf.rid,name:"photo-annotee.jpg",type:"image/jpeg",blob:b})}
       nf.shapes=rsScale(x.shapes,d.w/(x.w||d.w));if(x.lg)nf.lg=x.lg}
     if(T.c!=null&&list[T.c]){list[T.c].pl="c";nf.pl="c";list.splice(++T.c,0,nf)}/* « + » : à la suite, côte à côte */else list.push(nf);
@@ -334,13 +343,13 @@ async function addPhotos(T,files,from){
 }
 async function edSave(){
   if(!E.titre.trim()){toast("Indique un titre.");return}
-  E.titre=E.titre.trim();
+  E.titre=E.titre.trim();if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
   const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
-    /* photos sorties de la réserve : l'original, lourd, est effacé tout de suite */
-    if(old&&old.res){const keep=new Set(S.fiches.flatMap(resIds));for(const id of resIds(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
+    /* photos supprimées de la réserve, ou fiche finie : les originaux, lourds, sont effacés tout de suite */
+    if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=new Set(S.fiches.flatMap(ids));for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
     S.cur=E.id;toast("Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     await openFiche(E.id)}
@@ -472,7 +481,7 @@ async function annN0(i,j,m){if(i==="res"||!(E&&E.simple))return 0;let n0=0;if(ge
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m),src=i==="res"?await shrink(r.blob):r.blob/* original de l'iPhone : trop grand pour dessiner dessus */;if(!src)return;
   const u=URL.createObjectURL(src),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:JSON.parse(JSON.stringify(ph.shapes||[]))/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:rsScale(ph.shapes,i==="res"?im.width/(ph.w||im.width):1)/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}

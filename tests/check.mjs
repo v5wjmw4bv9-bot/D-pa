@@ -339,6 +339,16 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
   // b puis a placées dans l'étape 1, dans l'ordre touché, allégées ; c reste
   S.cur = id; editSheet(); galGo(0, "0"); r.list = document.querySelectorAll("#qualr img").length === 3; rsPick(1); rsPick(0); await qualGo(0);
   const F = E.sections[0].items[0].files, sz = await imgSize(await furl(F[0].fid)); r.placed = F.length === 2 && sz.w === 2000 && E.res.length === 1 && E.res[0].fid === C1.fid;
+  // retirée de l'étape : revient dans la réserve, même après « Enregistrer », avec l'original intact et ses dessins ; étape supprimée aussi
+  { const T = () => new Promise(k => setTimeout(k, 250)), keepE = JSON.stringify(E), I = () => E.sections[0].items[0].files;
+    await edSave(); closeOv("pv"); await cleanup(); S.cur = id; editSheet(); I()[0].shapes = [{ t: "e", x: 1000, y: 600, rx: 200, ry: 100 }]; const f0 = I()[0].src.fid;
+    delFile(0, 0, "0"); await T(); const z = E.res[E.res.length - 1]; r.back = E.res.length === 2 && I().length === 1 && z.fid === f0 && (await DB.get("fichiers", f0)).blob.size === b.size && await has(z.rid);
+    galGo(0, "0"); rsPick(1); await qualGo(85); r.again = I()[1].shapes[0].x === 1500 && I()[1].src.w === 3000;
+    delFile(0, 1, "0"); await T(); await annOpen("res", 1); await T(); r.scale = Math.round(A.shapes[0].x) === 1000; await annClose(false);
+    addItem(0); delItem(0, 0); await T(); r.step = E.res.length === 3;
+    galGo(0, "0"); PICK.q = 0; closeOv("qual"); await give([mk("e.jpg")]); delFile(0, 0, "0"); await T(); r.direct = E.res.length === 4 && await has(E.res[3].fid);
+    await dropDraft(); E = JSON.parse(keepE); E.sections[0].items[0].files = []; E.res = [A1, B1, C1]; await edSave(); closeOv("pv"); r.orig3 = await has(A1.fid) && await has(B1.fid);
+    S.cur = id; editSheet(); E = JSON.parse(keepE); }
   // autre photo : toujours possible, la réserve ne bouge pas
   galGo(0, "0"); closeOv("qual"); PICK.q = 85; await give([mk("d.jpg")]); r.other = E.sections[0].items[0].files.length === 3 && E.res.length === 1;
   // abandon : la fiche enregistrée garde ses 3 photos à placer
