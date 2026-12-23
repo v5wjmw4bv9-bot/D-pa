@@ -232,17 +232,15 @@ function autoCalc(si,ri,k){
 }
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
 /* Case « À finir » : la fiche va dans le dossier À finir de l'accueil (et nulle part ailleurs) jusqu'à ce que la case soit décochée */
-const afHtml=()=>`<label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir <small>(rangée dans le dossier « À finir »)</small></label>${rsHtml()}`;
+const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button onclick="rsAdd()">+ Photos</button>`:""}</div>${rsHtml()}`;
 function afSet(v){const n=resOf(E).length;
   if(!v&&n)toast(`Il reste ${plural(n,"photo")} à placer : mets-les dans les étapes ou retire-les.`);/* la case reste cochée */
   else if(v)E.afinir=1;else delete E.afinir;
   saveDraft();edHtml()}
 /* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature}].
    « Ajouter une photo » propose d'abord ces photos ; une photo placée est allégée à la qualité choisie et quitte la réserve. */
-const rsHtml=()=>{const R=resOf(E);return E.afinir||R.length?`<div class="rsv"><b>Photos à placer${R.length?" ("+R.length+")":""}</b>
-    ${R.length?`<div class="thumbs">${R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b></div>`).join("")}</div>`:""}
-    <div class="acts"><button onclick="rsAdd()">+ Mettre des photos de côté</button></div>
-    <p class="mut">${R.length?"Pour les placer : « Ajouter une photo » dans une étape.":"Gardées en qualité d’origine, pour les placer plus tard."}</p></div>`:""};
+const rsHtml=()=>{const R=resOf(E);return R.length?`<div class="rsv"><b>Photos à placer (${R.length})</b>
+    <div class="thumbs">${R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b></div>`).join("")}</div></div>`:""};
 function rsAdd(){PICK={res:1};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 async function rsZoom(k){const x=resOf(E)[k],u=x&&await furl(x.fid);if(u)zoom(u)}
 let rsArm=null;

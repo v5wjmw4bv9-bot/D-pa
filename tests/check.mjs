@@ -319,8 +319,8 @@ ok(Object.values(afc).every(Boolean), "fiche client « À finir » rangée sous 
 const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(await DB.get("fichiers", id)), tick = () => document.querySelector("#edbody .afc input");
   const c = document.createElement("canvas"); c.width = 3200; c.height = 2400; c.getContext("2d").fillRect(0, 0, 900, 900); const b = await new Promise(k => c.toBlob(k, "image/jpeg", .95));
   const mk = n => new File([b], n, { type: "image/jpeg" }), give = L => onFiles({ target: { files: L, value: "" } });
-  E = modelOf("procedure"); E.titre = "Réserve"; edOpen(); r.hid = !document.querySelector("#edbody .rsv"); openOv("qual"); r.plain = !document.querySelector("#qualr img"); closeOv("qual");
-  afSet(true); r.shown = !!document.querySelector("#edbody .rsv"); PICK = { res: 1 }; await give([mk("a.jpg"), mk("b.jpg"), mk("c.jpg"), new File([new Uint8Array(50)], "x.heic", { type: "image/heic" })]);
+  E = modelOf("procedure"); E.titre = "Réserve"; edOpen(); r.hid = !document.querySelector("#edbody .afr button"); openOv("qual"); r.plain = !document.querySelector("#qualr img"); closeOv("qual");
+  afSet(true); r.shown = !!document.querySelector("#edbody .afr button") && !document.querySelector("#edbody .rsv"); PICK = { res: 1 }; await give([mk("a.jpg"), mk("b.jpg"), mk("c.jpg"), new File([new Uint8Array(50)], "x.heic", { type: "image/heic" })]);
   r.three = E.res.length === 3 && /illisible/.test(document.querySelector("#toast").textContent); const [A1, B1, C1] = E.res; r.orig = (await DB.get("fichiers", A1.fid)).blob.size === b.size;
   tick().checked = false; afSet(false); r.lock = E.afinir === 1 && tick().checked;
   const id = E.id; await edSave(); closeOv("pv"); await cleanup(); r.keep = await has(A1.fid) && await has(A1.rid); r.dirty = S.dirty;
