@@ -246,10 +246,26 @@ function rsAdd(){PICK={res:1};const f=$("#file");f.accept="image/*";f.multiple=t
 function rsOpen(){rsDraw();openOv("rsv")}
 function rsDraw(){const R=resOf(E);if(!R.length)return closeOv("rsv");$("#rsvn").textContent="Photos à placer ("+R.length+")";
   $("#rsvb").innerHTML=R.map((x,k)=>`<div><img data-f="${esc(x.rid)}" alt="" onclick="rsZoom(${k})"><b onclick="rsDel(${k},this)">×</b><i onclick="annOpen('res',${k})">✎</i></div>`).join("");hydrate($("#rsvb"))}
-let rsUrl="";
-async function rsZoom(k){const x=resOf(E)[k],r=x&&await DB.get("fichiers",x.fid);if(!r)return;let b=r.blob;
-  if((x.shapes||[]).length)b=await rsDrawn(x,await shrink(b))||b;
-  if(rsUrl)URL.revokeObjectURL(rsUrl);zoom(rsUrl=URL.createObjectURL(b))}
+/* photo en grand ; glisser le doigt à gauche ou à droite = photo suivante ou précédente (Gio 23/12) */
+let ZG=null;
+async function rsBig(x){const r=await DB.get("fichiers",x.fid).catch(()=>null);if(!r)return "";const b=(x.shapes||[]).length&&await rsDrawn(x,await shrink(r.blob))||r.blob;return URL.createObjectURL(b)}
+const rsGet=(Z,k)=>Z.u[k]=Z.u[k]||rsBig(Z.L[k]);
+async function rsZoom(k){const Z={L:resOf(E).slice(),u:{},k:0};if(!Z.L[k])return;zoom("");ZG=Z;$("#big").classList.add("gal");await rsShow(k)}
+async function rsShow(k){const Z=ZG;if(!Z||!Z.L[k])return;Z.k=k;$("#bign").textContent=Z.L.length>1?(k+1)+" / "+Z.L.length:"";
+  const u=await rsGet(Z,k);if(ZG!==Z||Z.k!==k)return;$("#bigimg").src=u;
+  /* voisines préparées, les autres libérées : les originaux sont lourds */
+  for(const n in Z.u)if(Math.abs(n-k)>1){Z.u[n].then(v=>v&&URL.revokeObjectURL(v));delete Z.u[n]}
+  [k+1,k-1].forEach(n=>Z.L[n]&&rsGet(Z,n))}
+function bigClose(){$("#big").style.display="none";$("#big").classList.remove("gal");$("#bign").textContent="";
+  if(ZG){Object.values(ZG.u).forEach(p=>p.then(v=>v&&URL.revokeObjectURL(v)));ZG=null;$("#bigimg").removeAttribute("src")}}
+(()=>{const el=$("#big"),im=$("#bigimg");let d=null,mv=false;
+  const big=()=>window.visualViewport&&window.visualViewport.scale>1.02;/* photo agrandie à deux doigts : le doigt déplace la photo, sans changer */
+  if(window.visualViewport)window.visualViewport.addEventListener("resize",()=>el.classList.toggle("zin",big()));
+  el.addEventListener("pointerdown",e=>{mv=false;if(!e.isPrimary){d=null;im.style.transform="";return}if(ZG&&!big())d={x:e.clientX,y:e.clientY}});
+  el.addEventListener("pointermove",e=>{if(!d||!e.isPrimary)return;const x=e.clientX-d.x;if(Math.abs(x)>10)mv=true;if(mv)im.style.transform=`translateX(${x}px)`});
+  const end=e=>{if(!d||!e.isPrimary)return;const x=e.clientX-d.x;d=null;im.style.transform="";if(e.type==="pointerup"&&Math.abs(x)>50&&ZG)rsShow(ZG.k+(x<0?1:-1))};
+  el.addEventListener("pointerup",end);el.addEventListener("pointercancel",end);
+  el.addEventListener("click",()=>{if(mv){mv=false;return}bigClose()})})();
 /* dessins faits dans la réserve : positions notées pour une photo de largeur x.w, mises à l'échelle de la photo placée */
 const rsScale=(S0,k)=>JSON.parse(JSON.stringify(S0||[]),(n,v)=>typeof v==="number"&&["x","y","x1","y1","x2","y2","r","rx","ry"].includes(n)?v*k:v);
 async function rsDrawn(x,blob,q){const im=blob&&await createImageBitmap(blob).catch(()=>null);return im?annJpg(im,x,rsScale(x.shapes,im.width/(x.w||im.width)),q||.85):null}

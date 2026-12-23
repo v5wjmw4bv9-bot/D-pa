@@ -324,6 +324,11 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
   r.three = E.res.length === 3 && /illisible/.test(document.querySelector("#toast").textContent); const [A1, B1, C1] = E.res; r.orig = (await DB.get("fichiers", A1.fid)).blob.size === b.size;
   // logo « voir » : nombre de photos, entourer dans la réserve sans toucher à l'original, puis le dessin suit la photo dans l'étape
   r.cnt = document.querySelectorAll("#edbody .cam")[1].textContent === "3"; rsOpen(); r.grid = document.querySelectorAll("#rsvb img").length === 3;
+  // en grand : glisser le doigt fait défiler, sans sortir de la liste ; un simple toucher ferme
+  { const g = document.getElementById("big"), n = () => document.getElementById("bign").textContent, w = () => new Promise(k => setTimeout(k, 120));
+    const sw = async (a, z) => { for (const [t, x] of [["pointerdown", a], ["pointermove", z], ["pointerup", z]]) g.dispatchEvent(new PointerEvent(t, { isPrimary: true, clientX: x, clientY: 300, bubbles: true })); g.click(); await w() };
+    await rsZoom(0); const s = [n()], u = [document.getElementById("bigimg").src]; await sw(300, 100); s.push(n()); u.push(document.getElementById("bigimg").src); await sw(300, 100); s.push(n()); await sw(300, 100); s.push(n()); await sw(100, 300); s.push(n());
+    r.swipe = s.join() === "1 / 3,2 / 3,3 / 3,3 / 3,2 / 3" && u[0] !== u[1] && g.style.display === "flex"; await sw(200, 200); r.tapClose = g.style.display === "none" && !ZG }
   await annOpen("res", 0); await new Promise(k => setTimeout(k, 400)); const W = A.im.width; A.shapes.push({ t: "e", x: W / 2, y: 600, rx: 200, ry: 100, c: "Borne" }); const rid0 = A1.rid; await annClose(true);
   r.ann = W === 2000 && E.res[0].shapes.length === 1 && E.res[0].rid !== rid0 && (await DB.get("fichiers", A1.fid)).blob.size === b.size && document.getElementById("rsv").classList.contains("on"); closeOv("rsv");
   { const o = E; E = JSON.parse(JSON.stringify(E)); galGo(0, "0"); rsPick(0); await qualGo(85); const q = E.sections[0].items[0].files[0]; r.follow = q.shapes[0].x === 1500 && q.shapes[0].rx === 300 && q.shapes[0].c === "Borne" && q.rid !== q.fid; E = o; edHtml() }
