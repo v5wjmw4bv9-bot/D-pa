@@ -46,7 +46,7 @@ const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
   if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,getCurrentPageInfo:()=>({pageNumber:1})};
   return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
-const pg = await browser.newPage({ viewport: { width: 400, height: 800 } });
+const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage();
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
 await pg.addInitScript(mock);
 // le vrai lecteur PDF (pdf.js) vient d'internet : on le remplace par un affichage vide
@@ -692,6 +692,18 @@ const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   const L0 = await DB.get("meta", "listes"); EQUIP.push(["x_ancien", "Ancien"]); await load(); r.eqx = !EQUIP.some(x => x[0] === "x_ancien") && EQUIP.length === 4 + S.listes.eqx.length; if (L0) await DB.put("meta", L0);
   delete S.listes.photos["client orphelin"]; goUp("c"); return r });
 ok(Object.values(rl).every((v, i) => Object.keys(rl)[i] === "n0" ? v === 1 : v), "relecture 22/12 : Ignorer, photo illisible, hors connexion, nombres, photos client (" + JSON.stringify(rl) + ")");
+
+// Chantier : titre + « À finir » + photos, puis la page se ferme sans « Enregistrer » : tout revient à la réouverture
+await pg.evaluate(async () => { for (const f of await DB.all("fiches")) await DB.del("fiches", f.id); await DB.del("meta", "draft"); E = modelOf("depannage"); edOpen();
+  const t = document.querySelector('#edbody input[data-k="titre"]'); t.value = "Défaut chantier"; ein(t); afSet(true);
+  const c = document.createElement("canvas"); c.width = 800; c.height = 600; const b = await new Promise(k => c.toBlob(k, "image/jpeg")); PICK = { res: 1 };
+  await onFiles({ target: { files: ["1.jpg", "2.jpg"].map(n => new File([b], n, { type: "image/jpeg" })), value: "" } }) });
+await pg.waitForTimeout(300); await pg.close();
+const pg2 = await ctx.newPage(); pg2.on("pageerror", e => pageErrors.push(String(e))); await pg2.addInitScript(mock); await pg2.route(/^https?:/, r => r.abort());
+await pg2.goto("file://" + page); await pg2.waitForTimeout(1200);
+const chan = await pg2.evaluate(async () => { const r = { open: document.getElementById("ed").classList.contains("on"), titre: E && E.titre === "Défaut chantier", af: !!(E && E.afinir), n: resOf(E).length === 2 };
+  r.ph = (await Promise.all(resIds(E).map(i => DB.get("fichiers", i)))).every(x => x && x.blob.size > 0); return r });
+ok(Object.values(chan).every(Boolean), "page fermée sans « Enregistrer » : titre, « À finir » et photos retrouvés (" + JSON.stringify(chan) + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

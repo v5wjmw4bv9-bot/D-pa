@@ -232,7 +232,8 @@ function autoCalc(si,ri,k){
 }
 function isoRes(si,ri){const s=E.sections[si];if(!s||s.form!=="iso")return;const r=s.rows[ri],v=nb(r.val),v10=nb(r.val10);if(v!=null&&v10!=null&&v>0){r.ip=String(Math.round(v10/v*100)/100).replace(".",",");const ei=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ip"]`);if(ei)ei.value=r.ip}const m=String(r.seuil||"").match(/>\s*([0-9]+(?:[.,][0-9]+)?)/);if(v==null||!m)return;const ip=nb(r.ip);const rc=String(r.seuil||"").match(/recommandé\s*>\s*([0-9]+(?:[.,][0-9]+)?)/);r.res=(v<=nb(m[1])||(ip!=null&&ip<1))?"Non conforme":((rc&&v<nb(rc[1]))||(ip!=null&&ip<2&&v<=5000))?"À surveiller":"Conforme";const e=document.querySelector(`#edbody select[data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=r.res}
 /* Case « À finir » : la fiche va dans le dossier À finir de l'accueil (et nulle part ailleurs) jusqu'à ce que la case soit décochée */
-const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button onclick="rsAdd()">+ Photos</button>`:""}</div>${rsHtml()}`;
+const CAMSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7.5h3.2L9 5h6l1.8 2.5H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13" r="3.8"/></svg>';
+const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button class="cam" aria-label="Mettre des photos de côté" onclick="rsAdd()">${CAMSVG}</button>`:""}</div>${rsHtml()}`;
 function afSet(v){const n=resOf(E).length;
   if(!v&&n)toast(`Il reste ${plural(n,"photo")} à placer : mets-les dans les étapes ou retire-les.`);/* la case reste cochée */
   else if(v)E.afinir=1;else delete E.afinir;
