@@ -148,7 +148,7 @@ function ficheDirs(f){
 async function allPdfs(){
   const out=[],used=new Set();
   for(const f of fichesStables()){
-    const b=await pdfBlob(f);if(!b)continue;
+    const b=await pdfBlob(f,false);/* sans annexes : la sauvegarde contient déjà chaque procédure */if(!b)continue;
     const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f);
     for(const x of ficheDirs(f)){const dr="PDF/"+x;let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
   }

@@ -282,6 +282,7 @@ function pvDraw(f,K){
   return doc;
 }
 let PLNK=[];
+let ANXNO=false;/* true : PDF sans annexes (sauvegarde ZIP : chaque procédure y a déjà son propre PDF) */
 const PTW=178,PRG=4,PRW=(PTW-2*PRG)/3;/* largeur du texte (page en portrait) ; photos « côte à côte » : écart et largeur (3 par ligne) */
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
@@ -297,8 +298,13 @@ async function toPdf(){
   const land=f.sections.some(s=>s.type==="paliers"&&frows(s).length);
   const doc=symText(pdfNew({unit:"mm",format:"a4",orientation:land?"landscape":"portrait"})),M=land?12:16,TW=land?273:178,PB=land?196:282;let y=M;
   const pgN=()=>doc.internal.getCurrentPageInfo().pageNumber,PEND={},nextP=()=>{const n=pgN();PEND[n]=Math.max(PEND[n]||0,y);if(n<doc.getNumberOfPages())doc.setPage(n+1);else doc.addPage();y=M};
-  const need=h=>{if(y+h>PB)nextP()},PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
+  const need=h=>{if(y+h>PB)nextP()};
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),CW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
+  /* Annexes (Gio 24/12) : chaque procédure liée est recopiée en entier à la fin du PDF. Numéros dans l'ordre des liens ; une procédure liée plusieurs fois garde le même numéro (donc jamais de boucle) */
+  const ANX=[],ALNK=[];
+  const anxN=pr=>{if(ANXNO||same(pr.id,f.id)||pr.pv||pr.pres||pr.iso||pr.noEquip)return 0;let n=ANX.findIndex(a=>same(a.f.id,pr.id));if(n<0)n=ANX.push({f:pr,p:0})-1;return n+1};
+  const prTxt=pr=>{const n=anxN(pr);return (n?"Voir annexe "+n+" : ":"Procédure : ")+pr.titre};
+  const prOld=pr=>{if(!pr)return "";const n=anxN(pr);return " (voir "+(n?"annexe "+n:"procédure")+" : "+pr.titre+")"};/* anciennes fiches */
   let CW=TW,NUMT=0;/* NUMT : plus grand numéro possible sur les photos de l'étape (0 = pas de numéros) ; dans le texte, un nombre plus grand (« 10 minutes ») reste du texte *//* largeur du texte (plus étroite quand les photos sont à droite) */
   /* Photos dans le PDF. Une seule photo : commentaires à droite, reliés par une flèche à la zone entourée.
      Plusieurs photos au même endroit : jusqu'à 3 côte à côte, commentaires en dessous de chaque photo, flèche vers le haut. */
@@ -370,9 +376,10 @@ async function toPdf(){
   /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
   /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ou après le texte d'une sous-étape (xe = fin de ce texte) ; touchable dans l'aperçu (PLNK) */
   const plink=(lab,sz,pr,xe)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),CW),lw=doc.getTextWidth(L[L.length-1]);
-    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=xe?xe+5:M+lw+5;
+    const t=prTxt(pr).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=xe?xe+5:M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
-    PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
+    PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()});
+    const n=anxN(pr);if(n)ALNK.push({p:pgN(),x,y:y-4.5,w:doc.getTextWidth(tl),h:6,n})};
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
@@ -449,52 +456,63 @@ async function toPdf(){
     L.forEach((a,c)=>{a.forEach((l,n)=>doc.text(l,x+1,y+3.6+n*lh));x+=W[c]});
     y+=h;
   };
-  if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
-     équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
-    const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...(f.simple?BLEU:[0,0,0]));
-    doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0);y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);f.simple?doc.line(M-4,y,M+TW+4,y):doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
-    const EQ=eqTags(f);
-    if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0)}
-    if(String(f.defaut||"").trim()){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.splitTextToSize(("Défaut : "+f.defaut).replace(/’/g,"'"),TW).forEach(l=>{y+=5.4;doc.text(l,M+TW/2,y,{align:"center"})})}
-    y+=8}
-  else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
-  for(const s of f.sections){
-    if(!has(s))continue;
-    if(s.form==="sign"){
-      const D=s.data||{},BH=7+36+2;y+=4;need(BH);para(s.titre,13,true,2);
-      [["sigT","Signature du technicien",D.tpre,D.tnom],["sigC","Signature du client",D.cpre,D.cnom]].forEach(([k,t,pr,nm],n)=>{
-        const SW=80,x=M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
-        doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC")sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
-      y+=36;continue}
-    y+=4;need(20);if(!(f.simple&&s.type==="etapes")&&!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,13,true,2);
-    for(const [l,v] of fdata(s))para(l+" : "+v,11,false,1);
-    const SG2=[["sigT","Signature du technicien"],["sigC","Signature du client"]].filter(([k])=>s.data&&s.data[k]);
-    if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
-      SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
-    const R=frows(s);if(R.length){y+=1.8;HD=colsOf(s);W=s.form==="impact"?WI:WP;row(HD.map(c=>c[1]),true);R.forEach(r=>row(HD.map(([k])=>r[k]),false));y+=3}
-    if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const prOf=o=>o.proc&&S.fiches.find(x=>same(x.id,o.proc)),pr=prOf(it);
-      if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
-      if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
-      else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
-        /* cadre fin gris autour de chaque étape (choix de Gio 19/12), coupé proprement si l'étape continue page suivante */
-        const ti=String(it.ti||"").trim();doc.setFont("helvetica","normal");doc.setFontSize(11);const t0=String(it.t||"").trim(),th0=t0?doc.splitTextToSize(t0.replace(/’/g,"'"),TW).length*4.73+2.5:0;
-        y+=i?5:1;need(Math.min(th0+22,PB-M));const p0=doc.internal.getCurrentPageInfo().pageNumber,y0=y;y+=1.5;
-        await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
-        for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2,0,prOf(u));
-        y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
-        for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
-        doc.setPage(p1);doc.setLineWidth(.2);doc.setDrawColor(0);continue}
-      else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
-        const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
-        doc.splitTextToSize(((i+1)+". "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":"")).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});
-        doc.setLineWidth(.2);y+=3}
-      else para((i+1)+". "+it.t+(pr?" (voir procédure : "+pr.titre+")":""),11);
-      if(hasMes(it)){const r=[.22,.18,.2,.16,.14];W=r.map(v=>TW*v);W.push(TW-W.reduce((a,b)=>a+b,0));HD=MESF.concat([["mo","Résultat"]]);row(HD.map(c=>c[1]),true);row(MESF.map(([k])=>it[k]||"").concat([it.mo==="ok"?"OK":it.mo==="nok"?"NOK":""]),false);y+=3}
-      const so=String(it.sok||"").trim(),sn=String(it.snok||"").trim();if(it.c){if(so)para("Si bon -> "+so,10,false,1);if(sn)para("Si pas bon -> "+sn,10,false,1);y+=1}else if(so||sn)para([so&&"Si OK -> "+so,sn&&"Si NOK -> "+sn].filter(Boolean).join("     |     "),10);
-      await pics(it.files)}
-    if(s.type!=="docs")await pics(s.files);
-    else for(const x of s.files)para("Document joint : "+x.name,10);
-  }
+  /* Contenu d'une fiche : la fiche elle-même (an = 0), puis chaque annexe */
+  const fiche=async(f,an)=>{
+    const PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
+    if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
+       équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
+      const T=((an?"Annexe "+an+" – ":"")+String(f.titre||"")).replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...(f.simple?BLEU:[0,0,0]));
+      doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0);y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);f.simple?doc.line(M-4,y,M+TW+4,y):doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
+      const EQ=eqTags(f);
+      if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0)}
+      if(String(f.defaut||"").trim()){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.splitTextToSize(("Défaut : "+f.defaut).replace(/’/g,"'"),TW).forEach(l=>{y+=5.4;doc.text(l,M+TW/2,y,{align:"center"})})}
+      y+=8}
+    else{para((an?"Annexe "+an+" – ":"")+f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
+    for(const s of f.sections){
+      if(!has(s))continue;
+      if(s.form==="sign"){
+        const D=s.data||{},BH=7+36+2;y+=4;need(BH);para(s.titre,13,true,2);
+        [["sigT","Signature du technicien",D.tpre,D.tnom],["sigC","Signature du client",D.cpre,D.cnom]].forEach(([k,t,pr,nm],n)=>{
+          const SW=80,x=M+n*90,who=[pr,nm].filter(Boolean).join(" ");doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
+          doc.text(t+(who?" : "+who:""),x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,SW,26);if(k==="sigC"&&!an)sbox(doc,x,y+6,SW,26);if(D[k]){const ih=24,iw=Math.min(SW-2,ih*800/300);doc.addImage(D[k],"PNG",x+(SW-iw)/2,y+7,iw,ih)}});
+        y+=36;continue}
+      y+=4;need(20);if(!(f.simple&&s.type==="etapes")&&!(PROC&&(s.titre==="Commentaire"||(s.type==="etapes"&&(!String(s.titre||"").trim()||s.titre===TYPES.etapes)))))para(s.titre,13,true,2);
+      for(const [l,v] of fdata(s))para(l+" : "+v,11,false,1);
+      const SG2=[["sigT","Signature du technicien"],["sigC","Signature du client"]].filter(([k])=>s.data&&s.data[k]);
+      if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
+        SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
+      const R=frows(s);if(R.length){y+=1.8;HD=colsOf(s);W=s.form==="impact"?WI:WP;row(HD.map(c=>c[1]),true);R.forEach(r=>row(HD.map(([k])=>r[k]),false));y+=3}
+      if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const prOf=o=>o.proc&&S.fiches.find(x=>same(x.id,o.proc)),pr=prOf(it);
+        if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
+        if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+prOld(pr),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
+        else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
+          /* cadre fin gris autour de chaque étape (choix de Gio 19/12), coupé proprement si l'étape continue page suivante */
+          const ti=String(it.ti||"").trim();doc.setFont("helvetica","normal");doc.setFontSize(11);const t0=String(it.t||"").trim(),th0=t0?doc.splitTextToSize(t0.replace(/’/g,"'"),TW).length*4.73+2.5:0;
+          y+=i?5:1;need(Math.min(th0+22,PB-M));const p0=doc.internal.getCurrentPageInfo().pageNumber,y0=y;y+=1.5;
+          await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
+          for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2,0,prOf(u));
+          y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
+          for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
+          doc.setPage(p1);doc.setLineWidth(.2);doc.setDrawColor(0);continue}
+        else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
+          const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;
+          doc.splitTextToSize(((i+1)+". "+(it.t||"")+prOld(pr)).replace(/’/g,"'"),TW).forEach(l=>{need(6);y+=5.6;doc.text(l,M,y);doc.line(M,y+1,M+doc.getTextWidth(l),y+1)});
+          doc.setLineWidth(.2);y+=3}
+        else para((i+1)+". "+it.t+prOld(pr),11);
+        if(hasMes(it)){const r=[.22,.18,.2,.16,.14];W=r.map(v=>TW*v);W.push(TW-W.reduce((a,b)=>a+b,0));HD=MESF.concat([["mo","Résultat"]]);row(HD.map(c=>c[1]),true);row(MESF.map(([k])=>it[k]||"").concat([it.mo==="ok"?"OK":it.mo==="nok"?"NOK":""]),false);y+=3}
+        const so=String(it.sok||"").trim(),sn=String(it.snok||"").trim();if(it.c){if(so)para("Si bon -> "+so,10,false,1);if(sn)para("Si pas bon -> "+sn,10,false,1);y+=1}else if(so||sn)para([so&&"Si OK -> "+so,sn&&"Si NOK -> "+sn].filter(Boolean).join("     |     "),10);
+        await pics(it.files)}
+      if(s.type!=="docs")await pics(s.files);
+      else for(const x of s.files)para("Document joint : "+x.name,10);
+    }
+  };
+  await fiche(f,0);
+  /* chaque annexe commence sur une nouvelle page ; une annexe peut elle-même en ajouter */
+  for(let n=0;n<ANX.length;n++){const a=ANX[n];doc.addPage();y=M;a.p=pgN();await fiche(a.f,n+1);a.q=doc.internal.getNumberOfPages()}
+  /* repère « Annexe N » en haut à droite de chaque page d'annexe, toujours au même endroit ; dans le PDF enregistré, « Voir annexe N » mène à sa page */
+  ANX.forEach((a,n)=>{const t="Annexe "+(n+1);for(let q=a.p;q<=a.q;q++){doc.setPage(q);doc.setFont("helvetica","bold");doc.setFontSize(11);const w=doc.getTextWidth(t)+8,x=M+TW+4-w;
+    doc.setFillColor(...BLEU);doc.roundedRect(x,4,w,7,1.5,1.5,"F");doc.setTextColor(255,255,255);doc.text(t,x+w/2,8.9,{align:"center"})}});
+  ALNK.forEach(l=>{doc.setPage(l.p);doc.link(l.x,l.y,l.w,l.h,{pageNumber:ANX[l.n-1].p})});
   const NP=doc.internal.getNumberOfPages(),PH=land?210:297,PW=land?297:210;
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,PW/2,PH-6,{align:"center"})}
   doc.setTextColor(0,0,0);
@@ -506,8 +524,8 @@ let PDFV=false,PV=null;
 let PDFQ=Promise.resolve();
 const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
 /* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
-const pdfBlob=f=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;CAP=[];PREF=f;
-  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc}});
+const pdfBlob=(f,anx=true)=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;ANXNO=!anx;CAP=[];PREF=f;
+  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc;ANXNO=false}});
 const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
@@ -519,7 +537,7 @@ async function showPdf(blob,name){
     const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
     if(PV!==me)return;box.innerHTML="";
     for(let n=1;n<=pdf.numPages;n++){
-      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
+      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>16?1.8:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
       const LK=QUICK?PLNK.filter(l=>l.p===n):[];
       if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);

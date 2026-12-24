@@ -209,7 +209,7 @@ const lks = await pg.evaluate(async () => { const p = modelOf("procedure"); p.ti
   const it = E.sections[i].items[0]; it.subs[1].t = "Si désamorcé"; edHtml(); const B = () => [...document.querySelectorAll("#edbody .ssub")][1];
   [...B().querySelectorAll("button")].find(x => x.textContent.includes("Lier une procédure")).click(); ppQ("zorglub"); document.querySelector("#ppres .ppc").click();
   const r = { ok: same(it.subs[1].proc, p.id) && !it.proc && !it.subs[0].proc, shown: B().textContent.includes("Réamorcer zorglub") };
-  const f = E; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.includes("Procédure : Réamorcer zorglub") && PLNK.length === 1 && same(PLNK[0].id, p.id);
+  const f = E; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.includes("Voir annexe 1 : Réamorcer zorglub") && PLNK.length === 1 && same(PLNK[0].id, p.id);
   B().querySelector('[aria-label="Enlever le lien"]').click(); r.del = !it.subs[1].proc; E = null; S.fiches = S.fiches.filter(x => x !== p); return r });
 ok(lks.ok && lks.shown && lks.pdf && lks.del, "sous-étape liée à une procédure, lien dans le PDF (" + JSON.stringify(lks) + ")");
 
@@ -223,11 +223,19 @@ const pps = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = 
   const r = { all, dep, ok: same(v, d.id) }; E = null; S.fiches = S.fiches.filter(x => x !== p && x !== d); return r });
 ok(pps.all === "Contrôle courroie zorglub,Panne zorglub" && pps.dep === "Panne zorglub" && pps.ok, "lier une procédure : recherche dans les deux dossiers ou dans le dossier ouvert (" + JSON.stringify(pps) + ")");
 
+// Annexes : numéros dans l'ordre des liens, une seule fois par procédure, liens en boucle sans blocage, sauvegarde sans annexes
+const anx = await pg.evaluate(async () => { const N = (t, L) => { const f = modelOf("procedure"); f.titre = t; f.sections[0].items = L.map(p => ({ t: "Texte " + t, files: [], subs: [], proc: p && p.id })); return f };
+  const a = N("Aaa", [null]), b = N("Bbb", [a]), c = N("Ccc", [null]), m = N("Mmm", [b, a, b]); a.sections[0].items[0].proc = b.id; c.sections[0].items[0].proc = m.id; a.sections[0].items.push({ t: "x", files: [], subs: [{ t: "y", files: [], proc: c.id }] });
+  S.fiches.push(a, b, c, m); window.__txt = []; await pdfBlob(m); const t = window.__txt, n = x => t.filter(y => y === x).length;
+  const r = { titres: t.filter(x => /^Annexe \d – /.test(x)).join(), b: n("Voir annexe 1 : Bbb"), a: n("Voir annexe 2 : Aaa"), c: n("Voir annexe 3 : Ccc"), boucle: n("Procédure : Mmm"), rep: ["Annexe 1", "Annexe 2", "Annexe 3"].every(x => n(x) >= 1) };
+  window.__txt = []; await pdfBlob(m, false); r.zip = !window.__txt.some(x => /annexe/i.test(x)) && window.__txt.includes("Procédure : Bbb"); S.fiches = S.fiches.filter(x => ![a, b, c, m].includes(x)); return r });
+ok(anx.titres === "Annexe 1 – Bbb,Annexe 2 – Aaa,Annexe 3 – Ccc" && anx.b === 3 && anx.a === 2 && anx.c === 1 && anx.boucle === 1 && anx.rep && anx.zip, "PDF : procédures liées en annexe (" + JSON.stringify(anx) + ")");
+
 // PDF fiche simple : lien « Procédure : … » à côté du numéro de l'étape (zone touchable), plus de gros bouton en haut
 const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.titre = "Test résistance"; S.fiches.push(p);
   const f = modelOf("depannage"); f.titre = "Dépannage résistance"; f.sections[0].items[0].ti = "Contrôle"; f.sections[0].items[0].t = "Tester"; f.sections[0].items[0].proc = p.id;
   PREF = f; window.__txt = []; CAP = []; let e = null; try { await toPdf() } catch (x) { e = x.message } CAP = null; PREF = null;
-  const r = { e, txt: window.__txt.some(t => String(t).includes("Procédure : Test résistance")), n: PLNK.length, id: PLNK[0] && same(PLNK[0].id, p.id) };
+  const r = { e, txt: window.__txt.some(t => String(t).includes("Voir annexe 1 : Test résistance")), n: PLNK.length, id: PLNK[0] && same(PLNK[0].id, p.id) };
   S.fiches = S.fiches.filter(x => x !== p); return r });
 ok(!plk.e && plk.txt && plk.n === 1 && plk.id, "PDF : lien vers la procédure à côté de l'étape (" + JSON.stringify(plk) + ")");
 
