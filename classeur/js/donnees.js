@@ -40,12 +40,22 @@ async function load(){
     S.listes[k]=[...new Set(base.concat(arr(L[k]),S.fiches.flatMap(vals)).filter(v=>v&&v!=="Tous").map(String))];
     if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));
   }
+  /* références connues par marque : celles de la liste gardée + celles des fiches */
+  S.listes.refs={};EQUIP.forEach(([k])=>{const R=(L.refs||{})[k];if(R&&typeof R==="object")Object.keys(R).forEach(m=>arr(R[m]).forEach(r=>refAdd(k,m,String(r))));
+    S.fiches.forEach(f=>{const r=refOf(f,k);if(r)refAdd(k,eqVals(f,k)[0],r)})});
 }
 /* Équipements d'une fiche (ligne sous le titre) : clé, libellé. Génératrice et Régulateur ajoutés le 18/12/2026 (absents des anciennes fiches = vides). */
 const EQUIP=[["automate","Automate"],["generatrice","Génératrice"],["moteur","Moteur"],["regulateur","Régulateur"]];
 /* Plusieurs valeurs possibles par équipement (ex. 2 automates) : gardées dans le même champ, séparées par « , » (les anciennes fiches à une valeur restent valables) */
 const eqVals=(f,k)=>String((f&&f[k])||"").split(",").map(v=>v.trim()).filter(Boolean);
-const eqTags=f=>[f.nature].concat(EQUIP.map(([k,l])=>f[k]&&l+" : "+f[k])).filter(Boolean);
+/* Référence sous la marque (ex. Moteur : Mitsubishi → S12R), demandé par Gio 24/12. Fiche : refs = { moteur: "S12R" } ;
+   listes : refs = { moteur: { Mitsubishi: ["S12R"] } }. Pas pour l'automate (sa valeur est déjà le modèle) ni pour « Tous ». */
+const refOk=(f,k)=>{const V=eqVals(f,k);return k!=="automate"&&V.length===1&&V[0]!=="Tous"};
+const refOf=(f,k)=>refOk(f,k)?String((f.refs&&f.refs[k])||"").trim():"";
+const refList=(k,m)=>((S.listes.refs||{})[k]||{})[m]||[];
+function refAdd(k,m,r){const R=S.listes.refs=S.listes.refs||{},K=R[k]=R[k]||{},A=K[m]=K[m]||[];if(r&&!A.includes(r)){A.push(r);A.sort((a,b)=>a.localeCompare(b,"fr",{numeric:true}))}}
+const eqLines=f=>EQUIP.map(([k,l])=>{const v=String(f[k]||"").trim();return v&&l+" : "+[v,refOf(f,k)].filter(Boolean).join(" ")});/* « Moteur : Mitsubishi S12R » */
+const eqTags=f=>[f.nature].concat(eqLines(f)).filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 /* Toutes les photos et documents d'une rubrique : rubrique, étapes, sous-étapes (1.1, 1.2…) et lignes de tableau */
 const secFiles=s=>s.files.concat(...s.items.flatMap(it=>[it.files||[]].concat((it.subs||[]).map(u=>u.files||[]))),...(s.rows||[]).map(r=>r.files||[]));

@@ -134,6 +134,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #tplbtns .th svg{width:40px;height:40px;display:block}
 #tplbtns .nm{background:#dddbd6;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #tplbtns .nm{background:#3a3a3c}}:root[data-theme="dark"] #tplbtns .nm{background:#3a3a3c}
+.ref{margin:2px 0 4px;padding-left:12px;border-left:3px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.chips:empty{display:none}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--accink);border-radius:16px;padding:6px 6px 6px 12px;font-weight:600}.chip b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.25);cursor:pointer}
 .hback{flex:none;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:color-mix(in srgb,var(--mut) 22%,transparent)}
 .hback svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}

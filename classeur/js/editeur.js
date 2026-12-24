@@ -27,18 +27,29 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 window.addEventListener("pagehide",saveDraft);
 function selHtml(k,l){
   const v=E[k]||"",opts=(k==="nature"||k==="dossier"?[]:["Tous"]).concat(S.listes[k]);if(v&&!opts.includes(v))opts.push(v);
-  return `<label>${l}</label><div class="row"><select data-k="${k}" onchange="ein(this)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
+  return `<label>${l}</label><div class="row"><select data-k="${k}" onchange="ein(this)${k==="nature"||k==="dossier"?"":`;refReset('${k}')`}"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`;
 }
+/* Référence de l'équipement, propre à sa marque (facultatif) : aucune connue = une case à remplir ; sinon le menu des références de cette marque et « + » */
+function refHtml(k,l){if(!refOk(E,k))return "";const v=refOf(E,k),L=refList(k,eqVals(E,k)[0]),opts=v&&!L.includes(v)?L.concat(v):L,add=adding==="ref:"+k||!opts.length;
+  return `<div class="ref"><label>Référence ${esc(l.toLowerCase())} (facultatif)</label>${opts.length?`<div class="row"><select data-ref="${k}" onchange="refSet('${k}',this.value)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('ref:${k}')" aria-label="Ajouter une référence">+</button></div>`:""}${add?`<div class="row"${opts.length?' style="margin-top:6px"':""}><input data-newref="${k}" placeholder="Référence à ajouter" autocapitalize="characters" autocorrect="off" spellcheck="false" onchange="refNew(this)" onkeydown="if(event.key==='Enter')this.blur()"><button class="p">Ajouter</button></div>`:""}</div>`}
+function refSet(k,v){const R=Object.assign({},E.refs);if(v)R[k]=v;else delete R[k];if(Object.keys(R).length)E.refs=R;else delete E.refs}
+/* autre marque : l'ancienne référence ne va plus */
+function refReset(k){refSet(k,"");adding=null;edHtml()}
+/* enregistrée dès qu'on quitte la case (le bouton « Ajouter » fait quitter la case) */
+async function refNew(el){const k=el.dataset.newref,v=el.value.trim();if(!v||el.dataset.ok||!E)return;el.dataset.ok="1";
+  const m=eqVals(E,k)[0],sq=x=>norm(x).replace(/\s+/g,""),old=refList(k,m).find(x=>sq(x)===sq(v));/* « s12r » = « S12R » : pas de doublon */
+  if(!old)refAdd(k,m,v);refSet(k,old||v);adding=null;edHtml();toast("Référence ajoutée.");
+  if(!old)try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){/* la référence reste dans la fiche ; la liste sera refaite au prochain chargement */}}
 /* Automate à plusieurs valeurs (ex. APM 802, APM 202 ; seulement l'automate, choix de Gio) : une pastille par valeur (× pour l'enlever), un menu pour en ajouter une, « + » pour une nouvelle */
 function eqHtml(k,l){const V=eqVals(E,k),opts=["Tous"].concat(S.listes[k]).filter(o=>!V.includes(o));
   return `<label>${l}</label><div class="chips">${V.map((v,n)=>`<span class="chip">${esc(v)}<b onclick="eqDel('${k}',${n})" aria-label="Enlever">×</b></span>`).join("")}</div><div class="row"><select data-k="${k}" onchange="eqAdd('${k}',this.value)"><option value="">${V.length?"+ Ajouter un autre":"—"}</option>${opts.map(o=>`<option>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('${k}')" aria-label="Ajouter à la liste">+</button></div>${adding===k?`<div class="row" style="margin-top:6px"><input id="newv" placeholder="${l} à ajouter" onkeydown="if(event.key==='Enter')addList('${k}')"><button class="p" onclick="addList('${k}')">Ajouter</button></div>`:""}`}
 function eqAdd(k,v){if(!v)return;const V=eqVals(E,k);if(!V.includes(v))V.push(v);E[k]=V.join(", ");edHtml()}
 function eqDel(k,n){const V=eqVals(E,k);V.splice(n,1);E[k]=V.join(", ");edHtml()}
-function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$(k==="__eq"?"#neweq":"#newv");if(e)e.focus()},50)}
+function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$(k==="__eq"?"#neweq":k.startsWith("ref:")?`[data-newref="${k.slice(4)}"]`:"#newv");if(e)e.focus()},50)}
 /* Un seul menu pour les équipements (Gio 24/12 : trop de menus vides) : la fiche ne montre que ceux qui sont remplis ou choisis ici ;
    dernier choix = créer un nouvel équipement. Un équipement laissé vide disparaît à la prochaine ouverture. */
 function eqsHtml(){const on=([k])=>eqOn.has(k)||eqVals(E,k).length;
-  return `<div class="eqs">${EQUIP.filter(on).map(([k,l])=>k==="automate"&&E.simple?eqHtml(k,l):selHtml(k,l)).join("")}
+  return `<div class="eqs">${EQUIP.filter(on).map(([k,l])=>k==="automate"&&E.simple?eqHtml(k,l):selHtml(k,l)+refHtml(k,l)).join("")}
   <label>Équipement</label><select id="eqpick" onchange="eqPick(this.value)"><option value="">+ Ajouter un équipement</option>${EQUIP.filter(x=>!on(x)).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}<option value="__eq">Nouvel équipement…</option></select>
   ${adding==="__eq"?`<div class="row" style="margin-top:6px"><input id="neweq" placeholder="Ex : Inverseur, Disjoncteur…" onkeydown="if(event.key==='Enter')eqNewOk()"><button class="p" onclick="eqNewOk()">Ajouter</button></div>`:""}</div>`}
 /* aucun modèle connu pour cet équipement : la case pour écrire le premier s'ouvre tout de suite */
@@ -51,10 +62,10 @@ async function eqNewOk(){const l=($("#neweq").value||"").trim();if(!l)return;
   try{await DB.put("meta",{k:"listes",v:S.listes});toast("« "+l+" » ajouté.")}catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}eqPick(k)}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
-  if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
+  if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k)){E[k]="Tous";refSet(k,"")}
   else{
     const sq=x=>norm(x).replace(/\s+/g,""),f=S.listes[k].find(x=>sq(x)===sq(v));/* « APM802 » = « APM 802 » : pas de dossier en double */
-    const put=x=>{if(k==="automate"&&E.simple){const V=eqVals(E,k);if(!V.includes(x))V.push(x);E[k]=V.join(", ")}else E[k]=x};/* automate : ajouté aux autres */
+    const put=x=>{if(k==="automate"&&E.simple){const V=eqVals(E,k);if(!V.includes(x))V.push(x);E[k]=V.join(", ")}else{if(E[k]!==x)refSet(k,"");E[k]=x}};/* automate : ajouté aux autres */
     if(f)put(f);
     else{S.listes[k].push(v);if(k!=="nature")S.listes[k].sort((a,b)=>a.localeCompare(b,"fr"));put(v);try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){/* la valeur reste dans la fiche ; la liste sera refaite au prochain chargement */}}
   }

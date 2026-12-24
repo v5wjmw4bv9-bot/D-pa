@@ -83,7 +83,7 @@ function prefill(E){const k=S.client;if(!k||k===ALLC)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
 /* Procédure ou procédure de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
-async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!eqVals(E,S.eq[0]).length)E[S.eq[0]]=S.eq[1]/* créée dans le dossier « APM 802 » : automate déjà rempli */}
+async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!eqVals(E,S.eq[0]).length){E[S.eq[0]]=S.eq[1];if(S.eq[2])E.refs={[S.eq[0]]:S.eq[2]}}/* créée dans le dossier « APM 802 » : automate déjà rempli */}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
 async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.v)return;

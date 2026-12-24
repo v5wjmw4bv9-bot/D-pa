@@ -236,6 +236,24 @@ const eq1 = await pg.evaluate(() => { const seen = () => [...document.querySelec
 ok(eq1.vide === "" && eq1.menu === ",automate,generatrice,moteur,regulateur,__eq" && eq1.rempli === "automate,generatrice" && eq1.reste === ",moteur,regulateur,__eq" && eq1.choisi === "automate,generatrice,moteur" && !eq1.saisie && eq1.saisieVide && eq1.garde,
   "un seul menu pour ajouter un équipement (" + JSON.stringify(eq1) + ")");
 
+// Référence sous la marque (ex. Moteur → Mitsubishi → S12R) : case dans la fiche, sous-dossier, PDF, recherche, liste gardée ; effacée si la marque change
+const rf = await pg.evaluate(async () => { const r = {}, M = S.listes.moteur, R0 = S.listes.refs, L0 = await DB.get("meta", "listes");
+  S.listes.moteur = ["Marque A", "Marque B"]; S.listes.refs = {}; E = modelOf("procedure"); E.titre = "Fiche réf"; edOpen(); eqPick("moteur");
+  const mk = v => { const s = document.querySelector('#edbody select[data-k="moteur"]'); s.value = v; s.onchange() }, inp = () => document.querySelector('#edbody [data-newref="moteur"]');
+  r.avant = !inp(); mk("Marque A"); r.saisie = !!inp(); inp().value = "S12R"; await refNew(inp());
+  r.fiche = E.refs && E.refs.moteur === "S12R" && document.querySelector('#edbody select[data-ref="moteur"]').value === "S12R";
+  mk("Marque B"); r.efface = !E.refs && !!inp() && !document.querySelector('#edbody select[data-ref="moteur"]'); mk("Tous"); r.tous = !inp(); mk("Marque A");
+  showAdd("ref:moteur"); inp().value = "s 12r"; await refNew(inp()); r.doublon = E.refs.moteur === "S12R" && refList("moteur", "Marque A").length === 1;
+  const f = E, g = modelOf("procedure"); g.titre = "Sans réf"; g.moteur = "Marque A"; edOn = false; closeOv("ed"); S.fiches.push(f, g); S.q = ""; openAuto(0); openEq("moteur", "Marque A");
+  const T = () => document.getElementById("list").textContent; r.dossier = !!document.querySelector('#list [data-er="S12R"]') && T().includes("Sans réf") && !T().includes("Fiche réf");
+  document.querySelector('#list [data-er="S12R"]').click(); r.dedans = T().includes("Fiche réf") && !T().includes("Sans réf");
+  E = modelOf("procedure"); await orgPrep("procedure"); r.neuve = E.moteur === "Marque A" && E.refs.moteur === "S12R"; E = null;
+  document.getElementById("hback").click(); r.retour = S.eq[1] === "Marque A" && !S.eq[2];
+  PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.some(t => t.includes("Moteur : Marque A S12R")); r.cherche = match(f, ["s12r"]) && !match(g, ["s12r"]);
+  S.fiches = S.fiches.filter(x => x !== f && x !== g); await load(); r.garde = refList("moteur", "Marque A").join() === "S12R";
+  if (L0) await DB.put("meta", L0); else await DB.del("meta", "listes"); S.listes.moteur = M; S.listes.refs = R0; await load(); openAuto(null); return r });
+ok(Object.values(rf).every(Boolean), "référence sous la marque (" + JSON.stringify(rf) + ")");
+
 // Place de chaque photo : à droite (8 cm) ou grande en dessous (pleine largeur)
 const plc = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
   const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
