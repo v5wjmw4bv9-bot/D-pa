@@ -119,18 +119,38 @@ async function dl(name,data){
   try{saveFile(file);return true}
   catch(e){toast("Échec du téléchargement.");return false}
 }
-/* Export : un PDF de chaque fiche, rangé comme dans le classeur (PDF/Clients/<client>/, PDF/<dossier>/, PDF/Autres fiches/) */
+/* Export : un PDF de chaque fiche, rangé dans les mêmes dossiers que sur le site (demandé par Gio 24/12) :
+   PDF/Clients/<client>/, PDF/Procédures/<équipement>/<marque ou modèle>/<référence>/, PDF/Dépannage/…, PDF/<dossier personnel>/, PDF/À finir/<type>/.
+   Une fiche visible dans plusieurs dossiers est copiée dans chacun ; une fiche « Tous » est une seule fois, directement dans le dossier de l'équipement.
+   Les noms ne changent pas d'un export à l'autre (ni date, ni ordre de modification) : Gio dézippe par-dessus l'ancien dossier. */
 let CAP=null;
-const safeDir=t=>String(t||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,60)||"Sans nom";
+const safeDir=t=>String(t||"").replace(/[\\/:*?"<>|]+/g,"-").replace(/^[\s.]+|[\s.]+$/g,"").slice(0,60).trim()||"Sans nom";
+const fichesStables=()=>S.fiches.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)||(a.id<b.id?-1:a.id>b.id?1:0));
+/* un seul nom de dossier par client, même si le nom est écrit de deux façons (majuscules, accents) : celui de sa plus ancienne fiche */
+const clientDir=k=>{const f=fichesStables().find(x=>norm(clientOf(x))===k);return safeDir(capName(f?clientOf(f):k))};
+/* chemin d'un dossier du classeur, avec les dossiers qui le contiennent */
+const keyPath=k=>{const P=[];let n=0;while(k&&n++<50){P.unshift(safeDir(keyName(k)));k=par(k)}return P.join("/")};
+/* Dossiers où la fiche est visible sur le site (mêmes règles que renderList) */
+function ficheDirs(f){
+  const c=clientOf(f),a=autoOf(f),out=[];
+  if(f.afinir)return [keyPath("f")+"/"+(a?safeDir(a[2]):c?"Client - "+clientDir(norm(c)):"Autres fiches")];
+  if(c)out.push(keyPath("c")+"/"+clientDir(norm(c)));
+  if(f.dossier&&S.listes.dossier.includes(f.dossier))out.push(keyPath("d:"+f.dossier));
+  if(a&&!inSub(f,"a:"+a[0])){
+    const top=keyPath("a:"+a[0]),n=out.length;
+    EQUIP.forEach(([k])=>{const V=eqVals(f,k),d=top+"/"+safeDir(eqLbl(k)),r=refOf(f,k);
+      if(V.includes("Tous"))out.push(d);else V.forEach(v=>out.push(d+"/"+safeDir(v)+(r?"/"+safeDir(r):"")))});
+    if(out.length===n)out.push(top);
+  }
+  if(!out.length)out.push("Autres fiches");
+  return out.filter((d,i)=>out.findIndex(x=>x.toLowerCase()===d.toLowerCase())===i);
+}
 async function allPdfs(){
   const out=[],used=new Set();
-  for(const f of S.fiches){
+  for(const f of fichesStables()){
     const b=await pdfBlob(f);if(!b)continue;
-    const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f),dirs=[];
-    const c=clientOf(f);if(c)dirs.push("PDF/Clients/"+safeDir(capName(c)));
-    if(f.dossier&&S.listes.dossier.includes(f.dossier))dirs.push("PDF/"+safeDir(f.dossier));
-    if(!dirs.length)dirs.push("PDF/Autres fiches");
-    for(const dr of dirs){let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
+    const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f);
+    for(const x of ficheDirs(f)){const dr="PDF/"+x;let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
   }
   return out;
 }
@@ -144,8 +164,9 @@ async function exportAll(){
     if(window.jspdf){toast("Préparation des PDF…");for(const x of await allPdfs())zf.push(x)}
     else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
     /* photos allégées de chaque client : PDF/Clients/<client>/Photos/<dossier photos>/ et …/Photos/Fiches/<fiche>/ */
-    {const C={};S.fiches.forEach(f=>{const c=clientOf(f);if(c)(C[norm(c)]=C[norm(c)]||{nom:capName(c),L:[]}).L.push(f)});
-      for(const k in C)for(const x of await clientPhotoEntries(k,C[k].L,"PDF/Clients/"+safeDir(C[k].nom)+"/Photos/"))zf.push(x)}
+    {const C={};phKeys().forEach(k=>C[k]=[]);/* client dont il ne reste que les photos : gardé aussi */
+      fichesStables().forEach(f=>{const c=clientOf(f);if(c)(C[norm(c)]=C[norm(c)]||[]).push(f)});
+      for(const k in C)for(const x of await clientPhotoEntries(k,C[k],"PDF/"+keyPath("c")+"/"+clientDir(k)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
     await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : « Sauvegarde » reste orange */

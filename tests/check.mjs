@@ -606,6 +606,29 @@ await pg.evaluate(async () => { await setDirty(true) });
 await pg.reload(); await wait(800);
 const sv = await pg.evaluate(async () => { const due = () => document.getElementById("svb").classList.contains("due"), a = due(), d0 = dl; window.dl = async () => false; await exportAll(); await new Promise(z => setTimeout(z, 100)); const b = due(); window.dl = async () => true; await exportAll(); await new Promise(z => setTimeout(z, 100)); window.dl = d0; return [a, b, due()].join() });
 ok(sv === "true,true,false", "Sauvegarde en orange après rechargement et export annulé, normal après l'export (" + sv + ")");
+// Export rangé comme le site (24/12) : mêmes dossiers, noms stables d'un export à l'autre, ZIP réimportable
+const xr = await pg.evaluate(async () => {
+  const enc = new TextEncoder(), d0 = dl, avant = S.fiches.map(f => JSON.stringify(f)).sort().join();
+  const imp = async b => { await importFile({ target: { files: [new File([b], "s.zip")], value: "" } }); await impGo() };
+  const keep = zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ fiches: S.fiches, listes: S.listes })) }]);
+  const F = (id, titre, o, client) => ({ id, titre, createdAt: +id.slice(1), updatedAt: +id.slice(1), sections: client ? [{ id: "s" + id, type: "texte", form: "x", titre: "", data: { client } }] : [], ...o });
+  const P = { categorie: "Procédures" }, D = { categorie: "Dépannage" };
+  const fiches = [F("x1", "Deux automates", { ...P, automate: "APM 802, APM 202" }), F("x2", "Vidange", { ...P, moteur: "Mitsubishi", refs: { moteur: "S12R" } }), F("x3", "Pour tous", { ...P, automate: "Tous" }),
+    F("x4", "Sans rien", P), F("x5", "Panne", { ...D, regulateur: "D550" }), F("x6", "Panne", { ...D, regulateur: "D550" }), F("x7", "Rapport", {}, "hôpital A/B"), F("x8", "Rapport bis", {}, "Hopital a/b"),
+    F("x9", "Brouillon", { ...P, automate: "APM 802", afinir: true }), F("x10", "Rapport ter", { afinir: true }, "Hôpital A/B"), F("x11", "Divers", {}), F("x12", "Rangée", { ...P, moteur: "Volvo", dossier: "Sous" })];
+  await imp(zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ fiches, listes: { dossier: ["Sous", "Dessus"], parent: { "d:Sous": "d:Dessus", "d:Dessus": "a:Procédures" }, photos: { "client photo": [{ n: "Armoire", ids: ["ph1"] }] } }, manifest: [{ id: "ph1", type: "image/jpeg", path: "fichiers/ph1.jpg" }] })) }, { n: "fichiers/ph1.jpg", d: new Uint8Array([1, 2, 3]) }]));
+  let z = null; window.dl = async (n, b) => { if (CAP) return d0(n, b); z = b; return true }; /* les PDF passent aussi par dl */
+  const run = async () => { await exportAll(); return Object.keys(unzip(new Uint8Array(await z.arrayBuffer()))).filter(n => n.startsWith("PDF/")).map(n => n.slice(4)).sort() };
+  const a = await run(); S.fiches.reverse(); const b = await run();
+  await imp(z); const re = S.fiches.length + "," + phIds().length + "," + !!(await DB.get("fichiers", "ph1")); window.dl = d0;
+  await imp(keep); return { a, stable: a.join() === b.join(), re, remis: avant === S.fiches.map(f => JSON.stringify(f)).sort().join() };
+});
+const xw = ["Autres fiches/divers.pdf", "Clients/Client photo/Photos/Armoire/photo 1.jpg", "Clients/Hôpital A-B/rapport bis.pdf", "Clients/Hôpital A-B/rapport.pdf",
+  "Dépannage/Régulateur de tension/D550/panne (2).pdf", "Dépannage/Régulateur de tension/D550/panne.pdf", "Procédures/Automate/APM 202/deux automates.pdf", "Procédures/Automate/APM 802/deux automates.pdf",
+  "Procédures/Automate/pour tous.pdf", "Procédures/Dessus/Sous/rangée.pdf", "Procédures/Moteur/Mitsubishi/S12R/vidange.pdf", "Procédures/sans rien.pdf", "À finir/Client - Hôpital A-B/rapport ter.pdf", "À finir/Procédures/brouillon.pdf"].sort();
+ok(xr.a.join() === xw.join(), "export : PDF rangés dans les mêmes dossiers que le site" + (xr.a.join() === xw.join() ? "" : "\n" + xr.a.join("\n")));
+ok(xr.stable, "export : mêmes noms de dossiers et de fichiers d'un export à l'autre");
+ok(xr.re === "12,1,true" && xr.remis, "export : le ZIP rangé se réimporte (fiches et photos) (" + xr.re + ")");
 
 // Feuille de présence : menu Fonction (choix dans la liste ou « Autre » en texte libre)
 const fo = await pg.evaluate(() => { E = modelOf("presence"); const i = E.sections.findIndex(s => s.form === "stag"); E.sections[i].rows = [{}, { fonc: "Chef d'équipe" }]; edHtml();
