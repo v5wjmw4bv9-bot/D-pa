@@ -44,7 +44,7 @@ const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
   if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
   if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
   if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,getCurrentPageInfo:()=>({pageNumber:1})};
-  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
+  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text"){(window.__txt=window.__txt||[]).push(String(a[0]));(window.__ty=window.__ty||[]).push([String(a[0]),a[2]])}return self}}});return self}};`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage();
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
@@ -293,6 +293,14 @@ const suite = await pg.evaluate(async () => { const cv = document.createElement(
   const h = document.createElement("div"); h.innerHTML = phsHtml(0, "0", E.sections[0].items[0].files); const ui = h.querySelectorAll(".sph").length === 1 && h.querySelectorAll(".sph img").length === 2 && !!h.querySelector(".phplus") && !h.querySelector(".seg");
   const n0 = await annN0(0, 1, "0");
   PREF = E; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; E = null; const t = window.__txt; return { ui, n0, n4: t.includes("4") && t.includes("Tension") } });
+// légende : même espace entre les lignes que le texte de l'étape, en procédure et en dépannage (Gio 24/12)
+for (const k of ["procedure", "depannage"]) {
+  const lg = await pg.evaluate(async k => { const cv = document.createElement("canvas"); cv.width = 800; cv.height = 600; const id = uid();
+    await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob: await new Promise(r => cv.toBlob(r, "image/jpeg")) });
+    const f = modelOf(k); f.simple = true; f.titre = "Légende"; f.sections[0].items = [{ t: "ligne A\nligne B", files: [{ fid: id, rid: id, lg: "num", shapes: [{ t: "r", x: 200, y: 150, rx: 80, ry: 40, c: "Rotor" }, { t: "e", x: 500, y: 400, rx: 60, ry: 60, c: "Stator" }] }] }];
+    PREF = f; window.__ty = []; CAP = []; await toPdf(); CAP = null; PREF = null; const y = t => (window.__ty.find(l => l[0] === t) || [])[1]; return [y("ligne B") - y("ligne A"), y("Stator") - y("Rotor")] }, k);
+  ok(lg[0] > 0 && Math.abs(lg[0] - lg[1]) < .01, "légende des numéros : même espace entre les lignes que le texte, " + k + " (" + lg.map(v => (+v).toFixed(2)).join(" / ") + ")");
+}
 ok(suite.ui && suite.n0 === 2 && suite.n4, "photos ajoutées avec « + » : en rangée, numéros à la suite d'une photo à l'autre (" + JSON.stringify(suite) + ")");
 ok(annc > 50, "Annoter (fiche simple) : mêmes couleurs que le PDF (" + annc + " points bleus)");
 ok(grp.one === 1 && grp.inv === 1 && !grp.two, "plusieurs flèches qui partent du même point, ou dont les pointes se rejoignent : un seul numéro (" + JSON.stringify(grp) + ")");

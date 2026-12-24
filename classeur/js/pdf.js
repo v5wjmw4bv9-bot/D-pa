@@ -384,6 +384,8 @@ async function toPdf(){
     await stxt(lab,sz,t,pr,gap);await picRow(FC);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
   const PRC=new Map(),LGS=new Set();
+  /* rond de couleur avec son numéro, à la hauteur d'une ligne de texte (cx = centre, b = bas des lettres) : assez petit pour garder le même espace entre les lignes que le reste du texte (Gio 24/12) */
+  const rond=(n,cx,b)=>{doc.setFillColor(...nrgb(n));doc.circle(cx,b-1.4,1.9,"F");doc.setFont("helvetica","bold");doc.setFontSize(7.5);doc.setTextColor(255,255,255);doc.text(String(n),cx,b-.45,{align:"center"});doc.setTextColor(0,0,0)};
   /* photos « côte à côte » : 3 par ligne sur toute la largeur, dans l'ordre ; la 4e passe à la ligne dessous ; une ligne ne se coupe pas entre deux pages */
   const picRow=async L=>{let off=0;for(let i=0;i<L.length;i+=3){const R=L.slice(i,i+3);let hm=0;
     for(const x of R){const P=await prep(Object.assign({},x,{n0:off}),[PRW,60]);if(!P)continue;PRC.set(x,P);off+=P.nums.length;/* numéros à la suite d'une photo à l'autre */const k=Math.min(PRW/P.m.w,60/P.m.h);
@@ -393,14 +395,14 @@ async function toPdf(){
   /* textes d'une photo : C = texte au-dessus, NL = légendes dessous (nh = leur hauteur) */
   const picT=(x,P,W)=>{const cap=String(x.cap||"").trim();doc.setFont("helvetica","bold");doc.setFontSize(9.5);const C=cap?doc.splitTextToSize(cap.replace(/’/g,"'"),W):[];doc.setFont("helvetica","normal");
     doc.setFontSize(11);const NL=(annMode(x)==="seul"||LGS.has(x)?[]:P.nums.filter(p=>String(p.s).trim())).map(p=>Object.assign(p,{T:doc.splitTextToSize(String(p.s).replace(/’/g,"'"),W-7)}));
-    return {C,NL,nh:NL.reduce((a,p)=>a+p.T.length*4.73+1.2,0)}};
+    return {C,NL,nh:NL.reduce((a,p)=>a+p.T.length*4.73,0)}};
   const picR=async(x,W=PCW,MH=60,left=0,X0=null,keep=0)=>{const P=PRC.get(x)||await prep(x,[W,MH]);/* numéros sur la photo, commentaires dessous, même taille que le texte de l'étape, en rouge (choix de Gio 21/12, droite et grande) */if(!P)return;if(left)y+=2;const {d,m}=P,k=Math.min(W/m.w,MH/m.h),w=m.w*k,h=m.h*k,X=X0!=null?X0:left?M:M+TW-w,{C,NL,nh}=picT(x,P,W);
     if(!keep&&y+C.length*4.2+h+(nh?nh+3:0)>PB)nextP();
     if(C.length){doc.setFont("helvetica","bold");doc.setFontSize(9.5);doc.setTextColor(0,0,0);const XC=X0!=null||left?X:Math.min(X,M+TW-Math.max(...C.map(l=>doc.getTextWidth(l))));/* photo en hauteur, plus étroite que son texte : le texte ne sort pas de la page */C.forEach(l=>{y+=4.2;doc.text(l,XC,y)});y+=1.2}
     doc.addImage(d,"JPEG",X,y,w,h);y+=h;
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
-    if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
-      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
+    if(NL.length){y+=3;NL.forEach(p=>{rond(p.n,X+1.9,y+3.8);
+      doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);p.T.forEach((ln,n)=>doc.text(ln,X+5.5,y+3.8+n*4.73));y+=p.T.length*4.73});doc.setTextColor(0,0,0)}
     y+=5};
   const stxt=async(lab,sz,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
@@ -416,9 +418,8 @@ async function toPdf(){
     for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
       const nm=L.match(/^\u0001(\d+)\u0001(.*)$/)||NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);/* \u0001 : ligne de légende d'une photo « Numéros + légende » */
-      if(nm&&(L[0]==="\u0001"||+nm[1]<=NUMT)){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
-        doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y0+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y0+lh-.45,{align:"center"});doc.setTextColor(0,0,0);
-        rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+6.5,CW-6.5,false);y+=1.2;continue}
+      if(nm&&(L[0]==="\u0001"||+nm[1]<=NUMT)){const lh=11*.43;need(lh+.6);rond(nm[1],M+1.9,y+lh);
+        rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+5.5,CW-5.5,false);continue}
       if(!/^\s*(si\b|s'ils?\b)/i.test(L)){if(NUMT&&/\(\d{1,2}\)/.test(L))rich(L.trim().split(/\s+/).map(w=>[w,0,[0,0,0]]),M,CW,false);else para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
       const C=red?ROUGE:[0,0,0],tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,C]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0,[0,0,0]]));
@@ -432,7 +433,7 @@ async function toPdf(){
     lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
       /* mots qui se suivent avec le même style : écrits d'un coup (espaces réguliers) */
       const G=[];l.forEach(k=>{const p=G[G.length-1];if(!k[3]&&p&&!p[3]&&p[1]===k[1]&&String(p[2])===String(k[2]))p[0]+=" "+k[0];else G.push(k.slice())});
-      G.forEach(k=>{if(k[3]==="n"){doc.setFillColor(...nrgb(k[0]));doc.circle(x+2.8,y-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(k[0],x+2.8,y-.45,{align:"center"});
+      G.forEach(k=>{if(k[3]==="n"){rond(k[0],x+2.5,y);
           if(k[4]){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);doc.text(k[4],x+5.2,y)}x+=ww(k)+(k[4]?.2:0)+sp;return}
         doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));

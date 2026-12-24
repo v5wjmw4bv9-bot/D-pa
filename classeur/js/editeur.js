@@ -396,7 +396,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
         /* chaque zone entourée a son numéro (légende en bas de la photo) ou son nom écrit à côté (choix de Gio 21/12 : « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs, ou au choix).
            Le numéro ou le nom se met à côté de la zone (droite, dessous, gauche ou dessus, là où il y a la place), relié par une petite flèche : il ne cache pas la zone */
                 {/* photo imprimée petite (en hauteur, côte à côte) : ronds plus petits, dans la même proportion que sur une photo large ; jamais moins de 1,4 mm (lisible) (Gio 22/12) */
-          const fn=Math.max(1.75/mm,Math.min(2.75/mm,.04*Math.sqrt(W0*H0))),fs=fn,r=fn*.8,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(+x.n0||0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0))/* n0 : photos côte à côte, les numéros continuent après ceux des photos d'avant */,P=[],nom=annMode(x)==="nom",lf=3.9/mm*fn/(2.75/mm);/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
+          const fn=Math.max(1.75/mm,Math.min(2.75/mm,.04*Math.sqrt(W0*H0))),fs=fn,r=Math.max(1.4/mm,fn*.69)/* même rond que dans le texte (1,9 mm), Gio 24/12 */,cl=(v,a,b)=>Math.max(a,Math.min(v,b)),n0=Math.max(+x.n0||0,...sh.filter(q=>q.t==="n").map(q=>+q.n||0))/* n0 : photos côte à côte, les numéros continuent après ceux des photos d'avant */,P=[],nom=annMode(x)==="nom",lf=3.9/mm*fn/(2.75/mm);/* numéros et noms à la taille de l'écriture normale (11), quelle que soit la photo (Gio 21/12) */
           ctx.font="bold "+lf+"px -apple-system,sans-serif";NM.lf=lf;
           /* les numéros ne se chevauchent pas, et ne se posent pas sur une autre zone entourée (Gio 21/12) */
           const ZB=sh.filter(q=>["r","e","c"].includes(q.t)).map(q=>{const X=q.t==="c"?q.r:q.rx||0,Y=q.t==="c"?q.r:q.ry||0;return {q,b:[q.x-X,q.y-Y,q.x+X,q.y+Y]}}),
@@ -426,7 +426,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
             const an=Math.atan2(o[3]-o[1],o[2]-o[0]),k=nom?0:r*1.1,A={t:"a",x1:o[0]+Math.cos(an)*k,y1:o[1]+Math.sin(an)*k,x2:o[2],y2:o[3]};
             if(nom){const b=box(o);NM.push({s:q.c,x:b[0],y:b[3]-lf*.25,a:A})}else P.push({x:o[0],y:o[1],s:q.c,a:A,q})}});
           const COL=new Map(),oo=p=>p.q&&p.q.o!=null?p.q.o:1e9;P.sort((p,q)=>oo(p)-oo(q)||p.y-q.y||p.x-q.x)/* numéros dans l'ordre où Gio les a tracés (o) ; anciens dessins sans ordre : de haut en bas */.forEach((p,k)=>{p.n=n0+k+1;p.col=ncol(p.n);if(p.q)COL.set(p.q,p.col);if(p.a)p.a.col=p.col;p.x=cl(p.x,r+2,W0-r-2);p.y=cl(p.y,r+2,H0-r-2)});FOL.forEach((l,f)=>{if(COL.has(l))COL.set(f,COL.get(l))});
-          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:fn/Math.round(W0/22)})));nums=P}
+          sh=sh.filter(q=>!(q.t==="t"&&q.s&&!nom)).map(q=>{if(!q.c&&!COL.has(q))return q;const o=Object.assign({},q);delete o.c;if(COL.has(q))o.col=COL.get(q);return o}).concat(P.concat(NM).filter(p=>p.a).map(p=>p.a),P.map(p=>({t:"n",x:p.x,y:p.y,n:p.n,col:p.col,z:r/.8/Math.round(W0/22)})));nums=P}
         drawShapes(ctx,sh,W0,false,.35/mm*Math.max(.7,Math.min(1,.04*Math.sqrt(W0*H0)*mm/2.75)))/* traits plus fins aussi sur une photo imprimée petite */;
         ctx.font="bold "+(NM.lf||0)+"px -apple-system,sans-serif";ctx.textBaseline="alphabetic";NM.forEach(t=>{ctx.lineWidth=NM.lf/5;ctx.strokeStyle="#fff";ctx.strokeText(t.s,t.x,t.y);ctx.fillStyle="#ef4444";ctx.fillText(t.s,t.x,t.y)});
   return nums}
@@ -438,7 +438,7 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
 const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(PTW/W,120/H):ph.pl==="c"?Math.min(PRW/W,60/H):Math.min(PCW/W,60/H);
 function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl,n0:A?A.n0:0},W,H,mm);
-  if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i,col:p.col}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
+  if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:1.9/mm,i:p.q._i,col:p.col}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
 /* toucher un numéro de la photo : écrire ou changer sa légende */
 function annNumHit(p){if(!A||!A.N)return null;const cv=$("#cv"),tol=Math.max(cv.width/30,...A.N.map(n=>n.r*1.6));let b=null,bd=1e18;A.N.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<tol&&d<bd){bd=d;b=n}});return b}
 function annNumAt(p){const b=annNumHit(p);return b?A.shapes[b.i]:null}
