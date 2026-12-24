@@ -1,7 +1,8 @@
 /* ---------- 6. ÉDITEUR : rubriques libres ---------- */
 let adding=null;
+let eqOn=new Set();/* équipements affichés dans la fiche ouverte (choisis dans le menu, même encore vides) */
 let E0="";
-function edOpen(fromDraft){adding=null;edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
+function edOpen(fromDraft){adding=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
@@ -34,12 +35,20 @@ function eqHtml(k,l){const V=eqVals(E,k),opts=["Tous"].concat(S.listes[k]).filte
 function eqAdd(k,v){if(!v)return;const V=eqVals(E,k);if(!V.includes(v))V.push(v);E[k]=V.join(", ");edHtml()}
 function eqDel(k,n){const V=eqVals(E,k);V.splice(n,1);E[k]=V.join(", ");edHtml()}
 function showAdd(k){adding=adding===k?null:k;edHtml();if(adding)setTimeout(()=>{const e=$(k==="__eq"?"#neweq":"#newv");if(e)e.focus()},50)}
+/* Un seul menu pour les équipements (Gio 24/12 : trop de menus vides) : la fiche ne montre que ceux qui sont remplis ou choisis ici ;
+   dernier choix = créer un nouvel équipement. Un équipement laissé vide disparaît à la prochaine ouverture. */
+function eqsHtml(){const on=([k])=>eqOn.has(k)||eqVals(E,k).length;
+  return `<div class="eqs">${EQUIP.filter(on).map(([k,l])=>k==="automate"&&E.simple?eqHtml(k,l):selHtml(k,l)).join("")}
+  <label>Équipement</label><select id="eqpick" onchange="eqPick(this.value)"><option value="">+ Ajouter un équipement</option>${EQUIP.filter(x=>!on(x)).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join("")}<option value="__eq">Nouvel équipement…</option></select>
+  ${adding==="__eq"?`<div class="row" style="margin-top:6px"><input id="neweq" placeholder="Ex : Inverseur, Disjoncteur…" onkeydown="if(event.key==='Enter')eqNewOk()"><button class="p" onclick="eqNewOk()">Ajouter</button></div>`:""}</div>`}
+/* aucun modèle connu pour cet équipement : la case pour écrire le premier s'ouvre tout de suite */
+function eqPick(k){if(!k)return;adding=null;if(k!=="__eq"){eqOn.add(k);if(S.listes[k].length){edHtml();return}}showAdd(k)}
 /* Nouveau type d'équipement ajouté par Gio (ex. Inverseur) : même menu, même dossier automatique que Génératrice ou Moteur ; gardé dans S.listes.eqx */
 async function eqNewOk(){const l=($("#neweq").value||"").trim();if(!l)return;
-  if(EQUIP.some(x=>norm(x[1])===norm(l))){toast("« "+l+" » existe déjà.");return}
+  const old=EQUIP.find(x=>norm(x[1])===norm(l));if(old){eqPick(old[0]);return}/* existe déjà : on l'affiche */
   const b="x_"+(norm(l).replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")||"eq");let k=b,n=2;while(EQUIP.some(x=>x[0]===k))k=b+"_"+n++;
-  S.listes.eqx=(S.listes.eqx||[]).concat([[k,l]]);EQUIP.push([k,l]);S.listes[k]=[];adding=null;
-  try{await DB.put("meta",{k:"listes",v:S.listes});toast("« "+l+" » ajouté.")}catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}edHtml()}
+  S.listes.eqx=(S.listes.eqx||[]).concat([[k,l]]);EQUIP.push([k,l]);S.listes[k]=[];
+  try{await DB.put("meta",{k:"listes",v:S.listes});toast("« "+l+" » ajouté.")}catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}eqPick(k)}
 async function addList(k){
   const v=($("#newv").value||"").trim();if(!v)return;
   if(norm(v)==="tous"&&EQUIP.some(x=>x[0]===k))E[k]="Tous";
@@ -140,8 +149,7 @@ function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.categorie==="Dépannage"&&String(E.defaut||"").trim()/* case retirée (Gio met le défaut dans le titre) : seulement les anciennes fiches qui en ont un */?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
-  <div class="eqs">${EQUIP.map(([k,l])=>k==="automate"?eqHtml(k,l):selHtml(k,l)).join("")}</div>
-  ${adding==="__eq"?`<div class="row" style="margin-top:6px"><input id="neweq" placeholder="Ex : Inverseur, Batterie, Disjoncteur…" onkeydown="if(event.key==='Enter')eqNewOk()"><button class="p" onclick="eqNewOk()">Ajouter</button></div>`:`<div class="acts"><button onclick="showAdd('__eq')">+ Autre équipement</button></div>`}
+  ${eqsHtml()}
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (« Procédure : X » à côté de l'étape dans le PDF) */}
@@ -206,7 +214,7 @@ function edHtml(){
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
   $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
   <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
-  ${E.noEquip?"":EQUIP.map(([k,l])=>selHtml(k,k==="automate"?"Modèle de l’automate":l)).join("")}
+  ${E.noEquip?"":eqsHtml()}
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
   <div class="acts"><button onclick="openOv('addsec')">+ Ajouter une rubrique</button></div>`;

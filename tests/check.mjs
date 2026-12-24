@@ -93,7 +93,7 @@ ok(tz.join(",") === "50,113,178", "tailles des photos dans le PDF : petit, grand
 
 // Équipements sous le titre (Automate, Génératrice, Moteur, Régulateur) : éditeur, PDF, recherche, anciennes fiches
 const eq = await pg.evaluate(async () => {
-  E = modelOf("procedure"); edHtml(); const ed = EQUIP.every(([k]) => !!document.querySelector(`#edbody select[data-k="${k}"]`)); E = null;
+  E = modelOf("procedure"); edHtml(); const ed = EQUIP.every(([k]) => { eqPick(k); return !!document.querySelector(`#edbody select[data-k="${k}"]`) }); E = null;
   const f = modelOf("procedure"); f.titre = "Test équipements"; Object.assign(f, { automate: "APM 802", generatrice: "LSA 46", moteur: "Volvo TAD", regulateur: "R450" });
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; const t = window.__txt.join("|");
   const pdf = ["Automate : APM 802", "Génératrice : LSA 46", "Moteur : Volvo TAD", "Régulateur : R450"].every(x => t.includes(x)) && !window.__txt.includes("Procédures");
@@ -217,14 +217,24 @@ const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.ti
 ok(!plk.e && plk.txt && plk.n === 1 && plk.id, "PDF : lien vers la procédure à côté de l'étape (" + JSON.stringify(plk) + ")");
 
 // Gio ajoute lui-même un type d'équipement (ex. Inverseur) : menu dans la fiche, dossier automatique dans Procédures, ligne du PDF, gardé après rechargement
-const eqx = await pg.evaluate(async () => { E = modelOf("procedure"); E.titre = "Fiche inverseur"; edHtml(); const b = [...document.querySelectorAll("#edbody button")].find(x => x.textContent.includes("Autre équipement"));
-  const r = { btn: !!b }; if (!b) return r; b.click(); document.getElementById("neweq").value = "Inverseur"; await eqNewOk();
+const eqx = await pg.evaluate(async () => { E = modelOf("procedure"); E.titre = "Fiche inverseur"; edHtml(); const b = document.getElementById("eqpick");
+  const r = { btn: !!b }; if (!b) return r; b.value = "__eq"; b.onchange(); document.getElementById("neweq").value = "Inverseur"; await eqNewOk();
   const k = (EQUIP.find(x => x[1] === "Inverseur") || [])[0]; r.k = k; r.sel = !!document.querySelector(`#edbody select[data-k="${k}"]`);
   E[k] = "ATS 40"; const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); r.fold = !!document.querySelector(`#list .fold[data-eqf="${k}"]`);
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.some(t => String(t).includes("Inverseur : ATS 40"));
   S.fiches = S.fiches.filter(x => x !== f); const n = EQUIP.length; await load(); r.kept = EQUIP.length === n && EQUIP.some(x => x[0] === k);
   S.listes.eqx = []; EQUIP.splice(4); await DB.put("meta", { k: "listes", v: S.listes }); openAuto(null); return r });
 ok(eqx.btn && eqx.sel && eqx.fold && eqx.pdf && eqx.kept, "équipement ajouté par l'utilisateur : menu, dossier, PDF, gardé (" + JSON.stringify(eqx) + ")");
+
+// Un seul menu pour les équipements : rien d'autre dans une fiche neuve, les équipements remplis restent visibles, choisir un équipement affiche son menu
+const eq1 = await pg.evaluate(() => { const seen = () => [...document.querySelectorAll("#edbody .eqs select[data-k]")].map(x => x.dataset.k).join(), opt = () => [...document.getElementById("eqpick").options].map(o => o.value).join();
+  const L = S.listes.moteur, r = {}; E = modelOf("procedure"); edOpen(); r.vide = seen(); r.menu = opt();
+  E = modelOf("procedure"); E.generatrice = "Tous"; E.automate = "APM 802, APM 202"; edOpen(); r.rempli = seen(); r.reste = opt();
+  S.listes.moteur = ["Volvo"]; let p = document.getElementById("eqpick"); p.value = "moteur"; p.onchange(); r.choisi = seen(); r.saisie = !!document.getElementById("newv");
+  S.listes.moteur = []; eqOn.delete("moteur"); edHtml(); p = document.getElementById("eqpick"); p.value = "moteur"; p.onchange(); r.saisieVide = !!document.getElementById("newv");
+  r.garde = E.generatrice === "Tous" && E.automate === "APM 802, APM 202"; S.listes.moteur = L; edCancel(); E = null; return r });
+ok(eq1.vide === "" && eq1.menu === ",automate,generatrice,moteur,regulateur,__eq" && eq1.rempli === "automate,generatrice" && eq1.reste === ",moteur,regulateur,__eq" && eq1.choisi === "automate,generatrice,moteur" && !eq1.saisie && eq1.saisieVide && eq1.garde,
+  "un seul menu pour ajouter un équipement (" + JSON.stringify(eq1) + ")");
 
 // Place de chaque photo : à droite (8 cm) ou grande en dessous (pleine largeur)
 const plc = await pg.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 1000; cv.height = 750; cv.getContext("2d").fillRect(0, 0, 1000, 750);
