@@ -4,8 +4,12 @@ const req=r=>new Promise((ok,ko)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>ko
 function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-depannage",1);
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("fiches",{keyPath:"id"});d.createObjectStore("fichiers",{keyPath:"id"});d.createObjectStore("meta",{keyPath:"k"})};
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
-const st=(s,m)=>db.transaction(s,m).objectStore(s);
-const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear()),keys:s=>req(st(s,"readonly").getAllKeys())};
+/* L'iPhone coupe parfois l'accès au stockage quand la page est restée en arrière-plan : on le rouvre et on refait l'opération, sinon plus rien ne s'enregistre */
+const dbTry=async fn=>{try{return await fn()}catch(e){if(!db||!e||!["InvalidStateError","UnknownError"].includes(e.name))throw e;db=await openDb();return fn()}};
+const rd=(s,fn)=>dbTry(()=>req(fn(db.transaction(s,"readonly").objectStore(s))));
+/* écriture : terminée seulement quand le téléphone a vraiment tout enregistré (mémoire pleine = erreur, pas un faux « Fiche enregistrée ») */
+const wr=(s,fn)=>dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(s,"readwrite"),r=fn(t.objectStore(s));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ko(t.error||r.error||new Error("annulé"))}));
+const DB={all:s=>rd(s,o=>o.getAll()),get:(s,k)=>rd(s,o=>o.get(k)),put:(s,v)=>wr(s,o=>o.put(v)),del:(s,k)=>wr(s,o=>o.delete(k)),clr:s=>wr(s,o=>o.clear()),keys:s=>rd(s,o=>o.getAllKeys())};
 const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,dirty:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
 let E=null,PICK=0;
 const urls={};
@@ -61,12 +65,21 @@ const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`
 const secFiles=s=>s.files.concat(...s.items.flatMap(it=>[it.files||[]].concat((it.subs||[]).map(u=>u.files||[]))),...(s.rows||[]).map(r=>r.files||[]));
 /* Toutes les photos et documents utilisés quelque part (fiches, réserves, dossiers photos). Une photo peut servir à plusieurs fiches (« Dupliquer ») : on n'efface que ce qui n'est pas dans cette liste */
 const usedIds=L=>new Set(L.flatMap(f=>f.sections.flatMap(s=>secFiles(s).flatMap(x=>[x.fid,x.rid])).concat(resIds(f),srcIds(f))).concat(phIds()));
-async function cleanup(){
+/* Ménage : un fichier qui ne sert plus est d'abord noté (« orphelins »), et effacé seulement s'il ne sert toujours pas 2 jours après.
+   Une photo n'est ainsi jamais effacée sur un malentendu (ex. le classeur ouvert dans deux onglets). */
+async function cleanup(ms=2*864e5){
   const d=await DB.get("meta","draft"),dr=d&&fixFiche(d.v),used=usedIds(S.fiches.concat(dr?[dr]:[]));
-  for(const id of await DB.keys("fichiers"))if(!used.has(id))await DB.del("fichiers",id);
+  const m=await DB.get("meta","orphelins"),O=(m&&m.v)||{},N={},t=Date.now();
+  for(const id of await DB.keys("fichiers"))if(!used.has(id)){const t0=O[id]||t;if(t-t0>=ms)await DB.del("fichiers",id);else N[id]=t0}
+  if(JSON.stringify(N)!==JSON.stringify(O))await DB.put("meta",{k:"orphelins",v:N});
 }
 let CHGN=0;/* nombre de changements : ce qui est modifié pendant un export reste à exporter */
-async function setDirty(v){S.dirty=v;if(v)CHGN++;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
+let REV=null;/* marque du dernier changement : différente = un autre onglet a modifié le classeur */
+async function setDirty(v){S.dirty=v;if(v)CHGN++;REV=uid();try{await DB.put("meta",{k:"dirty",v,r:REV})}catch(e){}saveMark()}
+/* Retour sur la page : si le classeur a été modifié dans un autre onglet, on relit tout. Sinon cet onglet garderait d'anciennes listes et écraserait les nouvelles. */
+async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
+  try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if($("#home").style.display!=="none")renderHome()}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
 /* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
 function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&(S.fiches.length||phIds().length)))}
 
@@ -92,13 +105,16 @@ function zip(files){
 
 /* Contenu d'un ZIP : { nom: fonction qui lit ce fichier }. Seuls les fichiers demandés sont lus (une sauvegarde contient aussi tous les PDF, inutiles pour « Importer ») */
 async function unzip(f){
-  const rd=async(a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer()),z0=Math.max(0,f.size-65557),t=await rd(z0,f.size),tv=new DataView(t.buffer);let e=t.length-22;
+  const part=async(a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer()),z0=Math.max(0,f.size-65557),t=await part(z0,f.size),tv=new DataView(t.buffer);let e=t.length-22;
   while(e>=0&&tv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
-  const n=tv.getUint16(e+10,true),dec=new TextDecoder(),out={},p0=tv.getUint32(e+16,true),u8=await rd(p0,p0+tv.getUint32(e+12,true)),dv=new DataView(u8.buffer);let p=0;
+  const n=tv.getUint16(e+10,true),dec=new TextDecoder(),out={},p0=tv.getUint32(e+16,true),u8=await part(p0,p0+tv.getUint32(e+12,true)),dv=new DataView(u8.buffer);let p=0;
   for(let i=0;i<n;i++){
     const m=dv.getUint16(p+10,true),sz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
-    if(m!==0)throw 0;
-    out[dec.decode(u8.subarray(p+46,p+46+nl))]=async()=>{const h=new DataView((await rd(lo,lo+30)).buffer),s=lo+30+h.getUint16(26,true)+h.getUint16(28,true),d=await rd(s,s+sz);if(d.length!==sz)throw 0;return d};p+=46+nl+xl+cl;
+    /* ZIP refait par l'iPhone ou l'ordinateur (dézippé puis rezippé) : compressé (m = 8). Contrôle de chaque fichier lu (cr) : une sauvegarde abîmée ne remplace jamais le classeur */
+    const cr=dv.getUint32(p+16,true);
+    out[dec.decode(u8.subarray(p+46,p+46+nl))]=async()=>{const h=new DataView((await part(lo,lo+30)).buffer),s=lo+30+h.getUint16(26,true)+h.getUint16(28,true);let d=await part(s,s+sz);
+      if(m===8)d=new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());else if(m!==0)throw 0;
+      if(crc(d)!==cr)throw new Error("abîmé");return d};p+=46+nl+xl+cl;
   }
   return out;
 }
@@ -173,13 +189,14 @@ async function exportAll(){
   try{
     /* les fiches d'abord, puis les photos : une photo ajoutée pendant l'export ne peut pas manquer */
     const fiches=S.fiches.slice(),listes=JSON.parse(JSON.stringify(S.listes)),d0=await DB.get("meta","draft"),dr=d0&&fixFiche(d0.v),
-      enc=new TextEncoder(),zf=[],manifest=[],used=usedIds(fiches.concat(dr?[dr]:[]));
+      enc=new TextEncoder(),zf=[],manifest=[],used=usedIds(fiches.concat(dr?[dr]:[]));let lost=0,msg="";
     for(const id of used){const r=await DB.get("fichiers",id);if(!r)continue;
-      const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
-      manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push(await zent(path,r.blob));
+      let z;const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
+      try{z=await zent(path,r.blob)}catch(e){lost++;continue}/* une photo illisible n'empêche pas de sauvegarder le reste */manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push(z);
     }
-    if(window.jspdf){const P=await allPdfs((i,n)=>expBtn("Préparation… "+i+" / "+n,1));for(const x of P)zf.push(x);if(P.bad.length)toast("PDF impossible pour : "+P.bad.join(", ")+". Les fiches et les photos sont bien dans la sauvegarde.")}
-    else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
+    if(window.jspdf){const P=await allPdfs((i,n)=>expBtn("Préparation… "+i+" / "+n,1));for(const x of P)zf.push(x);if(P.bad.length)msg="PDF impossible pour : "+P.bad.join(", ")+". Les fiches et les photos sont bien dans la sauvegarde."}
+    else msg="PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.";
+    if(lost)msg=plural(lost,"photo")+" illisible"+(lost>1?"s":"")+" : pas dans la sauvegarde. "+msg;
     /* photos allégées de chaque client : PDF/Clients/<client>/Photos/<dossier photos>/ et …/Photos/Fiches/<fiche>/ */
     {const C={};phKeys().forEach(k=>C[k]=[]);/* client dont il ne reste que les photos : gardé aussi */
       fichesStables().forEach(f=>{const c=clientOf(f);if(c)(C[norm(c)]=C[norm(c)]||[]).push(f)});
@@ -187,7 +204,7 @@ async function exportAll(){
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches,listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
     EXP={n:n0,name:"classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",z:zip(zf)};
-    await expSend(true);
+    await expSend(true);if(msg)toast(msg);
   }catch(e){expEnd();toast("Export impossible : "+((e&&e.message)||"erreur"))}finally{PCA=null}
 }
 /* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
@@ -255,24 +272,27 @@ let IMPQ=null;
 async function importFile(e){
   const f=e.target.files[0];e.target.value="";IMPQ=null;if(!f)return;
   try{
-    const z=await unzip(f),j=JSON.parse(new TextDecoder().decode(await z["fiches.json"]()));
+    const z=await unzip(f),
+      /* ZIP refait à la main : tout peut être rangé dans un dossier */
+      jn=Object.keys(z).filter(n=>/(^|\/)fiches\.json$/.test(n)&&!n.startsWith("__MACOSX")).sort((a,b)=>a.length-b.length)[0],pre=jn.slice(0,-11),j=JSON.parse(new TextDecoder().decode(await z[jn]()));
     if(!Array.isArray(j.fiches))throw 0;
     const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
-    const P=[];for(const m of arr(j.manifest))if(m&&m.id&&z[m.path])P.push({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([await z[m.path]()],{type:m.type||""})});
-    IMPQ={F,P,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
-    if(!S.fiches.length&&!phIds().length)return await impGo();
+    const P=[],M=arr(j.manifest).filter(m=>m&&m.id);/* photo absente ou abîmée : le reste peut quand même être récupéré, avec un avertissement */
+    for(const m of M){let d;try{d=await z[pre+m.path]()}catch(e){continue}P.push({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([d],{type:m.type||""})})}
+    const miss=M.length-P.length;IMPQ={F,P,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
+    if(!S.fiches.length&&!phIds().length&&!miss)return await impGo();
     const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
-    $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`;
+    $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`+(miss?` Attention : dans ce fichier, ${plural(miss,"photo")} ${miss>1?"absentes ou abîmées":"absente ou abîmée"}.`:"");
     openOv("impq");
-  }catch(err){IMPQ=null;toast("Fichier non reconnu.")}
+  }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":"Fichier non reconnu.")}
 }
 function impNo(){IMPQ=null;closeOv("impq")}
 async function impGo(){
   const q=IMPQ;if(!q)return;IMPQ=null;closeOv("impq");
   try{
     /* remplacement en une seule opération : si une écriture échoue, rien n'est effacé */
-    await new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
-      const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}});
+    await dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
+      const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}}));
     for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
     await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}

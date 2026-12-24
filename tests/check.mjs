@@ -407,7 +407,7 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
     delFile(0, 1, "0"); await T(); await annOpen("res", 1); await T(); r.scale = Math.round(A.shapes[0].x) === 1000; await annClose(false);
     addItem(0); delItem(0, 0); await T(); r.step = E.res.length === 3;
     galGo(0, "0"); PICK.q = 0; closeOv("qual"); await give([mk("e.jpg")]); delFile(0, 0, "0"); await T(); r.direct = E.res.length === 4 && await has(E.res[3].fid);
-    await dropDraft(); E = JSON.parse(keepE); E.sections[0].items[0].files = []; E.res = [A1, B1, C1]; await edSave(); closeOv("pv"); r.orig3 = await has(A1.fid) && await has(B1.fid);
+    await dropDraft(); E = JSON.parse(keepE); E.updatedAt = Date.now(); E.sections[0].items[0].files = []; E.res = [A1, B1, C1]; await edSave(); closeOv("pv"); r.orig3 = await has(A1.fid) && await has(B1.fid);
     S.cur = id; editSheet(); E = JSON.parse(keepE); }
   // autre photo : toujours possible, la réserve ne bouge pas
   galGo(0, "0"); closeOv("qual"); PICK.q = 85; await give([mk("d.jpg")]); r.other = E.sections[0].items[0].files.length === 3 && E.res.length === 1;
@@ -710,7 +710,7 @@ const sub = await pg.evaluate(async () => {
   const one = !!cf && cf.fid === fid && (await DB.keys("fichiers")).filter(k => k === fid).length === 1;
   /* la fiche d'origine supprimée : la copie garde sa photo ; les deux supprimées : la photo aussi */
   await DB.del("fiches", f.id); await load(); await cleanup(); const alive = !!(await DB.get("fichiers", fid));
-  if (c) await DB.del("fiches", c.id); await load(); await cleanup(); renderHome();
+  if (c) await DB.del("fiches", c.id); await load(); await cleanup(); const garde = !!(await DB.get("fichiers", fid)); /* gardée 2 jours, puis effacée */ await cleanup(0); renderHome(); if (!garde) return "effacée trop tôt";
   return [kept, one, alive, !(await DB.get("fichiers", fid))].join("|");
 });
 ok(sub === "true|true|true|true", "photos des sous-étapes gardées ; Dupliquer ne les enregistre pas 2 fois et n'en perd aucune (" + sub + ")");
@@ -825,6 +825,34 @@ const r24 = await pg.evaluate(async () => { const r = {}, w = n => new Promise(z
   r.stop = await pdfBlob(f, () => true) === null && !!(await pdfBlob(f));
   for (const q of [...P, f, g]) await DB.del("fiches", q.id); await load(); await cleanup(); await dropDraft(); E = null; S.cur = null; S.back = []; renderHome(); return r });
 ok(Object.values(r24).every(Boolean), "relecture 24/12 : liens, photos en préparation, export, photos partagées (" + JSON.stringify(r24) + ")");
+
+// 2e relecture 24/12 : aucune fiche ni photo perdue (stockage coupé par l'iPhone, deux onglets, photo illisible, sauvegarde abîmée, incomplète ou rezippée)
+const sur = await pg.evaluate(async () => { const r = {}, w = n => new Promise(z => setTimeout(z, n)), T = () => document.getElementById("toast").textContent, enc = new TextEncoder();
+  const f = modelOf("procedure"); f.titre = "Sûr"; f.updatedAt = 1000; await DB.put("fiches", f); await load();
+  /* stockage coupé : rouvert tout seul */
+  db.close(); await DB.put("meta", { k: "essai", v: 1 }); r.coupe = (await DB.get("meta", "essai")).v === 1; db.close(); E = JSON.parse(JSON.stringify(f)); edOpen(); E.sections[0].items[0].t = "écrit"; await edSave(); closeOv("pv");
+  r.enreg = (await DB.get("fiches", f.id)).sections[0].items[0].t === "écrit"; await DB.del("meta", "essai");
+  /* mémoire pleine au moment où le téléphone écrit : erreur, pas « Fiche enregistrée » ; la fiche reste à l'écran */
+  { const o = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (v) { const q = o.call(this, v); if (this.name === "fiches") this.transaction.abort(); return q };
+    E = JSON.parse(JSON.stringify(S.fiches.find(x => x.id === f.id))); edOpen(); E.sections[0].items[0].t = "perdu ?"; await edSave(); IDBObjectStore.prototype.put = o; r.plein = /Échec/.test(T()) && document.getElementById("ed").classList.contains("on"); await edSave(); closeOv("pv"); r.plein2 = (await DB.get("fiches", f.id)).sections[0].items[0].t === "perdu ?" }
+  /* même fiche modifiée dans deux onglets : les deux versions restent */
+  E = JSON.parse(JSON.stringify(S.fiches.find(x => x.id === f.id))); edOpen(); E.sections[0].items[0].t = "onglet A"; const o2 = await DB.get("fiches", f.id); o2.sections[0].items[0].t = "onglet B"; o2.updatedAt = Date.now() + 5; await DB.put("fiches", o2); await edSave(); closeOv("pv");
+  r.onglets = S.fiches.filter(x => x.titre.startsWith("Sûr")).map(x => x.sections[0].items[0].t).sort().join() === "onglet A,onglet B";
+  /* un autre onglet a ajouté une fiche : relue au retour sur la page */
+  const g = modelOf("procedure"); g.titre = "Sûr autre"; await DB.put("fiches", g); await DB.put("meta", { k: "dirty", v: true, r: "autre" }); await tabSync(); r.retour = S.fiches.some(x => x.id === g.id) && S.dirty;
+  /* photo bloquée : « Enregistrer » n'attend pas sans fin */
+  addRun(() => new Promise(() => {})); await addEnd(30); r.bloquee = ADDN === 0; let ok2 = 0; await addRun(async () => { ok2 = 1 }); await w(0); r.suite = ok2 === 1 && ADDN === 0;
+  /* sauvegarde abîmée, incomplète, rezippée dans un dossier */
+  const j = { fiches: [{ id: "q", titre: "Q", sections: [{ type: "photos", files: [{ fid: "ph9", rid: "ph9" }] }] }], manifest: [{ id: "ph9", type: "image/jpeg", path: "fichiers/ph9.jpg" }] }, J = enc.encode(JSON.stringify(j)), I = async b => { await importFile({ target: { files: [new File([b], "s.zip")], value: "" } }) }, n0 = S.fiches.length;
+  const u = new Uint8Array(await zip([{ n: "fiches.json", d: J }, { n: "fichiers/ph9.jpg", d: new Uint8Array(200).fill(7) }]).arrayBuffer()); u[30 + 11 + J.length + 30 + 16 + 50] = 9; await I(new Blob([u])); r.photoAbimee = IMPQ && IMPQ.F.length === 1 && !IMPQ.P.length && /1 photo/.test(document.getElementById("impqt").textContent); impNo(); u[30 + 11 + 20] ^= 1; await I(new Blob([u])); r.abimee = /abîmée/.test(T()) && !IMPQ && S.fiches.length === n0;
+  await I(zip([{ n: "fiches.json", d: J }])); r.incomplete = /1 photo absente ou abîmée/.test(document.getElementById("impqt").textContent); impNo();
+  await I(zip([{ n: "Classeur/fiches.json", d: J }, { n: "Classeur/fichiers/ph9.jpg", d: new Uint8Array(3) }])); r.dossier = !!IMPQ && IMPQ.P.length === 1; impNo();
+  /* photo illisible : le reste est sauvegardé, avec un message */
+  const h = modelOf("procedure"); h.titre = "Sûr photo"; h.sections[0].items[0].files = [{ fid: "casse", rid: "casse", shapes: [] }]; await DB.put("fichiers", { id: "casse", name: "p.jpg", type: "image/jpeg", blob: new Blob(["x"]) }); await DB.put("fiches", h); await load();
+  const a0 = Blob.prototype.arrayBuffer, d0 = dl; let Z = null; Blob.prototype.arrayBuffer = function () { return this.size === 1 ? Promise.reject(new Error("illisible")) : a0.call(this) }; window.dl = async (n, b) => { if (CAP) return d0(n, b); Z = b; return true }; await exportAll(); Blob.prototype.arrayBuffer = a0; window.dl = d0;
+  r.illisible = !!Z && /1 photo illisible/.test(T()) && Object.keys(await unzip(Z)).some(n => n === "fiches.json");
+  for (const x of S.fiches.filter(x => x.titre.startsWith("Sûr"))) await DB.del("fiches", x.id); await load(); await cleanup(0); await dropDraft(); E = null; S.cur = null; S.back = []; renderHome(); return r });
+ok(Object.values(sur).every(Boolean), "aucune fiche ni photo perdue (" + JSON.stringify(sur) + ")");
 
 // Chantier : titre + « À finir » + photos, puis la page se ferme sans « Enregistrer » : tout revient à la réouverture
 await pg.evaluate(async () => { for (const f of await DB.all("fiches")) await DB.del("fiches", f.id); await DB.del("meta", "draft"); E = modelOf("depannage"); edOpen();

@@ -7,7 +7,7 @@ function edOpen(fromDraft){adding=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
   if(j===E0){/* fiche comme à l'ouverture : pas de « fiche récupérée » au retour */if(draftSnap){draftSnap="";try{await DB.del("meta","draft")}catch(e){}}return}
-  draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){}}
+  draftSnap=j;try{await DB.put("meta",{k:"draft",v:JSON.parse(j),at:Date.now()})}catch(e){draftSnap="";/* pas gardé : on réessaie au prochain passage */}}
 async function dropDraft(){edOn=false;draftSnap="";try{await DB.del("meta","draft")}catch(e){}}
 function edCancel(){const id=E&&E.id;dropDraft();closeOv("ed");
   if(id&&S.fiches.some(f=>same(f.id,id)))openFiche(id)}
@@ -16,12 +16,12 @@ function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.tit
 /* Flèche retour en haut de la fiche : sans modification, on part tout de suite ;
    sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
 /* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12 */
-function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");ADDP.then(()=>{if(edOn)edBack()});return}
+function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");addEnd().then(()=>{if(edOn)edBack()});return}
   if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */
-async function edDup(){if(!E)return;await ADDP;const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
+async function edDup(){if(!E)return;if(ADDN)await addEnd();const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
@@ -353,8 +353,10 @@ const phErr=err=>err&&err.name==="QuotaExceededError"?NOPLACE:"Photo non ajouté
 async function onFiles(e){const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
   if(!files.length)return;const T=PICK;return addRun(()=>T.res?rsFiles(files):addPhotos(T,files))}
 /* Ajouts de photos l'un après l'autre ; « Enregistrer » et la flèche retour attendent la fin (ADDN > 0) : sinon une photo encore en préparation serait perdue */
-let ADDP=Promise.resolve(),ADDN=0;
-function addRun(fn){ADDN++;const p=ADDP.then(fn);ADDP=p.catch(()=>{}).then(()=>{ADDN--});return p}
+let ADDP=Promise.resolve(),ADDN=0,ADDG=0;
+function addRun(fn){const g=ADDG;ADDN++;const p=ADDP.then(fn);ADDP=p.catch(()=>{}).then(()=>{if(g===ADDG)ADDN--});return p}
+/* 20 s au plus : une photo bloquée n'empêche jamais d'enregistrer le texte */
+function addEnd(ms=20000){let t;return Promise.race([ADDP,new Promise(ok=>{t=setTimeout(()=>{ADDG++;ADDN=0;ADDP=Promise.resolve();ok()},ms)})]).finally(()=>clearTimeout(t))}
 /* from : photos de la réserve d'où viennent les fichiers (même ordre) */
 async function addPhotos(T,files,from){
   const F=E,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
@@ -375,16 +377,18 @@ async function addPhotos(T,files,from){
   saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
-  if(ADDN){toast("Un instant : photos en cours d’ajout…");await ADDP;if(!edOn)return}
+  if(ADDN){toast("Un instant : photos en cours d’ajout…");await addEnd();if(!edOn)return}
   if(!E.titre.trim()){toast("Indique un titre.");return}
   E.titre=E.titre.trim();if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
   const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
+  /* modifiée entre-temps dans un autre onglet : l'autre version est gardée à côté, rien n'est écrasé */
+  const two=chg&&old&&(old.updatedAt||0)>(E.updatedAt||0);if(two)try{await DB.put("fiches",{...old,id:uid(),titre:old.titre+" (autre version)"})}catch(e){toast("Échec de l’enregistrement : "+((e&&e.name)||"erreur"));return}
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
     /* photos supprimées de la réserve, ou fiche finie : les originaux, lourds, sont effacés tout de suite */
     if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=usedIds(S.fiches);for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
-    S.cur=E.id;toast("Fiche enregistrée.");
+    S.cur=E.id;toast(two?"Fiche enregistrée. Elle avait aussi été modifiée dans un autre onglet : cette version est gardée sous « (autre version) ».":"Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     await openFiche(E.id)}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
