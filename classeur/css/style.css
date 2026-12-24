@@ -42,6 +42,7 @@ label{display:flex;justify-content:space-between;align-items:center;font-weight:
 #ann{z-index:35}#qual{z-index:37}
 #cvw{overflow:auto;max-height:58vh;border-radius:8px;-webkit-overflow-scrolling:touch}#cv.draw{touch-action:none}#anon.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #cv{width:100%;max-width:none;height:auto;touch-action:pan-x pan-y;border-radius:8px;background:#000;display:block}
+#ct{border:2px solid var(--nc,var(--acc))}#ct:focus{outline:3px solid var(--nc,var(--acc));outline-offset:0}
 .thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
 .fh{position:sticky;top:0;background:var(--bg);padding:6px 0;display:flex;gap:8px;align-items:center;z-index:2}
 .fh h2{flex:1;font-size:1.1rem}

@@ -438,7 +438,7 @@ function tidy(P){if(P.length<5)return null;const X=P.map(q=>q.x),Y=P.map(q=>q.y)
 /* fiche simple : la photo se dessine comme dans le PDF (couleurs, numéros, noms à côté) ; mm par pixel selon la place de la photo (à droite 8 × 6 cm, ou en grand) */
 const annMM=(ph,W,H)=>ph.pl==="g"?Math.min(PTW/W,120/H):ph.pl==="c"?Math.min(PRW/W,60/H):Math.min(PCW/W,60/H);
 function annPaintPh(ctx,ph,shapes,W,H){const mm=annMM(ph,W,H),N=annPaint(ctx,{shapes:shapes.map((q,i)=>Object.assign({},q,{_i:i})),lg:ph.lg,pl:ph.pl,n0:A?A.n0:0},W,H,mm);
-  if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
+  if(A)A.N=N.filter(p=>p.q).map(p=>({x:p.x,y:p.y,r:2.75*.8/mm,i:p.q._i,col:p.col}))/* numéros posés : les toucher ouvre leur légende (Gio 22/12) */}
 /* toucher un numéro de la photo : écrire ou changer sa légende */
 function annNumHit(p){if(!A||!A.N)return null;const cv=$("#cv"),tol=Math.max(cv.width/30,...A.N.map(n=>n.r*1.6));let b=null,bd=1e18;A.N.forEach(n=>{const d=Math.hypot(n.x-p.x,n.y-p.y);if(d<tol&&d<bd){bd=d;b=n}});return b}
 function annNumAt(p){const b=annNumHit(p);return b?A.shapes[b.i]:null}
@@ -452,7 +452,9 @@ function annFreeze(){if(!A||!(E&&E.simple)||A.shapes.every(q=>q.o!=null))return;
   let k=Math.max(0,...A.shapes.map(q=>q.o||0));N.forEach(p=>{const q=p.q&&A.shapes[p.q._i];if(q&&q.o==null)q.o=++k})}
 function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");A.N=null;{let k=Math.max(0,...A.shapes.map(q=>q.o||0));A.shapes.forEach(q=>{if(q.o==null&&["r","e","c","a"].includes(q.t))q.o=++k})}ctx.drawImage(A.im,0,0,cv.width,cv.height);
   if(E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
-  else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);annLgShow()}
+  else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);
+  /* le tour de la case prend la couleur du numéro touché (Gio 24/12) */
+  const n=A.pend&&(A.N||[]).find(q=>A.shapes[q.i]===A.pend);$("#ct").style.setProperty("--nc",n?n.col:"var(--acc)");annLgShow()}
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
    Dans le PDF, chaque zone a son nom à côté, ou un numéro avec la légende en bas : au choix ; sinon « Nom » s'il n'y a qu'une chose, « Numéros » s'il y en a plusieurs */
 const annMode=p=>p.lg||((p.shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length>1?"num":"nom");
