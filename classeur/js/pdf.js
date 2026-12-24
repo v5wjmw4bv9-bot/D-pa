@@ -314,15 +314,19 @@ async function toPdf(){
     const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u});if(!im)return null;
     const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
     const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);return {c,ctx,W0,H0}};
-  const prep=async(x,fit=null)=>{
+  /* pendant un export : une photo déjà préparée est réutilisée (la même procédure peut être en annexe de beaucoup de fiches) ; 60 Mo au plus, les plus anciennes sont oubliées */
+  const prep=async(x,fit=null)=>{if(!PCA)return prep0(x,fit);const k=JSON.stringify([x,fit]);let P=PCA.get(k);PCA.delete(k);if(!P){P=await prep0(x,fit);if(!P)return P}
+    PCA.set(k,P);let n=0;for(const v of PCA.values())n+=v.d.length;for(const [q,v] of PCA){if(n<=6e7)break;n-=v.d.length;PCA.delete(q)}
+    return {...P,labs:P.labs.map(l=>({...l})),nums:P.nums.map(p=>({...p}))}};
+  const prep0=async(x,fit)=>{
     /* « Numéros + légende » (et les anciennes photos « Numéros seuls ») : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; légende seulement pour celles qui ont un nom (Gio 22/12) */
     if(fit&&["seul","num"].includes(annMode(x)))x=Object.assign({},x,{shapes:(x.shapes||[]).map(q=>["r","e","c","a"].includes(q.t)&&!q.c?Object.assign({},q,{c:" "}):q)});
     const L=(x.shapes||[]).filter(q=>q.t==="t"&&q.s),Z=(x.shapes||[]).filter(q=>q.c);let d,m,labs=[],nums=[];
     /* fit = [largeur, hauteur] max. en mm : photo d'une fiche simple, numéros ou noms posés à côté des zones (Gio 21/12) */
     if(fit&&(L.length||Z.length)){const o=await phCv(x);if(o){const {c,ctx,W0,H0}=o;nums=annPaint(ctx,x,W0,H0,Math.min(fit[0]/W0,fit[1]/H0));
-        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0}}}
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);cvFree(c);m={w:W0,h:H0}}}
     else if(L.length||Z.length){const o=await phCv(x);if(o){const {c,ctx,W0,H0}=o;const O=x.shapes.filter(q=>q.t!=="t");drawShapes(ctx,O,W0,true);
-        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
+        d=c.toDataURL("image/jpeg",x.q?x.q/100:.82);cvFree(c);m={w:W0,h:H0};const fs=W0/22,cl=(v,M2)=>Math.max(0,Math.min(v,M2));
         /* pour chaque zone : point d'accroche à droite (ax,ay) et en bas (bx,by) */
         const anc=q=>{if(q.t==="a")return {ax:q.x1,ay:q.y1,bx:q.x1,by:q.y1};const R=q.t==="c"?q.r:q.t==="n"?fs*.8:q.rx,RY=q.t==="c"?q.r:q.t==="n"?fs*.8:q.ry;return {ax:q.x+R,ay:q.y,bx:q.x,by:q.y+RY}};
         L.forEach(t=>{let best=null,bd=1e18;O.forEach(q=>{const cx=q.t==="a"?q.x2:q.t==="f"?q.pts[0].x:q.x,cy=q.t==="a"?q.y2:q.t==="f"?q.pts[0].y:q.y,dd=Math.hypot(cx-t.x,cy-t.y);if(dd<bd){bd=dd;best=q}});
@@ -330,7 +334,7 @@ async function toPdf(){
           labs.push({s:t.s,...a})});
         Z.forEach(q=>labs.push({s:q.c,...anc(q)}));
         labs.forEach(l=>{l.ax=cl(l.ax,W0);l.ay=cl(l.ay,H0);l.bx=cl(l.bx,W0);l.by=cl(l.by,H0)})}}
-    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await imgSize(d);if(m.bad)return null/* image illisible : sautée */}
+    if(!d){const r=await DB.get("fichiers",x.rid);if(!r)return null;d=await toData(r.blob);m=await fSize(x.rid,d);if(m.bad)return null/* image illisible : sautée */}
     return {d,m,labs,nums};
   };
   const arrow=(x1,y1,x2,y2)=>{doc.line(x1,y1,x2,y2);const g=Math.atan2(y2-y1,x2-x1),hh=2;doc.setFillColor(239,68,68);doc.triangle(x2,y2,x2-hh*Math.cos(g-.45),y2-hh*Math.sin(g-.45),x2-hh*Math.cos(g+.45),y2-hh*Math.sin(g+.45),"F")};
@@ -345,7 +349,7 @@ async function toPdf(){
         arrow(tx-2,ty,px,py);T.forEach((ln,n)=>doc.text(ln,tx,ty+1.3+n*4.3))});unred()}
     y+=h+5};
   /* Hauteur approximative de la première photo d'une étape : le titre de l'étape ne reste pas seul en bas de page */
-  const firstH=async L=>{const x=(L||[]).find(Boolean);if(!x)return 0;const r=await DB.get("fichiers",x.rid).catch(()=>null);if(!r)return 0;const m=await imgSize(await toData(r.blob));
+  const firstH=async L=>{const x=(L||[]).find(Boolean);if(!x)return 0;const m=await fSize(x.rid);if(!m)return 0;
     if(x.sz==="tg")return Math.min(m.h*TW/m.w,Math.min(220,PB-M-24))+12;const [mw,mh]=SZ[x.sz]||SZ.n;return Math.min(mw/m.w,mh/m.h)*m.h+4};
   /* Très grand : toute la largeur de la page, commentaires en dessous (centrés sous leur flèche, sans se chevaucher) */
   const picTG=P=>{const {d,m}=P,MH=Math.min(220,PB-M-24),k=Math.min(TW/m.w,MH/m.h),w=m.w*k,h=m.h*k,x0=M+(TW-w)/2;red();
@@ -383,7 +387,7 @@ async function toPdf(){
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
     if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
-      const r0=await DB.get("fichiers",F[0].rid).catch(()=>null);if(r0){const m=await imgSize(await toData(r0.blob)),hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
+      const m=await fSize(F[0].rid);if(m){const hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
       /* « Numéros + légende » : la légende (rond de couleur + nom) s'écrit à gauche, sous le texte de l'étape (idée de Gio 22/12) */
       const LG=[];for(const x of F)if(annMode(x)==="num"){const P=await prep(x,[PCW,60]);if(P){PRC.set(x,P);LGS.add(x);P.nums.filter(p=>String(p.s).trim()).forEach(p=>LG.push("\u0001"+p.n+"\u0001"+String(p.s).trim()))}}
       y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
@@ -408,7 +412,7 @@ async function toPdf(){
     /* numéros de la photo en grand : « 1  commentaire » en dessous, en rouge écriture normale (choix de Gio), numéro dans une pastille rouge */
     if(NL.length){y+=3;NL.forEach(p=>{doc.setFillColor(...nrgb(p.n));doc.circle(X+2.2,y+2.6,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(String(p.n),X+2.2,y+3.6,{align:"center"});
       doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);p.T.forEach((ln,n)=>doc.text(ln,X+6.5,y+3.8+n*4.73));y+=p.T.length*4.73+1.2});doc.setTextColor(0,0,0)}
-    y+=5};
+    PRC.delete(x);y+=5};/* posée : plus besoin de la garder en mémoire */
   const stxt=async(lab,sz,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
     /* sous-étape : toujours « 1.1 – texte » sur la même ligne, écriture normale (Gio 24/12) ; en gras seulement le numéro et un début avec deux-points
@@ -482,7 +486,7 @@ async function toPdf(){
       if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
         SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
       const R=frows(s);if(R.length){y+=1.8;HD=colsOf(s);W=s.form==="impact"?WI:WP;row(HD.map(c=>c[1]),true);R.forEach(r=>row(HD.map(([k])=>r[k]),false));y+=3}
-      if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const prOf=o=>o.proc&&S.fiches.find(x=>same(x.id,o.proc)),pr=prOf(it);
+      if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){if(PSTOP&&PSTOP())throw new Error("arrêt");const prOf=o=>o.proc&&S.fiches.find(x=>same(x.id,o.proc)),pr=prOf(it);
         if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
         if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+prOld(pr),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
         else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
@@ -523,26 +527,33 @@ async function toPdf(){
 /* Bouton « Envoyer » de l'aperçu. Quand la fiche a des procédures liées, le PDF avec annexes est préparé juste après l'aperçu :
    Safari n'autorise le partage que juste après un toucher, il doit donc être prêt avant. */
 const pvSend=ok=>{const b=$("#pvSend");b.disabled=!ok;b.textContent=ok?"Envoyer":"Préparation…"};
-async function pvFull(f,me){const b=await pdfBlob(f);if(PV!==me)return;/* aperçu refermé entre-temps */
+async function pvFull(f,me){const b=await pdfBlob(f,()=>PV!==me);if(PV!==me)return;/* aperçu refermé entre-temps */
   if(b)me.full=b;else toast("Annexes impossibles à préparer : le PDF sera envoyé sans elles.");pvSend(true)}
 /* Aperçu PDF : affiché dans la page, sans rien enregistrer dans Fichiers */
 let PDFV=false,PV=null;
+let PCA=null;/* photos déjà préparées pendant un export (voir prep) */
+let PSTOP=null;/* renvoie true quand le PDF en cours de fabrication ne sert plus (aperçu refermé) : on arrête, le suivant n'attend pas */
+/* taille d'une image enregistrée, lue une seule fois (un fichier enregistré ne change jamais) ; d : image déjà chargée */
+const FSZ=new Map();
+async function fSize(id,d){if(!FSZ.has(id)){if(!d){const r=await DB.get("fichiers",id).catch(()=>null);if(!r)return null;d=await toData(r.blob)}FSZ.set(id,await imgSize(d))}return FSZ.get(id)}
 /* Une seule fabrication de PDF à la fois : CAP, PDFV et PREF sont partagés (ex. miniatures de « Nouvelle fiche » en cours pendant qu'on touche un PDF) */
 let PDFQ=Promise.resolve();
 const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
 /* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
-const pdfBlob=f=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;CAP=[];PREF=f;
-  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc}});
+const pdfBlob=(f,stop)=>pdfRun(async()=>{if(stop&&stop())return null;const enc=PDFV,pref=PREF;PSTOP=stop||null;PDFV=false;CAP=[];PREF=f;
+  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PSTOP=null;PREF=pref;PDFV=enc}});
 const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+/* pages de l'aperçu effacées, leur mémoire rendue tout de suite */
+function pvClear(){const b=$("#pvpages");b.querySelectorAll("canvas").forEach(cvFree);b.innerHTML=""}
 async function showPdf(blob,name){
-  const me=PV={blob,name};const box=$("#pvpages");box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");
+  const me=PV={blob,name};const box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");
   try{
     if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
     const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
-    if(PV!==me)return;box.innerHTML="";
+    if(PV!==me)return;pvClear();
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
@@ -577,5 +588,5 @@ function sigPvOpen(i){const D=E.sections[i].data||(E.sections[i].data={});sigOpe
 function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigPvOpen(i)}
 function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}const q=QUICK;if(q)quickEnd();closeOv("pv");
   if(q){let back=null;while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){back=b;break}}
-    if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML="";if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
+    if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear();if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear()}
 async function pdfSave(){if(PV)await dl(PV.name,PV.full||PV.blob)}

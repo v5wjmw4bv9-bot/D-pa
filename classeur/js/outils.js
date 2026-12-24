@@ -33,9 +33,11 @@ function openOv(id){if(id==="tpl"){TPLC=false;tplButtons()}if(id==="addsec")secB
 function closeOv(id){$("#"+id).classList.remove("on")}
 const toData=b=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(b)});
 const imgSize=p=>new Promise(ok=>{const i=new Image();i.onload=()=>ok({w:i.width,h:i.height});i.onerror=()=>ok({w:4,h:3,bad:true});i.src=p});
+/* Rend tout de suite la mémoire d'un dessin terminé : sinon l'iPhone la garde et finit par en manquer (long export, beaucoup de photos) */
+const cvFree=c=>{c.width=c.height=0};
 /* Photo réduite (max = plus grand côté en pixels, q = qualité JPEG) ; null si l'image est illisible (ex. HEIC sur un PC Windows) */
 const imgJpg=(blob,max,q)=>new Promise(ok=>{const u=URL.createObjectURL(blob),im=new Image();
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
     /* fond blanc : les zones transparentes (schémas, captures) ne deviennent pas noires en JPEG */
-    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>ok(b||blob)/* mémoire pleine : la photo d'origine est gardée */,"image/jpeg",q)};
+    const g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(b=>{cvFree(c);ok(b||blob)/* mémoire pleine : la photo d'origine est gardée */},"image/jpeg",q)};
   im.onerror=()=>{URL.revokeObjectURL(u);ok(null)};im.src=u});

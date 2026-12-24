@@ -16,11 +16,12 @@ function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.tit
 /* Flèche retour en haut de la fiche : sans modification, on part tout de suite ;
    sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
 /* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12 */
-function edBack(){if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
+function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");ADDP.then(()=>{if(edOn)edBack()});return}
+  if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */
-async function edDup(){if(!E)return;const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
+async function edDup(){if(!E)return;await ADDP;const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
@@ -31,11 +32,11 @@ function selHtml(k,l){
 }
 /* Référence de l'équipement, propre à sa marque (facultatif) : aucune connue = une case à remplir ; sinon le menu des références de cette marque et « + » */
 function refHtml(k,l){if(!refOk(E,k))return "";const v=refOf(E,k),L=refList(k,eqVals(E,k)[0]),opts=v&&!L.includes(v)?L.concat(v):L,add=adding==="ref:"+k||!opts.length;
-  return `<div class="ref"><label>Référence ${esc(l.toLowerCase())} (facultatif)</label>${opts.length?`<div class="row"><select data-ref="${k}" onchange="refSet('${k}',this.value)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('ref:${k}')" aria-label="Ajouter une référence">+</button></div>`:""}${add?`<div class="row"${opts.length?' style="margin-top:6px"':""}><input data-newref="${k}" placeholder="Référence à ajouter" autocapitalize="characters" autocorrect="off" spellcheck="false" onchange="refNew(this)" onkeydown="if(event.key==='Enter')this.blur()"><button class="p">Ajouter</button></div>`:""}</div>`}
+  return `<div class="ref"><label>Référence ${esc(l.toLowerCase())} (facultatif)</label>${opts.length?`<div class="row"><select data-ref="${k}" onchange="refSet('${k}',this.value)"><option value="">—</option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select><button onclick="showAdd('ref:${k}')" aria-label="Ajouter une référence">+</button></div>`:""}${add?`<div class="row"${opts.length?' style="margin-top:6px"':""}><input data-newref="${k}" placeholder="Référence à ajouter" autocapitalize="characters" autocorrect="off" spellcheck="false" onchange="refNew(this)" onkeydown="if(event.key==='Enter')this.blur()"><button class="p" onclick="refNew(this.previousElementSibling)">Ajouter</button></div>`:""}</div>`}
 function refSet(k,v){const R=Object.assign({},E.refs);if(v)R[k]=v;else delete R[k];if(Object.keys(R).length)E.refs=R;else delete E.refs}
 /* autre marque : l'ancienne référence ne va plus */
 function refReset(k){refSet(k,"");adding=null;edHtml()}
-/* enregistrée dès qu'on quitte la case (le bouton « Ajouter » fait quitter la case) */
+/* enregistrée dès qu'on quitte la case, ou avec « Ajouter » */
 async function refNew(el){const k=el.dataset.newref,v=el.value.trim();if(!v||el.dataset.ok||!E)return;el.dataset.ok="1";
   const m=eqVals(E,k)[0],sq=x=>norm(x).replace(/\s+/g,""),old=refList(k,m).find(x=>sq(x)===sq(v));/* « s12r » = « S12R » : pas de doublon */
   if(!old)refAdd(k,m,v);refSet(k,old||v);adding=null;edHtml();toast("Référence ajoutée.");
@@ -172,7 +173,8 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
     <textarea id="pstx" rows="10" placeholder="Étape 1 – Titre&#10;– ce qu’il faut faire&#10;1.1 Sous-étape"></textarea>
     <div class="acts"><button class="p" onclick="pasteSteps(${i},$('#pstx').value)">Remplacer les étapes par ce texte</button></div></div>`}
 /* Texte collé → étapes : « Étape N – titre » (avec ou sans **), « N.M texte » = sous-étape, autres lignes = texte.
-   Les photos déjà là restent : étape N garde les photos de l'ancienne étape N (sous-étapes aussi), le surplus va à la dernière étape. */
+   Les photos et les procédures liées déjà là restent : étape N garde celles de l'ancienne étape N (sous-étapes aussi) ; les photos en trop vont à la dernière étape.
+   Une étape n'a qu'une procédure liée : si sa place est déjà prise, le lien en trop est signalé. */
 function parseSteps(txt){const R=[];let cur=null,su=null;
   String(txt||"").split(/\r?\n/).forEach(l0=>{const l=l0.trim();if(!l)return;
     const h=l.replace(/^\*+|\*+$/g,"").trim().match(/^[ÉéEe]tape\s*(\d+)\s*(?:[–—:-]\s*(.*))?$/);
@@ -184,9 +186,10 @@ function parseSteps(txt){const R=[];let cur=null,su=null;
     const o=su||cur;o.t=o.t?o.t+"\n"+l:l});
   return R}
 function pasteSteps(i,txt){const N=parseSteps(txt);if(!N.length){toast("Aucun texte à coller.");return}
-  const O=E.sections[i].items;O.forEach((o,k)=>{const n=N[Math.min(k,N.length-1)],same=k<N.length;n.files=n.files.concat(o.files||[]);
-    (o.subs||[]).forEach((u,q)=>{if(same&&n.subs[q])n.subs[q].files=n.subs[q].files.concat(u.files||[]);else n.files=n.files.concat(u.files||[])})});
-  N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast("Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
+  const lost=[],lk=(o,...T)=>{const p=o.proc&&S.fiches.find(f=>same(f.id,o.proc));if(!p)return;const t=T.find(n=>n&&(!n.proc||same(n.proc,p.id)));if(t)t.proc=p.id;else lost.push(p.titre)};
+  const O=E.sections[i].items;O.forEach((o,k)=>{const n=N[Math.min(k,N.length-1)],keep=k<N.length;n.files=n.files.concat(o.files||[]);lk(o,n);
+    (o.subs||[]).forEach((u,q)=>{lk(u,keep&&n.subs[q],n);if(keep&&n.subs[q])n.subs[q].files=n.subs[q].files.concat(u.files||[]);else n.files=n.files.concat(u.files||[])})});
+  N.forEach(n=>{delete n.n;if(!n.ti)delete n.ti;if(!n.subs.length)delete n.subs});E.sections[i].items=N;edHtml();toast(lost.length?"Étapes remplacées. À lier de nouveau : "+lost.join(", ")+".":"Étapes remplacées. Vérifie puis touche « Enregistrer ».")}
 /* Texte + photos (avec texte au-dessus) + bouton « Ajouter une photo » : pour une étape (m = "2") ou une sous-étape (m = "2.0") */
 const blkHtml=(i,m,it)=>`<textarea data-s="${i}" data-j="${m}" data-k="t" oninput="ein(this)" placeholder="Ce qu’il faut faire" spellcheck="true" autocorrect="on" lang="fr">${esc(it.t||"")}</textarea>
     ${phsHtml(i,m,it.files||[])}
@@ -313,8 +316,8 @@ function rsQualDraw(){const R=resOf(E),el=$("#qualr"),n=RSEL.length;
 async function rsBack(files){const F=E,L=files.filter(x=>x&&x.shapes&&(F.afinir||x.src));if(!L.length)return;F.afinir=1;
   const N=L.map(x=>{const n={fid:x.src?x.src.fid:x.fid,rid:x.rid};if(x.shapes.length){n.shapes=x.shapes;if(x.src)n.w=x.src.w;if(x.lg)n.lg=x.lg}return n});
   F.res=resOf(F).concat(N);toast(N.length>1?N.length+" photos remises dans les photos à placer.":"Photo remise dans les photos à placer.");
-  for(const [k,n] of N.entries()){try{if(n.shapes&&!n.w)n.w=(await imgSize(await furl(n.fid))).w;if(!await DB.get("fichiers",n.fid))n.fid=L[k].fid;/* original absent : la photo placée le remplace */
-      const r=await DB.get("fichiers",L[k].rid),m=r&&await imgJpg(r.blob,400,.7);if(m){const id=uid();await DB.put("fichiers",{id,name:"miniature.jpg",type:"image/jpeg",blob:m});n.rid=id}}catch(e){}}
+  await addRun(async()=>{for(const [k,n] of N.entries()){try{if(n.shapes&&!n.w)n.w=(await imgSize(await furl(n.fid))).w;if(!await DB.get("fichiers",n.fid))n.fid=L[k].fid;/* original absent : la photo placée le remplace */
+      const r=await DB.get("fichiers",L[k].rid),m=r&&await imgJpg(r.blob,400,.7);if(m){const id=uid();await DB.put("fichiers",{id,name:"miniature.jpg",type:"image/jpeg",blob:m});n.rid=id}}catch(e){}}});
   saveDraft()}
 /* photos choisies dans la réserve → étape ; chacune ne quitte la réserve qu'une fois bien enregistrée */
 async function rsPlace(T,sel){const L=[];for(const x of sel){const r=await DB.get("fichiers",x.fid).catch(()=>null);if(r&&r.blob)L.push([r.blob,x])}
@@ -342,13 +345,16 @@ function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(
 const getPh=(i,j,m)=>i==="res"?resOf(E)[j]:m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
-function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL;RSEL=[];return rsPlace(PICK,s)}const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL,T=PICK;RSEL=[];return addRun(()=>rsPlace(T,s))}const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
 const shrink=(file,q)=>imgJpg(file,q?3000:2000,q?q/100:.75);
 const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
 const badMsg=n=>n+" photo"+(n>1?"s":"")+" illisible"+(n>1?"s":"")+" (format non reconnu) : non ajoutée"+(n>1?"s":"")+".";
 const phErr=err=>err&&err.name==="QuotaExceededError"?NOPLACE:"Photo non ajoutée : "+((err&&err.name)||"erreur");
 async function onFiles(e){const files=[...e.target.files];e.target.value="";/* remis à zéro tout de suite : la même photo peut être choisie à nouveau */
-  if(!files.length)return;return PICK.res?rsFiles(files):addPhotos(PICK,files)}
+  if(!files.length)return;const T=PICK;return addRun(()=>T.res?rsFiles(files):addPhotos(T,files))}
+/* Ajouts de photos l'un après l'autre ; « Enregistrer » et la flèche retour attendent la fin (ADDN > 0) : sinon une photo encore en préparation serait perdue */
+let ADDP=Promise.resolve(),ADDN=0;
+function addRun(fn){ADDN++;const p=ADDP.then(fn);ADDP=p.catch(()=>{}).then(()=>{ADDN--});return p}
 /* from : photos de la réserve d'où viennent les fichiers (même ordre) */
 async function addPhotos(T,files,from){
   const F=E,sec=E.sections[T.i],row=T.r!=null?sec.rows[T.r]:null,it=T.j!=null?itemOf(T.i,T.j):null;if(row&&!row.files)row.files=[];const list=row?row.files:it?it.files:sec.files,ph=!!row||!!it||sec.type!=="docs";
@@ -369,6 +375,7 @@ async function addPhotos(T,files,from){
   saveDraft();edHtml();if(row&&IP)isoProcRender();
 }
 async function edSave(){
+  if(ADDN){toast("Un instant : photos en cours d’ajout…");await ADDP;if(!edOn)return}
   if(!E.titre.trim()){toast("Indique un titre.");return}
   E.titre=E.titre.trim();if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
@@ -376,7 +383,7 @@ async function edSave(){
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
     /* photos supprimées de la réserve, ou fiche finie : les originaux, lourds, sont effacés tout de suite */
-    if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=new Set(S.fiches.flatMap(ids));for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
+    if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=usedIds(S.fiches);for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
     S.cur=E.id;toast("Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     await openFiche(E.id)}
@@ -499,10 +506,10 @@ function annZoomTo(z,px,py){if(!A)return;const w=$("#cvw"),z0=A.z||1;z=Math.max(
   ["gesturestart","gesturechange"].forEach(k=>w.addEventListener(k,e=>e.preventDefault()))/* Safari : pas de zoom de toute la page */})();
 function annLg(v){if(!A)return;A.lg=v;annDraw()}
 function annLgShow(){if(!A)return;const v=annMode({lg:A.lg,shapes:A.shapes});document.querySelectorAll("#anlg button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)/* « Nom à côté » retiré (Gio 22/12) : les anciennes photos le gardent tant qu'on ne change pas */)}
-/* combien de numéros ont les photos côte à côte placées avant celle-ci (dans l'éditeur, comme dans le PDF) */
 /* photo avec ses dessins, en JPEG */
 async function annJpg(im,ph,shapes,q){const c=document.createElement("canvas");c.width=im.width;c.height=im.height;const ctx=c.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0);if(E&&E.simple)annPaintPh(ctx,ph,shapes,c.width,c.height);else drawShapes(ctx,shapes,c.width);
-  return new Promise(ok=>c.toBlob(ok,"image/jpeg",q))}
+  return new Promise(ok=>c.toBlob(b=>{cvFree(c);ok(b)},"image/jpeg",q))}
+/* combien de numéros ont les photos côte à côte placées avant celle-ci (dans l'éditeur, comme dans le PDF) */
 async function annN0(i,j,m){if(i==="res"||!(E&&E.simple))return 0;let n0=0;if(getPh(i,j,m).pl!=="c")return 0;const L=[];for(let k=0;k<j;k++){const p=getPh(i,k,m);if(p.pl==="c"&&(p.shapes||[]).length)L.push(p)}
   for(const p of L){if(annMode(p)==="nom")continue;const r=await DB.get("fichiers",p.fid).catch(()=>null);if(!r)continue;const b=await createImageBitmap(r.blob).catch(()=>null);if(!b)continue;
     const c=document.createElement("canvas");c.width=c.height=1;n0+=annPaint(c.getContext("2d"),{shapes:p.shapes||[],lg:p.lg,pl:p.pl},b.width,b.height,annMM(p,b.width,b.height)).length}

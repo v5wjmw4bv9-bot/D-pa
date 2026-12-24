@@ -5,7 +5,7 @@ function openDb(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-
   r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore("fiches",{keyPath:"id"});d.createObjectStore("fichiers",{keyPath:"id"});d.createObjectStore("meta",{keyPath:"k"})};
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
 const st=(s,m)=>db.transaction(s,m).objectStore(s);
-const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear())};
+const DB={all:s=>req(st(s,"readonly").getAll()),get:(s,k)=>req(st(s,"readonly").get(k)),put:(s,v)=>req(st(s,"readwrite").put(v)),del:(s,k)=>req(st(s,"readwrite").delete(k)),clr:s=>req(st(s,"readwrite").clear()),keys:s=>req(st(s,"readonly").getAllKeys())};
 const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,dirty:false,listes:{nature:["Mécanique","Électrique"],automate:[],generatrice:[],moteur:[],regulateur:[],dossier:[]}};
 let E=null,PICK=0;
 const urls={};
@@ -59,25 +59,29 @@ const eqTags=f=>[f.nature].concat(eqLines(f)).filter(Boolean);
 const tagsHtml=f=>eqTags(f).concat(f.dossier?["🗂️ "+f.dossier]:[]).map(t=>`<span class="tag">${esc(t)}</span> `).join("");
 /* Toutes les photos et documents d'une rubrique : rubrique, étapes, sous-étapes (1.1, 1.2…) et lignes de tableau */
 const secFiles=s=>s.files.concat(...s.items.flatMap(it=>[it.files||[]].concat((it.subs||[]).map(u=>u.files||[]))),...(s.rows||[]).map(r=>r.files||[]));
+/* Toutes les photos et documents utilisés quelque part (fiches, réserves, dossiers photos). Une photo peut servir à plusieurs fiches (« Dupliquer ») : on n'efface que ce qui n'est pas dans cette liste */
+const usedIds=L=>new Set(L.flatMap(f=>f.sections.flatMap(s=>secFiles(s).flatMap(x=>[x.fid,x.rid])).concat(resIds(f),srcIds(f))).concat(phIds()));
 async function cleanup(){
-  const used=new Set();let dr=null;try{const d=await DB.get("meta","draft");dr=d&&fixFiche(d.v)}catch(e){}
-  S.fiches.concat(dr?[dr]:[]).forEach(f=>{f.sections.forEach(s=>secFiles(s).forEach(x=>{used.add(x.fid);used.add(x.rid)}));resIds(f).concat(srcIds(f)).forEach(id=>used.add(id))});
-  phIds().forEach(id=>used.add(id));
-  for(const r of await DB.all("fichiers"))if(!used.has(r.id))await DB.del("fichiers",r.id);
+  const d=await DB.get("meta","draft"),dr=d&&fixFiche(d.v),used=usedIds(S.fiches.concat(dr?[dr]:[]));
+  for(const id of await DB.keys("fichiers"))if(!used.has(id))await DB.del("fichiers",id);
 }
-async function setDirty(v){S.dirty=v;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
+let CHGN=0;/* nombre de changements : ce qui est modifié pendant un export reste à exporter */
+async function setDirty(v){S.dirty=v;if(v)CHGN++;try{await DB.put("meta",{k:"dirty",v})}catch(e){}saveMark()}
 /* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
 function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&(S.fiches.length||phIds().length)))}
 
 /* ---------- 8. EXPORT / IMPORT / PDF ---------- */
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc=b=>{let c=-1;for(let i=0;i<b.length;i++)c=crcT[(c^b[i])&255]^(c>>>8);return(c^-1)>>>0};
+/* fichier d'un ZIP : lu une fois pour son contrôle, puis laissé dans le stockage du téléphone (b) au lieu d'être recopié en mémoire */
+const zent=async(n,b)=>{const d=new Uint8Array(await b.arrayBuffer());return {n,b,c:crc(d),L:d.length}};
+/* files : [{n: nom, d: contenu}] ou fichiers préparés par zent */
 function zip(files){
   const enc=new TextEncoder();let off=0;const loc=[],cen=[];
   files.forEach(f=>{
-    const n=enc.encode(f.n),c=crc(f.d),L=f.d.length;
+    const n=enc.encode(f.n),c=f.b?f.c:crc(f.d),L=f.b?f.L:f.d.length;
     const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(12,0x21,true);h.setUint32(14,c,true);h.setUint32(18,L,true);h.setUint32(22,L,true);h.setUint16(26,n.length,true);
-    loc.push(new Uint8Array(h.buffer),n,f.d);
+    loc.push(new Uint8Array(h.buffer),n,f.b||f.d);
     const g=new DataView(new ArrayBuffer(46));g.setUint32(0,0x02014b50,true);g.setUint16(4,20,true);g.setUint16(6,20,true);g.setUint16(8,0x0800,true);g.setUint16(14,0x21,true);g.setUint32(16,c,true);g.setUint32(20,L,true);g.setUint32(24,L,true);g.setUint16(28,n.length,true);g.setUint32(42,off,true);
     cen.push(new Uint8Array(g.buffer),n);off+=30+n.length+L;
   });
@@ -86,14 +90,15 @@ function zip(files){
   return new Blob([...loc,...cen,new Uint8Array(e.buffer)]);
 }
 
-function unzip(u8){
-  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength);let e=u8.length-22;
-  while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
-  const n=dv.getUint16(e+10,true),dec=new TextDecoder(),out={};let p=dv.getUint32(e+16,true);
+/* Contenu d'un ZIP : { nom: fonction qui lit ce fichier }. Seuls les fichiers demandés sont lus (une sauvegarde contient aussi tous les PDF, inutiles pour « Importer ») */
+async function unzip(f){
+  const rd=async(a,b)=>new Uint8Array(await f.slice(a,b).arrayBuffer()),z0=Math.max(0,f.size-65557),t=await rd(z0,f.size),tv=new DataView(t.buffer);let e=t.length-22;
+  while(e>=0&&tv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw 0;
+  const n=tv.getUint16(e+10,true),dec=new TextDecoder(),out={},p0=tv.getUint32(e+16,true),u8=await rd(p0,p0+tv.getUint32(e+12,true)),dv=new DataView(u8.buffer);let p=0;
   for(let i=0;i<n;i++){
     const m=dv.getUint16(p+10,true),sz=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),xl=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
-    if(m!==0)throw 0;const s=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true);
-    out[dec.decode(u8.subarray(p+46,p+46+nl))]=u8.subarray(s,s+sz);p+=46+nl+xl+cl;
+    if(m!==0)throw 0;
+    out[dec.decode(u8.subarray(p+46,p+46+nl))]=async()=>{const h=new DataView((await rd(lo,lo+30)).buffer),s=lo+30+h.getUint16(26,true)+h.getUint16(28,true),d=await rd(s,s+sz);if(d.length!==sz)throw 0;return d};p+=46+nl+xl+cl;
   }
   return out;
 }
@@ -106,16 +111,16 @@ async function shareFiles(files){
   catch(e){if(e&&e.name==="AbortError")return false;toast("Partage impossible : "+((e&&e.message)||"erreur"));return false}
   for(const f of files){saveFile(f);if(files.length>1)await new Promise(r=>setTimeout(r,400))}
   return true}
-/* Renvoie false si l'envoi a été annulé (partage fermé) ou a échoué */
-async function dl(name,data){
+/* Renvoie false si l'envoi a été annulé (partage fermé) ou a échoué ; null si l'iPhone redemande un toucher avant de partager (seulement si tap) */
+async function dl(name,data,tap){
   if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return true}
   if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;await showPdf(data,name);return true}
   const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
   try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return true}}
   catch(e){if(e&&e.code==="declined")return false}
   const file=new File([data],name,{type});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return true}}
-  catch(e){if(e&&e.name==="AbortError")return false}
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){if(tap&&navigator.userActivation&&!navigator.userActivation.isActive)return null;await navigator.share({files:[file]});return true}}
+  catch(e){if(e&&e.name==="AbortError")return false;if(tap&&e&&e.name==="NotAllowedError")return null}
   try{saveFile(file);return true}
   catch(e){toast("Échec du téléchargement.");return false}
 }
@@ -145,32 +150,45 @@ function ficheDirs(f){
   if(!out.length)out.push("Autres fiches");
   return out.filter((d,i)=>out.findIndex(x=>x.toLowerCase()===d.toLowerCase())===i);
 }
-async function allPdfs(){
-  const out=[],used=new Set();
-  for(const f of fichesStables()){
-    const b=await pdfBlob(f);/* avec ses annexes : dans Fichiers, les liens ne s'ouvrent pas (Gio 24/12) */if(!b)continue;
-    const d=new Uint8Array(await b.arrayBuffer()),base=pdfBase(f);
-    for(const x of ficheDirs(f)){const dr="PDF/"+x;let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({n,d})}
+async function allPdfs(step){
+  const out=[],used=new Set(),F=fichesStables();out.bad=[];
+  for(const [i,f] of F.entries()){if(step)step(i+1,F.length);
+    const b=await pdfBlob(f);/* avec ses annexes : dans Fichiers, les liens ne s'ouvrent pas (Gio 24/12) */if(!b){out.bad.push(f.titre);continue}
+    const z=await zent("",b),base=pdfBase(f);
+    for(const x of ficheDirs(f)){const dr="PDF/"+x;let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({...z,n})}
   }
   return out;
 }
+/* Export en cours ou prêt. Safari n'autorise le partage que juste après un toucher : si la préparation a été longue,
+   le bouton devient « Enregistrer la sauvegarde » et un 2e toucher ouvre le partage (avant : simple téléchargement, sans le menu de partage). */
+let EXP=null;/* {busy} pendant la préparation, puis {name,z,n (valeur de CHGN au départ)} */
+const expBtn=(t,off)=>{const b=$("#expb");b.textContent=t;b.disabled=!!off};
+function expEnd(){EXP=null;expBtn("Exporter")}
+async function expSend(tap){const X=EXP,ok=await dl(X.name,X.z,tap);
+  if(ok){if(X.n===CHGN)await setDirty(false);expEnd();return}/* partage annulé : « Sauvegarde » reste orange, le fichier reste prêt */
+  expBtn("Enregistrer la sauvegarde");if(ok===null)toast("Sauvegarde prête : touche « Enregistrer la sauvegarde ».")}
 async function exportAll(){
+  if(EXP&&EXP.busy)return;if(EXP&&EXP.n===CHGN)return expSend();
+  EXP={busy:1};expBtn("Préparation…",1);const n0=CHGN;PCA=new Map();
   try{
-    const files=await DB.all("fichiers"),enc=new TextEncoder(),zf=[],manifest=[];
-    for(const r of files){
+    /* les fiches d'abord, puis les photos : une photo ajoutée pendant l'export ne peut pas manquer */
+    const fiches=S.fiches.slice(),listes=JSON.parse(JSON.stringify(S.listes)),d0=await DB.get("meta","draft"),dr=d0&&fixFiche(d0.v),
+      enc=new TextEncoder(),zf=[],manifest=[],used=usedIds(fiches.concat(dr?[dr]:[]));
+    for(const id of used){const r=await DB.get("fichiers",id);if(!r)continue;
       const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
-      manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push({n:path,d:new Uint8Array(await r.blob.arrayBuffer())});
+      manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push(await zent(path,r.blob));
     }
-    if(window.jspdf){toast("Préparation des PDF…");for(const x of await allPdfs())zf.push(x)}
+    if(window.jspdf){const P=await allPdfs((i,n)=>expBtn("Préparation… "+i+" / "+n,1));for(const x of P)zf.push(x);if(P.bad.length)toast("PDF impossible pour : "+P.bad.join(", ")+". Les fiches et les photos sont bien dans la sauvegarde.")}
     else toast("PDF non ajoutés (module PDF non chargé) : la sauvegarde est faite quand même.");
     /* photos allégées de chaque client : PDF/Clients/<client>/Photos/<dossier photos>/ et …/Photos/Fiches/<fiche>/ */
     {const C={};phKeys().forEach(k=>C[k]=[]);/* client dont il ne reste que les photos : gardé aussi */
       fichesStables().forEach(f=>{const c=clientOf(f);if(c)(C[norm(c)]=C[norm(c)]||[]).push(f)});
       for(const k in C)for(const x of await clientPhotoEntries(k,C[k],"PDF/"+keyPath("c")+"/"+clientDir(k)+"/Photos/"))zf.push(x)}
-    zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches:S.fiches,listes:S.listes,manifest}))});
+    zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches,listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
-    await dl("classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",zip(zf)).then(ok=>ok&&setDirty(false));/* partage annulé : « Sauvegarde » reste orange */
-  }catch(e){toast("Export impossible : "+((e&&e.message)||"erreur"))}
+    EXP={n:n0,name:"classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",z:zip(zf)};
+    await expSend(true);
+  }catch(e){expEnd();toast("Export impossible : "+((e&&e.message)||"erreur"))}finally{PCA=null}
 }
 /* Dossier client : appui long (ou bouton « Enregistrer ») → les PDF du client, un fichier par fiche (sans ZIP),
    envoyés au menu de partage de l'iPhone → « Enregistrer dans Fichiers » → choix du dossier.
@@ -178,9 +196,10 @@ async function exportAll(){
    (Safari n'autorise le partage que juste après un toucher). */
 let CLS=null;
 const clientFiches=k=>S.fiches.filter(f=>{const c=clientOf(f);return c&&norm(c)===k});
-async function clientPdfFiles(k){
+/* stop : menu refermé, inutile de continuer */
+async function clientPdfFiles(k,stop){
   const out=[],used=new Set();
-  for(const f of clientFiches(k)){
+  for(const f of clientFiches(k)){if(stop&&stop())break;
     const b=await pdfBlob(f);if(!b)continue;
     const base=pdfBase(f);let n=base+".pdf",i=2;
     while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());
@@ -199,13 +218,13 @@ async function clSaveOpen(k){
   $("#clsm").textContent="Préparation des PDF…";$("#clsp").textContent="";
   const b=$("#clsb"),bp=$("#clspb");b.disabled=true;b.textContent="Enregistrer";bp.disabled=true;bp.textContent="📷 Photos allégées";
   openOv("clsave");
-  let files=[];try{files=await clientPdfFiles(k)}catch(e){}
+  let files=[];try{files=await clientPdfFiles(k,()=>CLS!==me)}catch(e){}
   if(CLS!==me)return;
   me.files=files;
   $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":L.length?"Aucun PDF n’a pu être créé pour ce client.":"Aucune fiche pour ce client, seulement des photos.";
   if(files.length){b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false}
   $("#clsp").textContent="Préparation des photos allégées…";
-  let ph=[];try{ph=await clientPhotoEntries(k,L,"Photos "+safeDir(nom)+"/")}catch(e){}
+  let ph=[];try{ph=await clientPhotoEntries(k,L,"Photos "+safeDir(nom)+"/",()=>CLS!==me)}catch(e){}
   if(CLS!==me)return;
   if(!ph.length){$("#clsp").textContent="Aucune photo pour ce client.";return}
   const z=zip(ph),mo=(z.size/1048576).toLocaleString("fr-FR",{maximumFractionDigits:1});
@@ -236,10 +255,10 @@ let IMPQ=null;
 async function importFile(e){
   const f=e.target.files[0];e.target.value="";IMPQ=null;if(!f)return;
   try{
-    const z=unzip(new Uint8Array(await f.arrayBuffer())),j=JSON.parse(new TextDecoder().decode(z["fiches.json"]));
+    const z=await unzip(f),j=JSON.parse(new TextDecoder().decode(await z["fiches.json"]()));
     if(!Array.isArray(j.fiches))throw 0;
     const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
-    const P=arr(j.manifest).filter(m=>m&&m.id&&z[m.path]).map(m=>({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([z[m.path]],{type:m.type||""})}));
+    const P=[];for(const m of arr(j.manifest))if(m&&m.id&&z[m.path])P.push({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([await z[m.path]()],{type:m.type||""})});
     IMPQ={F,P,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
     if(!S.fiches.length&&!phIds().length)return await impGo();
     const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
@@ -258,4 +277,6 @@ async function impGo(){
     await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }
-function openMenu(){openOv("menu")}
+function openMenu(){if(EXP&&!EXP.busy&&EXP.n!==CHGN)expEnd();/* fiches changées depuis : l'export est à refaire */openOv("menu")}
+/* écran refermé : un export prêt mais pas envoyé est oublié (il prend de la place en mémoire) */
+function menuClose(){if(EXP&&!EXP.busy)expEnd();closeOv("menu")}

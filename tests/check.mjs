@@ -633,7 +633,7 @@ const xr = await pg.evaluate(async () => {
     F("x9", "Brouillon", { ...P, automate: "APM 802", afinir: true }), F("x10", "Rapport ter", { afinir: true }, "Hôpital A/B"), F("x11", "Divers", {}), F("x12", "Rangée", { ...P, moteur: "Volvo", dossier: "Sous" })];
   await imp(zip([{ n: "fiches.json", d: enc.encode(JSON.stringify({ fiches, listes: { dossier: ["Sous", "Dessus"], parent: { "d:Sous": "d:Dessus", "d:Dessus": "a:Procédures" }, photos: { "client photo": [{ n: "Armoire", ids: ["ph1"] }] } }, manifest: [{ id: "ph1", type: "image/jpeg", path: "fichiers/ph1.jpg" }] })) }, { n: "fichiers/ph1.jpg", d: new Uint8Array([1, 2, 3]) }]));
   let z = null; window.dl = async (n, b) => { if (CAP) return d0(n, b); z = b; return true }; /* les PDF passent aussi par dl */
-  const run = async () => { await exportAll(); return Object.keys(unzip(new Uint8Array(await z.arrayBuffer()))).filter(n => n.startsWith("PDF/")).map(n => n.slice(4)).sort() };
+  const run = async () => { await exportAll(); return Object.keys(await unzip(z)).filter(n => n.startsWith("PDF/")).map(n => n.slice(4)).sort() };
   const a = await run(); S.fiches.reverse(); const b = await run();
   await imp(z); const re = S.fiches.length + "," + phIds().length + "," + !!(await DB.get("fichiers", "ph1")); window.dl = d0;
   await imp(keep); return { a, stable: a.join() === b.join(), re, remis: avant === S.fiches.map(f => JSON.stringify(f)).sort().join() };
@@ -701,17 +701,19 @@ const anc = await pg.evaluate(async () => {
   openAuto(1); openEq("automate"); r.push(/APM 802/.test($("#list").innerText));
   for (const f of F) await DB.del("fiches", String(f.id)); await load(); goUp("a:Dépannage"); return r.join("|") });
 ok(anc === "1|1|1|1|360-430-Conforme|true", "anciennes fiches : ouverture, modification et PDF (" + anc + ")");
-// Photos des sous-étapes (1.1, 1.2…) : gardées par le ménage des fichiers, copiées par « Dupliquer »
+// Photos des sous-étapes (1.1, 1.2…) : gardées par le ménage des fichiers, partagées avec la copie par « Dupliquer »
 const sub = await pg.evaluate(async () => {
   const fid = uid(); await DB.put("fichiers", { id: fid, name: "photo.jpg", type: "image/jpeg", blob: new Blob(["x"], { type: "image/jpeg" }) });
   const f = modelOf("procedure"); f.titre = "Test sous-étape photo"; f.sections[0].items = [{ t: "a", files: [], subs: [{ t: "sous", files: [{ fid, rid: fid, shapes: [] }] }] }];
   await DB.put("fiches", f); await load(); await cleanup(); const kept = !!(await DB.get("fichiers", fid));
   S.cur = f.id; await dupSheet(); closeOv("ed"); const c = S.fiches.find(x => x.titre === "Test sous-étape photo (copie)"), cf = c && c.sections[0].items[0].subs[0].files[0];
-  const copied = !!(cf && cf.fid !== fid && await DB.get("fichiers", cf.fid));
-  for (const x of [f, c]) if (x) await DB.del("fiches", x.id); await load(); await cleanup(); renderHome();
-  return kept + "|" + copied;
+  const one = !!cf && cf.fid === fid && (await DB.keys("fichiers")).filter(k => k === fid).length === 1;
+  /* la fiche d'origine supprimée : la copie garde sa photo ; les deux supprimées : la photo aussi */
+  await DB.del("fiches", f.id); await load(); await cleanup(); const alive = !!(await DB.get("fichiers", fid));
+  if (c) await DB.del("fiches", c.id); await load(); await cleanup(); renderHome();
+  return [kept, one, alive, !(await DB.get("fichiers", fid))].join("|");
 });
-ok(sub === "true|true", "photos des sous-étapes gardées et copiées par Dupliquer (" + sub + ")");
+ok(sub === "true|true|true|true", "photos des sous-étapes gardées ; Dupliquer ne les enregistre pas 2 fois et n'en perd aucune (" + sub + ")");
 
 // « Dupliquer la fiche » depuis l'écran Modifier : la copie garde ce qui est écrit, même pas encore enregistré
 const dupEd = await pg.evaluate(async () => {
@@ -795,6 +797,34 @@ const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   const L0 = await DB.get("meta", "listes"); EQUIP.push(["x_ancien", "Ancien"]); await load(); r.eqx = !EQUIP.some(x => x[0] === "x_ancien") && EQUIP.length === 4 + S.listes.eqx.length; if (L0) await DB.put("meta", L0);
   delete S.listes.photos["client orphelin"]; goUp("c"); return r });
 ok(Object.values(rl).every((v, i) => Object.keys(rl)[i] === "n0" ? v === 1 : v), "relecture 22/12 : Ignorer, photo illisible, hors connexion, nombres, photos client (" + JSON.stringify(rl) + ")");
+
+// Relecture 24/12 : liens gardés par « Coller un texte », photo encore en préparation, export (2e toucher, changement pendant l'export), photo partagée jamais effacée
+const r24 = await pg.evaluate(async () => { const r = {}, w = n => new Promise(z => setTimeout(z, n)), P = ["Pa", "Pb", "Pc"].map(t => Object.assign(modelOf("procedure"), { titre: t }));
+  for (const p of P) await DB.put("fiches", p); await load(); const [a, b, c] = P.map(p => p.id), T = () => document.getElementById("toast").textContent;
+  E = modelOf("depannage"); E.titre = "R24"; const I = () => E.sections[0].items; I().splice(0, 1, { t: "x", files: [], proc: a, subs: [{ t: "y", files: [], proc: b }] }, { t: "z", files: [], proc: c }); edOpen();
+  pasteSteps(0, "Étape 1 – Un\n1.1 sous\nÉtape 2 – Deux"); r.liens = I()[0].proc === a && I()[0].subs[0].proc === b && I()[1].proc === c;
+  pasteSteps(0, "Étape 1 – Seule"); r.trop = I().length === 1 && I()[0].proc === a && /Pb/.test(T()) && /Pc/.test(T());
+  /* « Enregistrer » touché alors que la photo n'est pas encore prête : elle est quand même dans la fiche */
+  const cv = document.createElement("canvas"); cv.width = 3000; cv.height = 2000; cv.getContext("2d").fillRect(0, 0, 900, 900); const bl = await new Promise(k => cv.toBlob(k, "image/jpeg", .9));
+  PICK = { i: 0, j: "0" }; const add = onFiles({ target: { files: [new File([bl], "1.jpg", { type: "image/jpeg" })], value: "" } }); await edSave(); await add; closeOv("pv");
+  const id = E.id, f = await DB.get("fiches", id); r.photo = f.sections[0].items[0].files.length === 1;
+  E = JSON.parse(JSON.stringify(f)); edOpen(); const ad2 = onFiles({ target: { files: [new File([bl], "2.jpg", { type: "image/jpeg" })], value: "" } }); edBack(); r.retour = document.getElementById("ed").classList.contains("on");
+  await ad2; await w(50); r.demande = document.getElementById("edq").classList.contains("on"); edqGo(0); await w(100); closeOv("pv");
+  /* photo de la réserve utilisée aussi par une autre fiche : supprimée de la réserve, gardée pour l'autre */
+  const x = f.sections[0].items[0].files[0], g = modelOf("procedure"); g.titre = "R24 réserve"; g.afinir = 1; g.res = [{ fid: x.fid, rid: x.rid }]; await DB.put("fiches", g); await load();
+  E = JSON.parse(JSON.stringify(g)); delete E.res; edOpen(); await edSave(); closeOv("pv"); r.partage = !!(await DB.get("fichiers", x.fid));
+  /* export : partage refusé faute de toucher récent → bouton prêt, 2e toucher sans tout refaire ; un changement pendant l'export reste à exporter */
+  const d0 = dl, n = [], B = document.getElementById("expb"), pd = allPdfs; let faits = 0; window.allPdfs = async s => { faits++; return pd(s) };
+  window.dl = async (nm, z, tap) => { if (CAP) return d0(nm, z); n.push(tap); return tap ? null : true }; await setDirty(true); openMenu(); await exportAll();
+  r.pret = B.textContent === "Enregistrer la sauvegarde" && !B.disabled && S.dirty; await exportAll(); r.envoi = n.join() === "true," && faits === 1 && !S.dirty && B.textContent === "Exporter";
+  window.dl = async (nm, z) => CAP ? d0(nm, z) : true; await setDirty(true); const ex = exportAll(); await setDirty(true); await ex; r.pendant = S.dirty; menuClose(); window.dl = d0; window.allPdfs = pd;
+  /* sauvegarde sans les photos qui ne servent plus ; PDF impossible signalé */
+  await DB.put("fichiers", { id: "orphelin", name: "p.jpg", type: "image/jpeg", blob: bl }); let Z = null; window.dl = async (nm, z) => { if (CAP) return d0(nm, z); Z = z; return true }; await exportAll(); window.dl = d0;
+  const N = Object.keys(await unzip(Z)); r.orphelin = !N.some(k => k.includes("orphelin")) && N.includes("fichiers/" + x.fid + ".jpg");
+  /* fabrication d'un PDF devenue inutile : arrêtée */
+  r.stop = await pdfBlob(f, () => true) === null && !!(await pdfBlob(f));
+  for (const q of [...P, f, g]) await DB.del("fiches", q.id); await load(); await cleanup(); await dropDraft(); E = null; S.cur = null; S.back = []; renderHome(); return r });
+ok(Object.values(r24).every(Boolean), "relecture 24/12 : liens, photos en préparation, export, photos partagées (" + JSON.stringify(r24) + ")");
 
 // Chantier : titre + « À finir » + photos, puis la page se ferme sans « Enregistrer » : tout revient à la réouverture
 await pg.evaluate(async () => { for (const f of await DB.all("fiches")) await DB.del("fiches", f.id); await DB.del("meta", "draft"); E = modelOf("depannage"); edOpen();

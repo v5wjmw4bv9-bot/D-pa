@@ -14,7 +14,7 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
 function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
-function goProc(id){if(S.cur)S.back.push(S.cur);openFiche(id)}
+function goProc(id){if(S.cur)S.back.push(S.cur);if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;/* le PDF avec annexes de la fiche quittée n'est plus à préparer */openFiche(id)}
 const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`<div><button onclick="goProc('${esc(p.id)}')" style="margin-top:6px">📘 Voir la procédure : ${esc(p.titre)}</button></div>`:""};
 const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
@@ -358,10 +358,10 @@ async function delSheet(btn){
   const id=S.cur;if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
   armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
-const cloneFile=async id=>{const r=await DB.get("fichiers",id);if(!r)return id;const n=uid();await DB.put("fichiers",{...r,id:n});return n};
+/* la copie utilise les mêmes photos que la fiche d'origine, sans les enregistrer une 2e fois ; une photo n'est effacée que quand plus aucune fiche ne s'en sert (usedIds) */
 async function dupSheet(){
   const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
-  for(const s of c.sections){s.id=uid();for(const x of secFiles(s)){const same_=x.rid===x.fid,a=await cloneFile(x.fid);x.rid=same_?a:await cloneFile(x.rid);x.fid=a;delete x.src/* l'original reste à la fiche d'origine */}}
+  for(const s of c.sections){s.id=uid();for(const x of secFiles(s))delete x.src/* l'original reste à la fiche d'origine */}
   /* les photos à placer restent à la fiche d'origine (sauf celles qu'elle n'a pas encore enregistrées, pour ne pas les perdre) */
   {const o=new Set(resIds(S.fiches.find(f=>same(f.id,S.cur))));c.res=resOf(c).filter(x=>!o.has(x.fid));if(!c.res.length)delete c.res}
   await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();

@@ -67,14 +67,14 @@ async function phFiles(e){
 /* Pour « Enregistrer » (dossier client) et l'export : les dossiers photos tels quels,
    puis les photos des fiches (annotées comprises), allégées de la même façon, un dossier par fiche. */
 const fichePhotos=f=>f.sections.filter(s=>s.type!=="docs").flatMap(secFiles).filter(x=>x&&x.rid);
-async function clientPhotoEntries(k,L,pre){
+async function clientPhotoEntries(k,L,pre,stop){
   const out=[],used=new Set(),uniq=b=>{let n=b,i=2;while(used.has(n.toLowerCase()))n=b+" ("+(i++)+")";used.add(n.toLowerCase());return n};
   for(const d of phDirs(k)){const dr=uniq(pre+safeDir(d.n));let n=0;
-    for(const id of d.ids){const r=await DB.get("fichiers",id).catch(()=>null);if(r&&r.blob)out.push({n:dr+"/photo "+(++n)+".jpg",d:new Uint8Array(await r.blob.arrayBuffer())})}}
+    for(const id of d.ids){const r=await DB.get("fichiers",id).catch(()=>null);if(r&&r.blob)out.push(await zent(dr+"/photo "+(++n)+".jpg",r.blob))}}
   for(const f of L){
     const P=fichePhotos(f);if(!P.length)continue;const dr=uniq(pre+"Fiches/"+pdfBase(f));let n=0;
-    for(const x of P){const r=await DB.get("fichiers",x.rid).catch(()=>null);if(!r||!r.blob||!/^image\//.test(r.blob.type||r.type||"image/"))continue;
-      const b=await lightJpg(r.blob);if(b)out.push({n:dr+"/photo "+(++n)+".jpg",d:new Uint8Array(await b.arrayBuffer())})}
+    for(const x of P){if(stop&&stop())return out;const r=await DB.get("fichiers",x.rid).catch(()=>null);if(!r||!r.blob||!/^image\//.test(r.blob.type||r.type||"image/"))continue;
+      const b=await lightJpg(r.blob);if(b)out.push(await zent(dr+"/photo "+(++n)+".jpg",b))}
   }
   return out;
 }
