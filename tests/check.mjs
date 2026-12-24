@@ -227,9 +227,9 @@ ok(pps.all === "Contrôle courroie zorglub,Panne zorglub" && pps.dep === "Panne 
 const anx = await pg.evaluate(async () => { const N = (t, L) => { const f = modelOf("procedure"); f.titre = t; f.sections[0].items = L.map(p => ({ t: "Texte " + t, files: [], subs: [], proc: p && p.id })); return f };
   const a = N("Aaa", [null]), b = N("Bbb", [a]), c = N("Ccc", [null]), m = N("Mmm", [b, a, b]); a.sections[0].items[0].proc = b.id; c.sections[0].items[0].proc = m.id; a.sections[0].items.push({ t: "x", files: [], subs: [{ t: "y", files: [], proc: c.id }] });
   S.fiches.push(a, b, c, m); window.__txt = []; await pdfBlob(m); const t = window.__txt, n = x => t.filter(y => y === x).length;
-  const r = { titres: t.filter(x => /^Annexe \d – /.test(x)).join(), b: n("Voir annexe 1 : Bbb"), a: n("Voir annexe 2 : Aaa"), c: n("Voir annexe 3 : Ccc"), boucle: n("Procédure : Mmm"), rep: ["Annexe 1", "Annexe 2", "Annexe 3"].every(x => n(x) >= 1) };
+  const r = { titres: t.filter(x => ["Mmm", "Aaa", "Bbb", "Ccc"].includes(x)).join(), b: n("Voir annexe 1 : Bbb"), a: n("Voir annexe 2 : Aaa"), c: n("Voir annexe 3 : Ccc"), boucle: n("Procédure : Mmm"), rep: ["Annexe 1", "Annexe 2", "Annexe 3"].every(x => n(x) >= 1) };
   window.__txt = []; await pdfBlob(m, false); r.zip = !window.__txt.some(x => /annexe/i.test(x)) && window.__txt.includes("Procédure : Bbb"); S.fiches = S.fiches.filter(x => ![a, b, c, m].includes(x)); return r });
-ok(anx.titres === "Annexe 1 – Bbb,Annexe 2 – Aaa,Annexe 3 – Ccc" && anx.b === 3 && anx.a === 2 && anx.c === 1 && anx.boucle === 1 && anx.rep && anx.zip, "PDF : procédures liées en annexe (" + JSON.stringify(anx) + ")");
+ok(anx.titres === "Mmm,Bbb,Aaa,Ccc" && anx.b === 3 && anx.a === 2 && anx.c === 1 && anx.boucle === 1 && anx.rep && anx.zip, "PDF : procédures liées en annexe (" + JSON.stringify(anx) + ")");
 
 // PDF fiche simple : lien « Procédure : … » à côté du numéro de l'étape (zone touchable), plus de gros bouton en haut
 const plk = await pg.evaluate(async () => { const p = modelOf("procedure"); p.titre = "Test résistance"; S.fiches.push(p);

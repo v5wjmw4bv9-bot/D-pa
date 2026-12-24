@@ -461,13 +461,13 @@ async function toPdf(){
     const PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
     if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
        équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
-      const T=((an?"Annexe "+an+" – ":"")+String(f.titre||"")).replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...(f.simple?BLEU:[0,0,0]));
+      const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...(f.simple?BLEU:[0,0,0]));
       doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0);y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);f.simple?doc.line(M-4,y,M+TW+4,y):doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
       const EQ=eqTags(f);
       if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0)}
       if(String(f.defaut||"").trim()){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.splitTextToSize(("Défaut : "+f.defaut).replace(/’/g,"'"),TW).forEach(l=>{y+=5.4;doc.text(l,M+TW/2,y,{align:"center"})})}
       y+=8}
-    else{para((an?"Annexe "+an+" – ":"")+f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
+    else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
     for(const s of f.sections){
       if(!has(s))continue;
       if(s.form==="sign"){
