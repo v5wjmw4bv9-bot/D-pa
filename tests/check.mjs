@@ -203,6 +203,16 @@ const lnk = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = 
   const r = { simple: !!E.simple, sel: !!btn, ok: same(v, p.id), linked, path: path.join(">"), closed: !$("#ppick").classList.contains("on"), noEss }; E = null; S.fiches = S.fiches.filter(x => x !== p && x !== ess); return r });
 ok(lnk.simple && lnk.sel && lnk.ok && lnk.linked && lnk.closed && lnk.noEss && lnk.path === "Procédures>Moteur>Volvo TAD", "fiche dépannage : étape liée à une procédure choisie par les dossiers, pas d'essai (" + JSON.stringify(lnk) + ")");
 
+// Sous-étape (2.2…) liée à une procédure : choix, lien dans le PDF, puis lien enlevé ; l'étape elle-même n'est pas touchée
+const lks = await pg.evaluate(async () => { const p = modelOf("procedure"); p.titre = "Réamorcer zorglub"; S.fiches.push(p);
+  E = modelOf("depannage"); E.titre = "X"; edHtml(); const i = E.sections.findIndex(s => s.type === "etapes"); addSub(i, 0); addSub(i, 0);
+  const it = E.sections[i].items[0]; it.subs[1].t = "Si désamorcé"; edHtml(); const B = () => [...document.querySelectorAll("#edbody .ssub")][1];
+  [...B().querySelectorAll("button")].find(x => x.textContent.includes("Lier une procédure")).click(); ppQ("zorglub"); document.querySelector("#ppres .ppc").click();
+  const r = { ok: same(it.subs[1].proc, p.id) && !it.proc && !it.subs[0].proc, shown: B().textContent.includes("Réamorcer zorglub") };
+  const f = E; PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.includes("Procédure : Réamorcer zorglub") && PLNK.length === 1 && same(PLNK[0].id, p.id);
+  B().querySelector('[aria-label="Enlever le lien"]').click(); r.del = !it.subs[1].proc; E = null; S.fiches = S.fiches.filter(x => x !== p); return r });
+ok(lks.ok && lks.shown && lks.pdf && lks.del, "sous-étape liée à une procédure, lien dans le PDF (" + JSON.stringify(lks) + ")");
+
 // Lier une procédure : la recherche trouve une fiche dans Procédures et Procédures de dépannage (ou seulement dans le dossier ouvert)
 const pps = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Contrôle courroie zorglub"; S.fiches.push(p); const d = modelOf("depannage"); d.titre = "Panne zorglub"; S.fiches.push(d);
   E = modelOf("depannage"); E.titre = "X"; edHtml(); ppOpen(E.sections.findIndex(s => s.type === "etapes"), 0);

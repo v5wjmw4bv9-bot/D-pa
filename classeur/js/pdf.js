@@ -368,9 +368,9 @@ async function toPdf(){
             T.forEach((ln,r)=>doc.text(ln,x0,ty+2.5+r*4.3));ty+=T.length*4.3+2});unred()}});
       y+=rh+gapL+lab+5}};
   /* Bloc d'une fiche simple : intitulé, texte puis photos ; l'intitulé et le texte restent ensemble */
-  /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ; touchable dans l'aperçu (PLNK) */
-  const plink=(lab,sz,pr)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),CW),lw=doc.getTextWidth(L[L.length-1]);
-    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=M+lw+5;
+  /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ou après le texte d'une sous-étape (xe = fin de ce texte) ; touchable dans l'aperçu (PLNK) */
+  const plink=(lab,sz,pr,xe)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),CW),lw=doc.getTextWidth(L[L.length-1]);
+    const t=("Procédure : "+pr.titre).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=xe?xe+5:M+lw+5;
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()})};
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
@@ -408,7 +408,7 @@ async function toPdf(){
        (« Automate : » en bleu, « Si … : » en noir, ou en rouge si c'est un défaut) */
     if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim(),si=/^(si\b|s'ils?\b)/i.test(f0),m=f0.match(si?/^([^:]{1,80}:)\s*(.*)$/:/^([^:]{1,40}:)\s*(.*)$/);
       const C=!si?BLEU:m&&SIRED.test(m[1])?ROUGE:[0,0,0],W=(x,b,c)=>x.split(/\s+/).filter(Boolean).map(w=>[w,b,c]);
-      rich([[lab,1,BLEU],["–",1,BLEU],...W(m?m[1]:"",1,C),...W(m?m[2]:f0,0,[0,0,0])],M,CW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}
+      const xe=rich([[lab,1,BLEU],["–",1,BLEU],...W(m?m[1]:"",1,C),...W(m?m[2]:f0,0,[0,0,0])],M,CW,false);if(pr)plink(lab,sz,pr,xe);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}
     doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t)};
   /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */
@@ -434,7 +434,7 @@ async function toPdf(){
       const G=[];l.forEach(k=>{const p=G[G.length-1];if(!k[3]&&p&&!p[3]&&p[1]===k[1]&&String(p[2])===String(k[2]))p[0]+=" "+k[0];else G.push(k.slice())});
       G.forEach(k=>{if(k[3]==="n"){doc.setFillColor(...nrgb(k[0]));doc.circle(x+2.8,y-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(k[0],x+2.8,y-.45,{align:"center"});
           if(k[4]){doc.setFont("helvetica","normal");doc.setFontSize(11);doc.setTextColor(0,0,0);doc.text(k[4],x+5.2,y)}x+=ww(k)+(k[4]?.2:0)+sp;return}
-        doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)})};
+        doc.setFont("helvetica",k[1]?"bold":"normal");doc.setFontSize(11);doc.setTextColor(...k[2]);doc.text(k[0],x,y);x+=ww(k)+sp});doc.setTextColor(0,0,0)});return X0+cw};
   const WP=[28,28,30,45,45,28,32];WP.push(TW-WP.reduce((a,b)=>a+b,0));
   const WI=[45,32,28,28,32,28,28];WI.push(TW-WI.reduce((a,b)=>a+b,0));
   let W=WP,HD=PALCOLS;
@@ -472,7 +472,7 @@ async function toPdf(){
     if(SG2.length){y+=2;need(38);doc.setFont("helvetica","bold");doc.setFontSize(10);doc.setTextColor(0,0,0);
       SG2.forEach(([k,t],n)=>{const x=M+n*90;doc.text(t,x,y+4);doc.setDrawColor(120);doc.rect(x,y+6,80,28);doc.addImage(s.data[k],"PNG",x+1,y+7,78,26)});y+=38}
     const R=frows(s);if(R.length){y+=1.8;HD=colsOf(s);W=s.form==="impact"?WI:WP;row(HD.map(c=>c[1]),true);R.forEach(r=>row(HD.map(([k])=>r[k]),false));y+=3}
-    if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const pr=it.proc&&S.fiches.find(x=>same(x.id,it.proc));
+    if(s.texte)para(s.texte,11);for(const [i,it] of s.items.entries()){const prOf=o=>o.proc&&S.fiches.find(x=>same(x.id,o.proc)),pr=prOf(it);
       if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
       if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+(pr?" (voir procédure : "+pr.titre+")":""),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
       else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
@@ -480,7 +480,7 @@ async function toPdf(){
         const ti=String(it.ti||"").trim();doc.setFont("helvetica","normal");doc.setFontSize(11);const t0=String(it.t||"").trim(),th0=t0?doc.splitTextToSize(t0.replace(/’/g,"'"),TW).length*4.73+2.5:0;
         y+=i?5:1;need(Math.min(th0+22,PB-M));const p0=doc.internal.getCurrentPageInfo().pageNumber,y0=y;y+=1.5;
         await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
-        for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2);
+        for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2,0,prOf(u));
         y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
         for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
         doc.setPage(p1);doc.setLineWidth(.2);doc.setDrawColor(0);continue}

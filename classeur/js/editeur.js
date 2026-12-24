@@ -129,10 +129,10 @@ function secEditor(s,i){
   return `<div class="thumbs">${s.files.map((f,j)=>ph?`<div><img data-f="${esc(f.rid)}" alt=""><b onclick="delFile(${i},${j})">×</b><i onclick="annOpen(${i},${j})">✎</i>${szSel(f,`${i},${j},null`)}</div>`:`<div class="doc">📄 ${esc(f.name)}<b onclick="delFile(${i},${j})">×</b></div>`).join("")}</div><div class="acts"><button onclick="pickFile(${i})">${ph?"+ Photo ou schéma":"+ Document"}</button></div>`;
 }
 /* Fiche procédure simple (terrain) : titre, équipements, puis des étapes (texte + photos). Pas de rubriques ni de catégorie à gérer. */
-/* Lier une procédure à une étape : on la choisit en parcourant les dossiers (Procédures → Automate → APM 802 → fiche), comme dans le classeur */
+/* Lier une procédure à une étape ou une sous-étape (j = "2" ou "2.0", voir itemOf) : on la choisit en parcourant les dossiers (Procédures → Automate → APM 802 → fiche), comme dans le classeur */
 const procPick=(i,j,it)=>{const p=it.proc&&S.fiches.find(f=>same(f.id,it.proc));
-  return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},${j})">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},${j})" aria-label="Enlever le lien">×</button></div>`
-    :`<div class="acts"><button onclick="ppOpen(${i},${j})">📘 Lier une procédure</button></div>`};
+  return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},'${j}')">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},'${j}')" aria-label="Enlever le lien">×</button></div>`
+    :`<div class="acts"><button onclick="ppOpen(${i},'${j}')">📘 Lier une procédure</button></div>`};
 let PP=null;
 const ppCard=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`;
 function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null,q:""};ppDraw();openOv("ppick")}
@@ -143,8 +143,8 @@ function ppRes(){const words=norm(PP.q).split(/\s+/).filter(Boolean),el=$("#ppre
   if(!words.length){el.innerHTML=PP.h;return}
   const A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words))]).filter(g=>g[1].length);
   el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(ppCard).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
-function ppDel(i,j){delete E.sections[i].items[j].proc;edHtml()}
-function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)E.sections[PP.i].items[PP.j].proc=p.id;PP=null;closeOv("ppick");edHtml()}
+function ppDel(i,j){delete itemOf(i,j).proc;edHtml()}
+function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)itemOf(PP.i,PP.j).proc=p.id;PP=null;closeOv("ppick");edHtml()}
 function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(ppCard).join(""):"";
   let t="Choisir une procédure",back=null,h="";
   if(!PP.cat)h=`<div class="fgrid">${AUTO.map(a=>ftile(esc(a[2]),plural(F.filter(f=>norm(f.categorie||"")===norm(a[0])).length,"fiche"),`ppGo({cat:'${a[0]}'})`,` data-pc="${a[0]}" style="--fd:${ICOL["a:"+a[0]]}"`)).join("")}</div>`;
@@ -164,7 +164,7 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (« Procédure : X » à côté de l'étape dans le PDF) */}
-    ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}</div>`).join("")}
+    ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}${procPick(i,j+"."+n,u)}</div>`).join("")}
     <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>
   <div class="acts"><button onclick="this.parentNode.nextElementSibling.style.display='block';this.parentNode.remove()">📋 Coller un texte (remplit les étapes)</button></div>

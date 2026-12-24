@@ -338,7 +338,7 @@ function secView(s){
   const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${esc(r[k])}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
   if(s.form==="iso")h+=[...new Set((s.rows||[]).map(r=>r.proc).filter(Boolean))].map(id=>procBtn({proc:id})).join("");
   if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
-  if(s.items.length)h+=`<ol class="steps">${s.items.map((x,n)=>`<li>${x.ti?`<b>${esc(x.ti)}</b>`:""}${stepView(x)}${procBtn(x)}${phv(x.files)}${(x.subs||[]).map((u,j)=>`<div style="margin-top:8px"><b>${n+1}.${j+1}</b> ${esc(u.t)}</div>${phv(u.files)}`).join("")}</li>`).join("")}</ol>`;
+  if(s.items.length)h+=`<ol class="steps">${s.items.map((x,n)=>`<li>${x.ti?`<b>${esc(x.ti)}</b>`:""}${stepView(x)}${procBtn(x)}${phv(x.files)}${(x.subs||[]).map((u,j)=>`<div style="margin-top:8px"><b>${n+1}.${j+1}</b> ${esc(u.t)}</div>${procBtn(u)}${phv(u.files)}`).join("")}</li>`).join("")}</ol>`;
   if(s.files.length)h+=s.type!=="docs"?phv(s.files):s.files.map(x=>`<div class="acts"><button onclick="docDl('${esc(x.fid)}')">📄 ${esc(x.name)}</button></div>`).join("");
   return h+"</div>";
 }
