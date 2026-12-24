@@ -404,11 +404,11 @@ async function toPdf(){
     y+=5};
   const stxt=async(lab,sz,t,pr,gap=0)=>{/* le texte remplit le bas de page ; la photo passe à la page suivante si besoin, à sa taille. ex : garder le titre avec sa 1re sous-étape */
     y+=gap;
-    /* sous-étape : « 1.1 – Automate : relever… » sur une seule ligne (numéro et début en bleu gras, consigne en gras) */
-    if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim();
-      if(!/^(si\b|s'ils?\b)/i.test(f0)){const m=f0.match(/^([^:]{1,40}:)\s*(.*)$/),tok=[[lab,1,BLEU],["–",1,BLEU]];
-        (m?m[1]:"").split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,BLEU]));(m?m[2]:f0).split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,[0,0,0]]));
-        rich(tok,M,CW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}}
+    /* sous-étape : toujours « 1.1 – texte » sur la même ligne, écriture normale (Gio 24/12) ; en gras seulement le numéro et un début avec deux-points
+       (« Automate : » en bleu, « Si … : » en noir, ou en rouge si c'est un défaut) */
+    if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim(),si=/^(si\b|s'ils?\b)/i.test(f0),m=f0.match(si?/^([^:]{1,80}:)\s*(.*)$/:/^([^:]{1,40}:)\s*(.*)$/);
+      const C=!si?BLEU:m&&SIRED.test(m[1])?ROUGE:[0,0,0],W=(x,b,c)=>x.split(/\s+/).filter(Boolean).map(w=>[w,b,c]);
+      rich([[lab,1,BLEU],["–",1,BLEU],...W(m?m[1]:"",1,C),...W(m?m[2]:f0,0,[0,0,0])],M,CW,false);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}
     doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t)};
   /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */

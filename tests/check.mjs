@@ -44,7 +44,7 @@ const mock = `window.jspdf={jsPDF:function(){const self=new Proxy({},{get(t,k){
   if(k==="getFontSize")return()=>10;if(k==="getLineHeightFactor")return()=>1.15;if(k==="getNumberOfPages")return()=>1;
   if(k==="output")return()=>new Blob(["%PDF-test"],{type:"application/pdf"});
   if(k==="internal")return{pageSize:{getWidth:()=>210,getHeight:()=>297,width:210,height:297},getNumberOfPages:()=>1,getCurrentPageInfo:()=>({pageNumber:1})};
-  return(...a)=>{if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
+  return(...a)=>{if(k==="setFont")window.__ft=a[1];if(k==="text")(window.__txf=window.__txf||[]).push([window.__ft,String(a[0])]);if(k==="addImage")(window.__imgs=window.__imgs||[]).push(a.slice(1,6));if(k==="text")(window.__txt=window.__txt||[]).push(String(a[0]));return self}}});return self}};`;
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage();
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
@@ -156,6 +156,11 @@ const sst = await pg.evaluate(async () => {
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
   return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: window.__txt.includes("Étape 1 – Consignation") && ["1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.join(" ").includes(x)) } });
 ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
+
+// Sous-étapes : même aspect partout (« 1.1 – texte » en écriture normale) ; gras seulement pour un début avec deux-points
+const ssa = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "T"; f.sections[0].items = [{ t: "a", files: [], subs: ["Purger", "Si désamorcé", "Si rien : pomper"].map(t => ({ t, files: [] })) }];
+  PREF = f; window.__txf = []; CAP = []; await toPdf(); CAP = null; PREF = null; return window.__txf.map(x => x[0] + "|" + x[1]) });
+ok(["bold|1.1 –", "normal|Purger", "bold|1.2 –", "normal|Si désamorcé", "bold|1.3 –", "bold|Si rien :", "normal|pomper"].every(x => ssa.includes(x)), "sous-étapes : même mise en page partout (" + ssa.join(", ") + ")");
 
 // Ω dans le PDF (« 10 MΩ ») : écrit avec la police Symbol, plus de « M© »
 const om = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Ω"; f.sections[0].items = [{ t: "Attendre plus de 10 MΩ", files: [] }];
