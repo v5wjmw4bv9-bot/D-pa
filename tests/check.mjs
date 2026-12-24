@@ -770,6 +770,21 @@ const chan = await pg2.evaluate(async () => { const r = { open: document.getElem
   r.ph = (await Promise.all(resIds(E).map(i => DB.get("fichiers", i)))).every(x => x && x.blob.size > 0); return r });
 ok(Object.values(chan).every(Boolean), "page fermée sans « Enregistrer » : titre, « À finir » et photos retrouvés (" + JSON.stringify(chan) + ")");
 
+// Changer l'ordre des étapes et des sous-étapes : tout suit, les numéros se refont, l'étape reste sous le doigt
+const mv = await pg2.evaluate(async () => { const r = {}; await dropDraft(); E = modelOf("procedure"); E.titre = "Ordre"; edOpen();
+  const ph = x => ({ fid: x, rid: x, shapes: [{ t: "e", x: 1, y: 1, rx: 1, ry: 1 }] }), I = () => E.sections[0].items, B = () => [...document.querySelectorAll("#edbody .sst")];
+  E.sections[0].items = [{ ti: "A", t: "a", files: [ph("pa")], proc: "p1", subs: [{ t: "a1", files: [ph("s1")], proc: "p2" }, { t: "a2", files: [] }] }, { ti: "B", t: "b", files: [] }, { ti: "C", t: "c", files: [] }]; edHtml();
+  const b = B(); r.bords = b[0].querySelector(".mv").disabled && b[2].querySelectorAll(".mv")[1].disabled && !b[1].querySelector(".mv:disabled");
+  const tx = b[0].querySelector("input.stt"); tx.value = "A bis"; ein(tx);
+  B()[1].scrollIntoView(); B()[1].querySelector(".mv").click();
+  r.ordre = I().map(x => x.ti).join() === "B,A bis,C"; const a = I()[1]; r.suit = a.proc === "p1" && a.files[0].shapes.length === 1 && a.subs.length === 2;
+  r.num = B()[1].querySelector("b").textContent === "Étape 2" && B()[1].querySelector(".ssub b").textContent === "2.1" && B()[1].querySelector("input.stt").value === "A bis";
+  B()[1].querySelectorAll(".mv")[1].scrollIntoView({ block: "center" }); const bt = B()[1].querySelectorAll(".mv")[1], y1 = bt.getBoundingClientRect().top; bt.click();
+  r.doigt = Math.abs(B()[2].querySelectorAll(".mv")[1].getBoundingClientRect().top - y1) < 2; r.bas = I()[2].ti === "A bis";
+  B()[2].querySelectorAll(".ssub")[1].querySelector(".mv").click(); r.sous = I()[2].subs.map(u => u.t).join() === "a2,a1" && I()[2].subs[1].files[0].fid === "s1" && I()[2].subs[1].proc === "p2";
+  const d = await DB.get("meta", "draft"); r.brouillon = !!d; await dropDraft(); closeOv("ed"); E = null; return r });
+ok(Object.values(mv).every(Boolean), "changer l'ordre des étapes et sous-étapes (" + JSON.stringify(mv) + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

@@ -121,6 +121,8 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #edbody input.big{font-size:1.15rem;font-weight:600}
 .sst{border:1px solid var(--bd,#ddd);border-radius:14px;padding:12px;margin:12px 0}
 .sst b{font-size:1.05rem}
+.mv{flex:none;min-width:44px;min-height:44px}.mv:disabled{opacity:.3}
+.mvd{animation:mvd 1.2s ease-out}@keyframes mvd{from{background:color-mix(in srgb,var(--acc) 28%,transparent)}}
 .sst textarea{min-height:70px;margin-top:6px}
 .ph2{gap:8px;margin-top:8px}.ph2 button{flex:1;padding:14px 8px;font-size:1.05rem}
 .sph{margin-top:10px}.sph .thumbs{margin-top:6px;align-items:center}

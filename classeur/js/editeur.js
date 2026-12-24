@@ -161,10 +161,10 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.categorie==="Dépannage"&&String(E.defaut||"").trim()/* case retirée (Gio met le défaut dans le titre) : seulement les anciennes fiches qui en ont un */?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
   ${eqsHtml()}
-  ${s.items.map((it,j)=>`<div class="sst"><div class="row"><b class="grow">Étape ${j+1}</b>${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
+  ${s.items.map((it,j)=>`<div class="sst" data-mv="${j}"><div class="row"><b class="grow">Étape ${j+1}</b>${mvBtns(i,j,null,s.items.length)}${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (« Procédure : X » à côté de l'étape dans le PDF) */}
-    ${(it.subs||[]).map((u,n)=>`<div class="ssub"><div class="row"><b class="grow">${j+1}.${n+1}</b><button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}${procPick(i,j+"."+n,u)}</div>`).join("")}
+    ${(it.subs||[]).map((u,n)=>`<div class="ssub" data-mv="${j}.${n}"><div class="row"><b class="grow">${j+1}.${n+1}</b>${mvBtns(i,j,n,it.subs.length)}<button class="d" onclick="delSub(${i},${j},${n})" aria-label="Supprimer la sous-étape">×</button></div>${blkHtml(i,j+"."+n,u)}${procPick(i,j+"."+n,u)}</div>`).join("")}
     <div class="acts"><button onclick="addSub(${i},${j})">+ Sous-étape</button></div></div>`).join("")}
   <div class="acts"><button class="p" onclick="addItem(${i})">+ Étape</button></div>
   <div class="acts"><button onclick="this.parentNode.nextElementSibling.style.display='block';this.parentNode.remove()">📋 Coller un texte (remplit les étapes)</button></div>
@@ -324,6 +324,14 @@ function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="ti
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{rsBack(E.sections.splice(i,1).flatMap(secFiles));edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
+/* Changer l'ordre des étapes (n = null) ou des sous-étapes d'une étape : l'élément entier bouge (texte, photos, dessins, liens),
+   les numéros se refont tout seuls. L'étape déplacée reste à la même hauteur sur l'écran : on peut toucher la flèche plusieurs fois de suite. */
+const mvBtns=(i,j,n,nb)=>nb<2?"":[[-1,"↑","Monter"],[1,"↓","Descendre"]].map(([d,c,l])=>{const t=(n==null?j:n)+d;return `<button class="mv" onclick="mvStep(${i},${j},${n},${d})" aria-label="${l} ${n==null?"l’étape":"la sous-étape"}"${t<0||t>=nb?" disabled":""}>${c}</button>`}).join("");
+function mvStep(i,j,n,d){const it=E.sections[i].items,a=n==null?it:it[j].subs,k=n==null?j:n,t=k+d;if(t<0||t>=a.length)return;
+  const el=x=>$(`#edbody [data-mv="${n==null?x:j+"."+x}"]`),y=el(k).getBoundingClientRect().top;
+  [a[k],a[t]]=[a[t],a[k]];saveDraft();edHtml();
+  const m=el(t);let b=m.parentElement;while(b&&!/auto|scroll/.test(getComputedStyle(b).overflowY))b=b.parentElement;
+  (b||document.scrollingElement).scrollTop+=m.getBoundingClientRect().top-y;m.classList.add("mvd")}
 const addItem=i=>{const s=E.sections[i];s.items.push(s.pap?papItem():{t:"",files:[]});edHtml()};
 const delItem=(i,j)=>{rsBack(E.sections[i].items.splice(j,1).flatMap(it=>[it].concat(it.subs||[]).flatMap(u=>u.files||[])));edHtml()};
 const delFile=(i,j,m)=>{rsBack((m==null?E.sections[i].files:itemOf(i,m).files).splice(j,1));edHtml()};
