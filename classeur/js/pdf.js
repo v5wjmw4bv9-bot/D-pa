@@ -282,12 +282,11 @@ function pvDraw(f,K){
   return doc;
 }
 let PLNK=[];
-let ANXNO=false;/* true : PDF sans annexes (sauvegarde ZIP : chaque procédure y a déjà son propre PDF) */
 const PTW=178,PRG=4,PRW=(PTW-2*PRG)/3;/* largeur du texte (page en portrait) ; photos « côte à côte » : écart et largeur (3 par ligne) */
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
-  const f=cur();if(!f)return;PLNK=[];
+  const f=cur();if(!f)return;PLNK=[];const VIEW=PDFV;let toAnx=false;if(VIEW)pvSend(true);
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
   if(f.pv)return pvPdf(f);
   if(f.pres===2)return pres2Pdf(f);
@@ -302,7 +301,8 @@ async function toPdf(){
   const para=(t,sz,b,g=2)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz);const lh=sz*.43;doc.splitTextToSize(String(t).replace(/’/g,"'"),CW).forEach(l=>{need(lh);y+=lh;doc.text(l,M,y)});y+=g};
   /* Annexes (Gio 24/12) : chaque procédure liée est recopiée en entier à la fin du PDF. Numéros dans l'ordre des liens ; une procédure liée plusieurs fois garde le même numéro (donc jamais de boucle) */
   const ANX=[],ALNK=[];
-  const anxN=pr=>{if(ANXNO||same(pr.id,f.id)||pr.pv||pr.pres||pr.iso||pr.noEquip)return 0;let n=ANX.findIndex(a=>same(a.f.id,pr.id));if(n<0)n=ANX.push({f:pr,p:0})-1;return n+1};
+  /* aperçu sur le site : seulement le lien vers la procédure ; les annexes sont dans le PDF envoyé, enregistré ou exporté (Gio 24/12) */
+  const anxN=pr=>{if(same(pr.id,f.id)||pr.pv||pr.pres||pr.iso||pr.noEquip)return 0;if(VIEW){toAnx=true;return 0}let n=ANX.findIndex(a=>same(a.f.id,pr.id));if(n<0)n=ANX.push({f:pr,p:0})-1;return n+1};
   const prTxt=pr=>{const n=anxN(pr);return (n?"Voir annexe "+n+" : ":"Procédure : ")+pr.titre};
   const prOld=pr=>{if(!pr)return "";const n=anxN(pr);return " (voir "+(n?"annexe "+n:"procédure")+" : "+pr.titre+")"};/* anciennes fiches */
   let CW=TW,NUMT=0;/* NUMT : plus grand numéro possible sur les photos de l'étape (0 = pas de numéros) ; dans le texte, un nombre plus grand (« 10 minutes ») reste du texte *//* largeur du texte (plus étroite quand les photos sont à droite) */
@@ -516,16 +516,23 @@ async function toPdf(){
   const NP=doc.internal.getNumberOfPages(),PH=land?210:297,PW=land?297:210;
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,PW/2,PH-6,{align:"center"})}
   doc.setTextColor(0,0,0);
+  if(toAnx)pvSend(false);
   await dl(pdfName(f),doc.output("blob"));
+  if(toAnx&&PV)pvFull(f,PV);
 }
+/* Bouton « Envoyer » de l'aperçu. Quand la fiche a des procédures liées, le PDF avec annexes est préparé juste après l'aperçu :
+   Safari n'autorise le partage que juste après un toucher, il doit donc être prêt avant. */
+const pvSend=ok=>{const b=$("#pvSend");b.disabled=!ok;b.textContent=ok?"Envoyer":"Préparation…"};
+async function pvFull(f,me){const b=await pdfBlob(f);if(PV!==me)return;/* aperçu refermé entre-temps */
+  if(b)me.full=b;else toast("Annexes impossibles à préparer : le PDF sera envoyé sans elles.");pvSend(true)}
 /* Aperçu PDF : affiché dans la page, sans rien enregistrer dans Fichiers */
 let PDFV=false,PV=null;
 /* Une seule fabrication de PDF à la fois : CAP, PDFV et PREF sont partagés (ex. miniatures de « Nouvelle fiche » en cours pendant qu'on touche un PDF) */
 let PDFQ=Promise.resolve();
 const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
 /* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
-const pdfBlob=(f,anx=true)=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;ANXNO=!anx;CAP=[];PREF=f;
-  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc;ANXNO=false}});
+const pdfBlob=f=>pdfRun(async()=>{const enc=PDFV,pref=PREF;PDFV=false;CAP=[];PREF=f;
+  try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PREF=pref;PDFV=enc}});
 const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
@@ -537,7 +544,7 @@ async function showPdf(blob,name){
     const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
     if(PV!==me)return;box.innerHTML="";
     for(let n=1;n<=pdf.numPages;n++){
-      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>16?1.8:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
+      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
       cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
       const LK=QUICK?PLNK.filter(l=>l.p===n):[];
       if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);
@@ -571,4 +578,4 @@ function sigPvGo(){const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=nu
 function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}const q=QUICK;if(q)quickEnd();closeOv("pv");
   if(q){let back=null;while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){back=b;break}}
     if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML="";if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;$("#pvpages").innerHTML=""}
-async function pdfSave(){if(PV)await dl(PV.name,PV.blob)}
+async function pdfSave(){if(PV)await dl(PV.name,PV.full||PV.blob)}
