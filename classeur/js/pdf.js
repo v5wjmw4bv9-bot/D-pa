@@ -545,7 +545,7 @@ const pdfBlob=(f,stop)=>pdfRun(async()=>{if(stop&&stop())return null;const enc=P
 const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
-const PJ="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const PJ="js/pdfjs/";
 /* pages de l'aperçu effacées, leur mémoire rendue tout de suite */
 function pvClear(){const b=$("#pvpages");b.querySelectorAll("canvas").forEach(cvFree);b.innerHTML=""}
 async function showPdf(blob,name){
