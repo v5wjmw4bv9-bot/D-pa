@@ -6,3 +6,5 @@
   try{const d=db&&await DB.get("meta","draft");if(d&&d.v&&d.v.sections&&fixFiche(d.v)){E=d.v;draftSnap=JSON.stringify(E);edOpen(true);toast("Fiche en cours récupérée : pense à l’enregistrer.");return}}catch(e){}
   if(db&&!(S.fiches&&S.fiches.length))openOv("restore");
 })();
+/* l'outil d'aperçu PDF se prépare en arrière-plan, une fois l'accueil affiché : le premier PDF s'ouvre plus vite */
+window.addEventListener("load",()=>setTimeout(()=>pjLoad().catch(()=>{}),800));
