@@ -17,7 +17,8 @@ const ok = (cond, msg) => { console.log((cond ? "  ✔ " : "  ✘ ") + msg); if 
 // ---------- 1. Erreurs de code ----------
 console.log("1. Recherche d'erreurs dans le code");
 // le code est rangé dans classeur/js/ : on lit les fichiers dans l'ordre où la page les charge
-const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]);
+const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]).filter(f => !f.includes("jspdf"));/* jsPDF : bibliothèque copiée telle quelle, pas notre code */
+ok(!/<(script|link)[^>]+(src|href)="(https?:)?\/\//.test(html), "la page s'ouvre sans dépendre d'un autre site");
 ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
@@ -50,7 +51,7 @@ const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }),
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
 await pg.addInitScript(mock);
 // le vrai lecteur PDF (pdf.js) vient d'internet : on le remplace par un affichage vide
-await pg.route(/^https?:/, r => r.abort());
+await pg.route(/^https?:|jspdf\.umd/, r => r.abort());
 await pg.goto("file://" + page); await pg.waitForTimeout(800);
 await pg.evaluate(() => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")));
 // showPdf a besoin de pdf.js (internet) : version de test qui ouvre juste la fenêtre
@@ -884,7 +885,7 @@ await pg.evaluate(async () => { for (const f of await DB.all("fiches")) await DB
   const c = document.createElement("canvas"); c.width = 800; c.height = 600; const b = await new Promise(k => c.toBlob(k, "image/jpeg")); PICK = { res: 1 };
   await onFiles({ target: { files: ["1.jpg", "2.jpg"].map(n => new File([b], n, { type: "image/jpeg" })), value: "" } }) });
 await pg.waitForTimeout(300); await pg.close();
-const pg2 = await ctx.newPage(); pg2.on("pageerror", e => pageErrors.push(String(e))); await pg2.addInitScript(mock); await pg2.route(/^https?:/, r => r.abort());
+const pg2 = await ctx.newPage(); pg2.on("pageerror", e => pageErrors.push(String(e))); await pg2.addInitScript(mock); await pg2.route(/^https?:|jspdf\.umd/, r => r.abort());
 await pg2.goto("file://" + page); await pg2.waitForTimeout(1200);
 const chan = await pg2.evaluate(async () => { const r = { open: document.getElementById("ed").classList.contains("on"), titre: E && E.titre === "Défaut chantier", af: !!(E && E.afinir), n: resOf(E).length === 2 };
   r.ph = (await Promise.all(resIds(E).map(i => DB.get("fichiers", i)))).every(x => x && x.blob.size > 0); return r });
@@ -904,6 +905,11 @@ const mv = await pg2.evaluate(async () => { const r = {}; await dropDraft(); E =
   B()[2].querySelectorAll(".ssub")[1].querySelector(".mv").click(); r.sous = I()[2].subs.map(u => u.t).join() === "a2,a1" && I()[2].subs[1].files[0].fid === "s1" && I()[2].subs[1].proc === "p2";
   const d = await DB.get("meta", "draft"); r.brouillon = !!d; await dropDraft(); closeOv("ed"); E = null; return r });
 ok(Object.values(mv).every(Boolean), "changer l'ordre des étapes et sous-étapes (" + JSON.stringify(mv) + ")");
+
+// le vrai module PDF est bien livré avec le site (sans internet)
+const pg3 = await ctx.newPage(); pg3.on("pageerror", e => pageErrors.push(String(e))); await pg3.route(/^https?:/, r => r.abort());
+await pg3.goto("file://" + page); await pg3.waitForTimeout(500);
+ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); return (await d.output("blob").slice(0, 5).text()) === "%PDF-" }).catch(() => false), "le vrai module PDF fonctionne sans internet");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
