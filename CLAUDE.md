@@ -14,6 +14,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
 - `classeur/js/jspdf.umd.min.js` : bibliothèque PDF jsPDF 2.5.1, copiée telle quelle (ne pas modifier). Elle est dans le dépôt pour que l'ouverture du site ne dépende d'aucun autre site
+- `classeur/js/pdfjs/` : bibliothèque pdf.js 3.11.174 (aperçu des PDF à l'écran), copiée telle quelle (ne pas modifier), chargée seulement au premier aperçu
 - `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
 
 Règles :

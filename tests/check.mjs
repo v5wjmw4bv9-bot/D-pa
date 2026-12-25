@@ -50,11 +50,11 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 const ctx = await browser.newContext({ viewport: { width: 400, height: 800 } }), pg = await ctx.newPage();
 const pageErrors = []; pg.on("pageerror", e => pageErrors.push(String(e)));
 await pg.addInitScript(mock);
-// le vrai lecteur PDF (pdf.js) vient d'internet : on le remplace par un affichage vide
+// les vrais modules PDF sont testés à part, à la fin
 await pg.route(/^https?:|jspdf\.umd/, r => r.abort());
 await pg.goto("file://" + page); await pg.waitForTimeout(800);
 await pg.evaluate(() => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")));
-// showPdf a besoin de pdf.js (internet) : version de test qui ouvre juste la fenêtre
+// aperçu : version de test qui ouvre juste la fenêtre (le vrai est testé à la fin)
 await pg.evaluate(() => { window.showPdf = async (blob, name) => { PV = { blob, name }; openOv("pv") } });
 const wait = ms => pg.waitForTimeout(ms);
 const on = id => pg.evaluate(i => document.getElementById(i).classList.contains("on"), id);
@@ -910,6 +910,9 @@ ok(Object.values(mv).every(Boolean), "changer l'ordre des étapes et sous-étape
 const pg3 = await ctx.newPage(); pg3.on("pageerror", e => pageErrors.push(String(e))); await pg3.route(/^https?:/, r => r.abort());
 await pg3.goto("file://" + page); await pg3.waitForTimeout(500);
 ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); return (await d.output("blob").slice(0, 5).text()) === "%PDF-" }).catch(() => false), "le vrai module PDF fonctionne sans internet");
+ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); await showPdf(d.output("blob"), "essai");
+  const c = document.querySelector("#pvpages canvas"); if (!c || !c.width) return false;
+  const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
