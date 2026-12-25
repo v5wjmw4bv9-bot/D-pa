@@ -57,6 +57,7 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 .card.done{border-left-color:var(--ok)}
 .fold .okd{color:var(--ok);margin-left:6px}
 .sub{font-size:.85rem;color:var(--mut);margin:-2px 0 6px}
+.eqsub{font-size:.95rem;color:inherit}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:12px}
 .sheet h1{font-size:1.3rem;margin:0 0 6px;flex:none}
 .sec{margin-top:16px}

@@ -577,6 +577,17 @@ const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "
   openAuto(1); r.dep = q.style.display !== "none"; S.q = "zorglub"; q.value = "zorglub"; renderHome(); r.found = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
   qClear(); openAuto(null); r.cleared = !S.q && q.style.display === "none"; S.fiches = S.fiches.filter(x => x !== p && x !== d); return r });
 ok(rq.home && rq.cl && rq.dep && rq.found === "Zorglub dep" && rq.cleared, "recherche seulement dans Procédures / Dépannage, limitée à ce dossier (" + JSON.stringify(rq) + ")");
+// Résultats de recherche : équipements sous le titre (moteur en premier), plusieurs mots dans n'importe quel ordre, titre avant texte ; ailleurs, titre et date seulement
+const rm = await pg.evaluate(() => { const F0 = S.fiches, r = {}, mk = (t, o) => Object.assign(modelOf("procedure"), { titre: t }, o);
+  const txt = mk("Filtre zorglub"); txt.sections[0].items = [{ t: "le moteur se désamorce", files: [] }];
+  const a = mk("Moteur désamorcer", { moteur: "Marque A", refs: { moteur: "S12 R" }, automate: "APM 802" }), b = mk("Moteur désamorcer", { moteur: "Marque <B>" }); S.fiches = [txt, a, b];
+  const C = () => [...document.querySelectorAll("#list .card:not(.fold)")], go = v => { S.q = v; renderHome(); return C() }; openAuto(0);
+  const L = go("Desamor"); r.ordre = L.map(x => x.dataset.fid).join() === [a.id, b.id, txt.id].join(); r.moteur = L[0].querySelector(".eqsub").textContent === "Moteur : Marque A S12 R · Automate : APM 802" && L[1].querySelector(".eqsub").textContent === "Moteur : Marque <B>"; r.sans = !L[2].querySelector(".eqsub");
+  for (const v of ["desamor marque a s12", "S12R désamor", "apm802 desamor"]) { const x = go(v); r[v] = x.length === 1 && x[0].dataset.fid === a.id }
+  qClear(); openEq("moteur", "Marque <B>"); r.dossier = C().length === 1 && !C()[0].querySelector(".eqsub");
+  PP = { i: 0, j: "0", cat: null, ek: null, ev: null, q: "desamor" }; ppDraw(); r.lier = document.querySelectorAll("#ppres .card").length === 3 && document.querySelector("#ppres .eqsub").textContent.includes("Marque A"); PP = null;
+  S.fiches = F0; openEq(); openAuto(null); return r });
+ok(Object.values(rm).every(Boolean), "recherche : moteur affiché, plusieurs mots, titre d'abord (" + JSON.stringify(rm) + ")");
 
 // Appui long sur une fiche : menu Partager (PDF prêt) / Supprimer (deux touchers)
 const lp = await pg.evaluate(async () => { const f = modelOf("procedure"); f.titre = "Fiche à supprimer"; await DB.put("fiches", f); await load(); S.auto = "Procédures"; S.pd = null; S.client = null; S.q = "supprimer"; renderHome();

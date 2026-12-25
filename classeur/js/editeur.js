@@ -135,18 +135,18 @@ const procPick=(i,j,it)=>{const p=it.proc&&S.fiches.find(f=>same(f.id,it.proc));
   return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},'${j}')">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},'${j}')" aria-label="Enlever le lien">×</button></div>`
     :`<div class="acts"><button onclick="ppOpen(${i},'${j}')">📘 Lier une procédure</button></div>`};
 let PP=null;
-const ppCard=f=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2></div>`;
+const ppCard=(f,sub)=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2>${sub||""}</div>`;
 function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null,q:""};ppDraw();openOv("ppick")}
 function ppGo(o){Object.assign(PP,o);ppDraw()}
 /* Recherche dans la fenêtre : dans le dossier ouvert (Procédures ou Procédures de dépannage), ou dans les deux depuis le début ; liste à plat */
 function ppQ(v){PP.q=v;ppRes()}
 function ppRes(){const words=norm(PP.q).split(/\s+/).filter(Boolean),el=$("#ppres");if(!el)return;
   if(!words.length){el.innerHTML=PP.h;return}
-  const A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words))]).filter(g=>g[1].length);
-  el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(ppCard).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
+  const A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],byTitle(procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words)),words)]).filter(g=>g[1].length);
+  el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(f=>ppCard(f,eqSub(f))).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
 function ppDel(i,j){delete itemOf(i,j).proc;edHtml()}
 function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)itemOf(PP.i,PP.j).proc=p.id;PP=null;closeOv("ppick");edHtml()}
-function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(ppCard).join(""):"";
+function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(f=>ppCard(f)).join(""):"";
   let t="Choisir une procédure",back=null,h="";
   if(!PP.cat)h=`<div class="fgrid">${AUTO.map(a=>ftile(esc(a[2]),plural(F.filter(f=>norm(f.categorie||"")===norm(a[0])).length,"fiche"),`ppGo({cat:'${a[0]}'})`,` data-pc="${a[0]}" style="--fd:${ICOL["a:"+a[0]]}"`)).join("")}</div>`;
   else{const a=AUTO.find(x=>x[0]===PP.cat),L=F.filter(f=>norm(f.categorie||"")===norm(a[0])),G=eqGroups(L),gr=PP.ek&&G.find(x=>x[0]===PP.ek);
