@@ -632,6 +632,19 @@ await pg.evaluate(async () => { await setDirty(true) });
 await pg.reload(); await wait(800);
 const sv = await pg.evaluate(async () => { const due = () => document.getElementById("svb").classList.contains("due"), a = due(), d0 = dl; window.dl = async () => false; await exportAll(); await new Promise(z => setTimeout(z, 100)); const b = due(); window.dl = async () => true; await exportAll(); await new Promise(z => setTimeout(z, 100)); window.dl = d0; return [a, b, due()].join() });
 ok(sv === "true,true,false", "Sauvegarde en orange après rechargement et export annulé, normal après l'export (" + sv + ")");
+// Partage vers un raccourci : l'iPhone répond « annulé » même si c'est réussi => question, seul « Oui » enlève l'orange
+const expR = await pg.evaluate(async () => {
+  const due = () => document.getElementById("svb").classList.contains("due"), vis = id => document.getElementById(id).classList.contains("on"), btn = t => [...document.querySelectorAll("#expq button")].find(b => b.textContent.startsWith(t));
+  const z = () => new Promise(k => setTimeout(k, 100)), r = {}; let n = 0;
+  Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
+  Object.defineProperty(navigator, "share", { value: async () => { n++; throw new DOMException("Abort due to cancellation of share.", "AbortError") }, configurable: true });
+  const ex = async () => { await exportAll(); if (!vis("expq")) await exportAll(); await z() };/* 2e appel : si un toucher est redemandé */
+  await setDirty(true); openMenu(); await ex(); r.ask = n === 1 && vis("expq") && due();
+  btn("Non").click(); await z(); r.non = !vis("expq") && due() && vis("menu") && document.getElementById("expb").textContent === "Enregistrer la sauvegarde";
+  await exportAll(); await z(); await setDirty(true); btn("Oui").click(); await z(); r.change = due();
+  await ex(); btn("Oui").click(); await z(); r.oui = !due() && !vis("expq") && !vis("menu") && (await DB.get("meta", "dirty")).v === false;
+  delete navigator.canShare; delete navigator.share; return r });
+ok(expR.ask && expR.non && expR.change && expR.oui, "partage non confirmé par l'iPhone : question, orange gardé sauf « Oui » (" + JSON.stringify(expR) + ")");
 // Export rangé comme le site (24/12) : mêmes dossiers, noms stables d'un export à l'autre, ZIP réimportable
 const xr = await pg.evaluate(async () => {
   const enc = new TextEncoder(), d0 = dl, avant = S.fiches.map(f => JSON.stringify(f)).sort().join();

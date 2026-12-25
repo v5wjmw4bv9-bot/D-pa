@@ -181,8 +181,14 @@ let EXP=null;/* {busy} pendant la préparation, puis {name,z,n (valeur de CHGN a
 const expBtn=(t,off)=>{const b=$("#expb");b.textContent=t;b.disabled=!!off};
 function expEnd(){EXP=null;expBtn("Exporter")}
 async function expSend(tap){const X=EXP,ok=await dl(X.name,X.z,tap);
-  if(ok){if(X.n===CHGN)await setDirty(false);expEnd();return}/* partage annulé : « Sauvegarde » reste orange, le fichier reste prêt */
-  expBtn("Enregistrer la sauvegarde");if(ok===null)toast("Sauvegarde prête : touche « Enregistrer la sauvegarde ».")}
+  if(ok){if(X.n===CHGN)await setDirty(false);expEnd();return}/* pas confirmé : « Sauvegarde » reste orange, le fichier reste prêt */
+  expBtn("Enregistrer la sauvegarde");if(ok===null)toast("Sauvegarde prête : touche « Enregistrer la sauvegarde ».");else expAsk()}
+/* Partage vers un raccourci : l'iPhone peut répondre « annulé » même quand le raccourci a réussi (https://developer.apple.com/forums/thread/859419).
+   Impossible de le distinguer d'une vraie annulation : on demande, et seul « Oui » enlève l'orange. */
+function expAsk(){$("#expqh").textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});openOv("expq")}
+async function expYes(){const X=EXP;closeOv("expq");if(!X||X.busy)return;
+  if(X.n!==CHGN){expEnd();toast("Des fiches ont changé depuis : exporte encore une fois.");return}
+  await setDirty(false);menuClose();toast("Sauvegarde confirmée.")}
 async function exportAll(){
   if(EXP&&EXP.busy)return;if(EXP&&EXP.n===CHGN)return expSend();
   EXP={busy:1};expBtn("Préparation…",1);const n0=CHGN;PCA=new Map();
