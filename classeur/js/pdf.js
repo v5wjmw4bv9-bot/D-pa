@@ -546,13 +546,19 @@ const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=fals
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="js/pdfjs/";
+/* outil d'aperçu (pdf.js) : préparé une seule fois, en avance (demarrage.js), et gardé prêt pour tous les aperçus */
+let PJP=null;
+const pjLoad=()=>PJP||(PJP=(async()=>{
+  if(!window.pdfjsLib)await loadJs(PJ+"pdf.min.js");
+  const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js";
+  const w=new L.PDFWorker();await w.promise;return w})().catch(e=>{PJP=null;throw e}));
+const pjOpen=async b=>{const worker=await pjLoad();return window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer()),worker}).promise};
 /* pages de l'aperçu effacées, leur mémoire rendue tout de suite */
 function pvClear(){const b=$("#pvpages");b.querySelectorAll("canvas").forEach(cvFree);b.innerHTML=""}
 async function showPdf(blob,name){
-  const me=PV={blob,name};const box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");
+  const me=PV={blob,name};const box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");let pdf=null;
   try{
-    if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
-    const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    pdf=await pjOpen(blob);
     if(PV!==me)return;pvClear();
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
@@ -567,7 +573,7 @@ async function showPdf(blob,name){
   }catch(e){
     if(PV!==me)return;me.url=URL.createObjectURL(blob);
     box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;
-  }
+  }finally{if(pdf)pdf.destroy()}/* les pages sont dessinées : on rend la mémoire du document */
 }
 /* Signature du client : il lit d'abord le document (aperçu PDF de la fiche en cours), puis il signe */
 let SIGPV=null;

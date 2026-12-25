@@ -913,6 +913,7 @@ ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20);
 ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); await showPdf(d.output("blob"), "essai");
   const c = document.querySelector("#pvpages canvas"); if (!c || !c.width) return false;
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
+ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.text("deux", 20, 20); await showPdf(d.output("blob"), "deux"); return !!document.querySelector("#pvpages canvas") && (await pjLoad()) === w && !w.destroyed }).catch(() => false), "l'outil d'aperçu est préparé une fois et resservi");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

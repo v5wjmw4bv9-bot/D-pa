@@ -62,12 +62,11 @@ let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
   try{
-    if(!window.pdfjsLib){await loadJs(PJ+"pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js"}
     for(const k of Object.keys(MODELES)){
       if(THUMB[k])continue;
       const b=await pdfBlob(modelOf(k));if(!b)continue;
-      try{const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer())}).promise,pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:160/Math.max(v0.width,v0.height)}),cv=document.createElement("canvas");
-        cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;THUMB[k]=cv.toDataURL("image/png");cvFree(cv);
+      try{const pdf=await pjOpen(b),pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:160/Math.max(v0.width,v0.height)}),cv=document.createElement("canvas");
+        cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;THUMB[k]=cv.toDataURL("image/png");cvFree(cv);pdf.destroy();
         const el=$("#th-"+k);if(el)el.innerHTML=`<img src="${THUMB[k]}" alt="">`}catch(e){}
     }
   }catch(e){}finally{THB=false}
