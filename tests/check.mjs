@@ -968,6 +968,8 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   isoD(F, "isoident").constr = "ls"; M.tamb = "20"; r.ls = isoR40(F, { circ: S, val: "10" }) === 2.5 && isoSt(F, { circ: S, val: "10" }) === AS && isoSt(F, { circ: S, val: "20" }) === CF; isoD(F, "isoident").constr = "stam"; r.corrige = isoSt(F, { circ: S, val: "39" }) === AS && isoSt(F, { circ: S, val: "40" }) === CF;
   M.etat = ISOETAT[1]; r.chaud = isoR40(F, { circ: S, val: "10" }) === null; M.tbob = "60"; r.chaud2 = Math.round(isoR40(F, { circ: S, val: "10" }) * 10) === 225 && Math.round(isoK40(80) * 100) === 462; M.etat = ""; M.tbob = ""; M.tamb = "40";
   r.ip = isoSt(F, { circ: S, val: "100", val10: "90" }) === NC && isoSt(F, { circ: S, val: "100", val10: "190" }) === AS && isoSt(F, { circ: S, val: "100", val10: "200" }) === CF && isoSt(F, { circ: S, val: "6000", val10: "6000" }) === CF;
+  { const m = mk("mar"), z = { circ: S, val: "100", val10: "140" }; r.ipMar = isoSt(m, z) === NC && isoSt(m, { ...z, val10: "150" }) === AS && isoSt(m, { ...z, circ: O }) === AS && isoSt(mk("mecc"), z) === AS;
+    const p = mk("stam"); isoD(p, "isoident").type = "Stamford P80"; r.p80 = isoDiag(p).N.some(x => /P80/.test(x)) && !isoDiag(mk("stam")).N.some(x => /P80/.test(x)) }
   r.pmg = isoSt(F, { circ: "PMG / Masse", val: "2,9" }) === NC && isoSt(F, { circ: "PMG / Masse", val: "3" }) === AS && isoSt(F, { circ: "PMG / Masse", val: "5" }) === CF;
   /* point de rosée (Magnus) : 20 °C / 50 % → 9,3 ; 25 °C / 60 % → 16,7 */
   const ro = (T, H) => { M.tamb = T; M.hum = H; const V = isoEnv(F); return [V.R == null ? null : Math.round(V.R * 10) / 10, V.cond].join() };
