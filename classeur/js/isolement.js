@@ -25,8 +25,10 @@ function isoNb(v){const t=String(v||"").replace(/\s/g,""),x=nb(t.replace(/^[^0-9
 function isoEnv(f){const M=isoD(f,"isomes"),T=nb(M.tamb),H=nb(M.hum),tb=nb(M.tbob),chaud=/chaud/i.test(M.etat||""),hOk=H!=null&&H>0&&H<=100;let R=null;
   if(T!=null&&T>-60&&T<80&&hOk){const a=17.27*T/(237.7+T)+Math.log(H/100);R=237.7*a/(17.27-a)}
   return {T,H,hOk,chaud,Tb:tb!=null?tb:chaud?null:T,R,cond:(R!=null&&T-R<3)||(hOk&&H>80)}}
-/* norme IEEE 43 : R40 = R lue × 2^((T bobinage − 40) / 10), bobinages seulement (ni câbles, ni résistance de réchauffage) */
-function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*Math.pow(2,(t-40)/10):null}
+/* IEEE 43 : coefficient pour ramener à 40 °C. Sous 40 °C : ÷ 2 tous les 10 °C. Au-dessus : le plus sévère entre cette règle et la formule des isolants récents (thermodurcissables, classes F / H), pour ne pas embellir une mesure à chaud */
+const isoK40=t=>{const k=Math.pow(2,(t-40)/10);return t>40?Math.min(k,Math.exp(4230*(1/313-1/(t+273)))):k};
+/* R40 = R lue × coefficient, bobinages seulement (ni câbles, ni résistance de réchauffage) */
+function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*isoK40(t):null}
 const isoF=x=>x==null?"":fr(x<10?Math.round(x*100)/100:x<100?Math.round(x*10)/10:Math.round(x));
 const isoLimT=L=>L[0]===L[1]?`≥ ${fr(L[1])} MΩ`:`> ${fr(L[0])} MΩ (recommandé ${L[2]?">":"≥"} ${fr(L[1])} MΩ)`;
 function isoIp(r){const v=isoNb(r.val),w=isoNb(r.val10);return v&&w!=null?Math.round(w/v*100)/100:nb(r.ip)}

@@ -4,13 +4,13 @@ const ANXB=[
 ["Référentiels normatifs appliqués",[
 "**IEEE 43 & IEC 60034-27-4 :** Mesure de la résistance d'isolement et de l'indice de polarisation (IP) des machines électriques tournantes.",
 "**NF ISO 8528-3 & IEC 60034-1 :** Caractéristiques assignées, classes d'isolation thermique (classes F / H) et exigences applicables aux alternateurs de groupes électrogènes.",
-"**NF C 15-100 / IEC 60364-6 :** Vérification des installations électriques basse tension (isolement des câbles et départs de puissance ≥ 1 MΩ)."]],
+"**Série NF C 15-100 / IEC 60364-6 :** Vérification des installations électriques basse tension (isolement des câbles et départs de puissance ≥ 1 MΩ)."]],
 ["Protocole et sécurité des essais",[
 "**Consignation et protection électronique :** Déconnexion systématique du régulateur de tension (AVR), des sondes de température (PT100/PTC) et des condensateurs avant injection de tension continue.",
 "**Méthode de mesure stator :** Neutre ouvert lorsque accessible (chaque phase testée par rapport à la carcasse avec les deux autres phases reliées à la masse, contrôlant simultanément l'isolement terre et entre bobinages). Si neutre couplé en interne, mesure globale U+V+W / Masse.",
-"**Décharge capacitive** systématique des enroulements à la masse après chaque mesure."]],
+"**Décharge capacitive** systématique des enroulements à la masse après chaque mesure, pendant au moins 4 fois la durée de l'essai."]],
 ["Influence de la température et de l'hygrométrie",[
-"**Correction de température (Base 40 °C) :** La résistance d'isolement est divisée par 2 à chaque élévation de 10 °C. Les relevés sont ramenés à 40 °C conformément à la norme IEEE 43.",
+"**Correction de température (Base 40 °C) :** La résistance d'isolement baisse quand la température monte (environ divisée par 2 tous les 10 °C). Les relevés sont ramenés à 40 °C selon l'IEEE 43 ; au-dessus de 40 °C, le coefficient le plus sévère est retenu.",
 "**Point de rosée :** La température des bobinages doit rester supérieure d'au moins 3 °C au point de rosée ambiant pour écarter tout risque de condensation."]],
 ["Interprétation de l'Indice de Polarisation (IP = R10min / R1min)",[
 "**IP < 1,0 (Non conforme) :** Dégradation de l'isolement ou forte humidité. Consignation et étuvage obligatoires.",
