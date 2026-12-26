@@ -45,8 +45,8 @@ function isoProcAll(){const [si,ri]=IP,s=E.sections[si],v=s.rows[ri].proc;let n=
 /* Tension d'essai conseillée selon la tension nominale saisie (IEEE 43 ; la notice du constructeur prévaut) */
 function isoUtOf(t){const M=[...String(t||"").matchAll(/(\d+(?:[.,]\d+)?)\s*(kV|V)(?![a-z])/gi)];if(!M.length)return null;const m=M[M.length-1];let v=parseFloat(m[1].replace(",","."));if(/k/i.test(m[2]))v*=1000;return v<1000?500:v<=2500?1000:v<=5000?2500:5000}
 function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&id.data.pt);if(!st)return;
-  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um)return;const u=String(/^stator principal/i.test(r.circ||"")?st:500);if(r.ut!==u){r.ut=u;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
-  toast(`Tension d’essai conseillée : ${st} V DC sur le stator principal, 500 V DC sur rotor, excitation, PMG et réchauffage (selon IEEE 43 — la notice du constructeur prévaut)`)}
+  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um)return;const u=String(/^stator principal/i.test(r.circ||"")?st:/pmg/i.test(r.circ||"")&&isoCt(E)===ISOK.ls?100:500);if(r.ut!==u){r.ut=u;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
+  toast(`Tension d’essai conseillée : ${st} V DC sur le stator principal, 500 V DC sur rotor, excitation${isoCt(E)===ISOK.ls?", 100 V DC sur PMG":", PMG"} et réchauffage (selon IEEE 43 — la notice du constructeur prévaut)`)}
 document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(d&&d.k==="pt"&&d.d!=null)isoUtAll()});
 /* Titre du tableau d'isolement : la tension indiquée suit celle des relevés */
 function isoTitre(s){const t=s?s.titre:"Relevés d'isolement à 500 V DC (mesures à 1 et 10 minutes)";if(!s)return t;const U=[...new Set((s.rows||[]).map(r=>String(r.ut||"").trim()).filter(Boolean))];if(!U.length)return t;
