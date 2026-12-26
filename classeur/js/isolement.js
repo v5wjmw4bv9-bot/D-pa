@@ -2,9 +2,10 @@
    Une fiche sans constructeur (feuille 1, anciennes fiches) garde l'ancien calcul (isoRes). */
 /* ip : le stator est non conforme sous cette valeur d'IP (notice Marelli : ne pas faire tourner sous 1,5) ; sinon sous 1 */
 /* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer LSA 49.3 (5 MΩ), Stamford HC (5 en service, 10 neuf), Mecc Alte ECP (5 MΩ minimum), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
+/* Standard : fiche générique (pas un document REHLKO), mêmes seuils partout, 1 et 5 MΩ (choix de Gio 26/12) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
 const ISOK={
-  std:{n:"Standard",st:[1,5,1],ro:[.5,1,1]},
+  std:{n:"Standard",st:[1,5,1],ro:[1,5,1]},
   ls:{n:"Leroy-Somer",st:[1,5],ro:[.1,5]},
   stam:{n:"Stamford",st:[5,10],ro:[5,10],pm:[3,5]},
   mecc:{n:"Mecc Alte",st:[5,5],ro:[5,5]},
