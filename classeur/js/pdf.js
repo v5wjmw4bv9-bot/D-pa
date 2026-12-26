@@ -77,14 +77,17 @@ function symText(doc){const T=doc.text.bind(doc);
     let xx=al==="center"?x-W.reduce((a,b)=>a+b,0)/2:al==="right"?x-W.reduce((a,b)=>a+b,0):x;
     P.forEach(([t,sy],n)=>{if(sy)doc.setFont("symbol","normal");else doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);T(t,xx,y);xx+=W[n]});doc.setFont(F.fontName,F.fontStyle);return doc};
   return doc}
-async function isoPdf(f){
-  const doc=pdfNew({unit:"mm",format:"a4"}),M=12,TW=186,PB=286;let y=12;
+/* feuille 2 : 1 seule page A4, la mise en page se resserre par paliers seulement si besoin */
+async function isoPdf(f){let doc;for(let d=0;d<(f.iso===2?6:1);d++){doc=isoDoc(f,d);if(doc.internal.getNumberOfPages()===1)break}await dl(pdfName(f),doc.output("blob"))}
+function isoDoc(f,dn){
+  const P=(...v)=>v[Math.min(dn,v.length-1)],CT=isoCt(f),NW=isoNew(f),CR=CT||(NW?ISOK.std:null);/* P(normal, puis valeurs de plus en plus serrées) */
+  const doc=pdfNew({unit:"mm",format:"a4"}),M=12,TW=186,PB=286;let y=P(12,12,11,10,9);
   const sec=k=>f.sections.find(s=>s.form===k),D=k=>(sec(k)||{data:{}}).data||{};
   const ID=D("isoident"),MS=D("isomes"),SG=D("sign"),OB=sec("isoconcl")?D("isoconcl"):D("concl");
   const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz)};
   const clean=t=>String(t==null?"":t).replace(/[’‘]/g,"'");
-  const segs=t=>{const out=[];let cur="";for(const ch of clean(t)){if(ch==="Ω"){if(cur)out.push([cur,0]);out.push(["W",1]);cur=""}else cur+=ch}if(cur)out.push([cur,0]);return out};
-  const sw=(s,sy,b,sz)=>{if(sy)return .768*sz*.3528+.2;font(b,sz);return doc.getTextWidth(s)};
+  const segs=t=>{const out=[];let cur="";for(const ch of clean(t)){if(SYMC[ch]){if(cur)out.push([cur,0]);out.push([SYMC[ch],1]);cur=""}else cur+=ch}if(cur)out.push([cur,0]);return out};
+  const sw=(s,sy,b,sz)=>{if(sy)return (s==="W"?.768:.549)*sz*.3528+.2;font(b,sz);return doc.getTextWidth(s)};
   const rw=(t,b,sz)=>segs(t).reduce((w,[s,sy])=>w+sw(s,sy,b,sz),0);
   const rt=(t,x,yy,b,sz,al,col)=>{let xx=al==="center"?x-rw(t,b,sz)/2:al==="right"?x-rw(t,b,sz):x;const C=col||[0,0,0];
     for(const [s,sy] of segs(t)){const w=sw(s,sy,b,sz);if(sy){doc.setFont("symbol","normal");doc.setFontSize(sz)}else font(b,sz);doc.setTextColor(C[0],C[1],C[2]);doc.text(s,xx,yy);xx+=w}};
@@ -97,34 +100,37 @@ async function isoPdf(f){
   let fz=14;while(rw(TT,true,fz)>HC[1]-4&&fz>9)fz-=.5;
   rt(TT,M+HC[0]+HC[1]/2,y+HH/2+fz*.13,true,fz,"center");
   rt("Date : "+(SG.date?fval("d",SG.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,true,10.5,"center");
-  y+=HH+4;
+  y+=HH+P(4,3.5,3,2.5,2);
   // 2. blocs côte à côte
-  const half=TW/2,lh=5.2,hh=v=>{v=String(v||"").trim();return v&&/^[0-9 ,.]+$/.test(v)?v+" h":v};
+  const half=TW/2,lh=P(5.2,4.9,4.6,4.4,4.2),hh=v=>{v=String(v||"").trim();return v&&/^[0-9 ,.]+$/.test(v)?v+" h":v};
   /* valeurs en entier, retour à la ligne aligné après le libellé ; le cadre s'agrandit */
   const lay=arr=>{let h=0;const I=arr.map(([l,v])=>{const lb=l+" : ",lw=rw(lb,true,10),V=wrap(v,half-8-lw,false,10),o={lb,lw,V:V.length?V:[""],dy:h};h+=lh+(o.V.length-1)*4.4;return o});return {I,h}};
-  const box2=(tl,tr,L,R)=>{const LL=lay(L),RR=lay(R),bh=Math.max(LL.h,RR.h)+5;need(8+bh);doc.setDrawColor(60);doc.setFillColor(229,231,235);
+  const box2=(tl,tr,L,R)=>{const LL=lay(L),RR=lay(R),bh=Math.max(LL.h,RR.h)+P(5,4,3,2.4,2);need(8+bh);doc.setDrawColor(60);doc.setFillColor(229,231,235);
     if(tr==null){doc.rect(M,y,TW,8,"FD");rt(tl,M+3,y+5.5,true,11)}else{doc.rect(M,y,half,8,"FD");doc.rect(M+half,y,half,8,"FD");rt(tl,M+3,y+5.5,true,11);rt(tr,M+half+3,y+5.5,true,11)}
     y+=8;doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
-    [[LL,M+3],[RR,M+half+3]].forEach(([C,xx])=>C.I.forEach(o=>{const yy=y+5.5+o.dy;rt(o.lb,xx,yy,true,10);o.V.forEach((t,j)=>rt(t,xx+o.lw,yy+j*4.4,false,10))}));
+    [[LL,M+3],[RR,M+half+3]].forEach(([C,xx])=>C.I.forEach(o=>{const yy=y+P(5.5,5.2,4.8,4.4,4.2)+o.dy;rt(o.lb,xx,yy,true,10);o.V.forEach((t,j)=>rt(t,xx+o.lw,yy+j*4.4,false,10))}));
     y+=bh};
-  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
+  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
 
   // 3. appareil de mesure & sécurité
-  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
-  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]].concat(f.iso===2?[["AVR / Diodes / Sondes","Déconnectés"]]:[]));
+  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";y+=P(5,4,3,2.5,2);
+  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(f.iso===2?[...(NW?[["État machine",etat]]:[]),["AVR / Diodes / Sondes","Déconnectés"]]:[]));
   // 4. tableau des relevés
   const s=sec("iso"),R0=(s&&s.rows?s.rows:[]).filter(rowOn),rows=f.iso===2?isoOrd(R0):R0;
-  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26];
+  const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26],R4=!!CT&&rows.some(r=>isoR40(f,r)!=null),FC=P(8.5,8.5,8.5,8,8),
+    val=(r,k)=>k==="r40"?isoF(isoR40(f,r))||(isoNb(r.val)!=null?"–":""):r[k];
+  if(R4){COLS.splice(3,0,["r40","Ramené à 40 °C (MΩ)"]);W.splice(0,6,64,17,20,20,20,19,26)}/* valeur corrigée : celle qui donne le résultat */
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
-  const TI=f.iso===2&&rows.length>9;/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
-  y+=5.5;need(30);rt(isoTitre(s),M,y,true,11);y+=2.2;hdr();
-  for(const r of rows){const L=COLS.map(([k],i)=>wrap(r[k],W[i]-3,k==="res",8.5)),RH=Math.max(TI?5:5.8,Math.max(...L.map(a=>a.length))*3.5+(TI?1.5:2.2));if(need(RH))hdr();let xx=M;
+  const TI=f.iso===2&&(rows.length>9||dn>0);/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
+  y+=P(5.5,5.5,5,4.5,4.5);need(30);rt(isoTitre(s),M,y,true,11);y+=2.2;hdr();
+  for(const r of rows){const L=COLS.map(([k],i)=>wrap(val(r,k),W[i]-3,k==="res",FC)),RH=Math.max(TI?P(5,5,4.8,4.6,4.4):5.8,Math.max(...L.map(a=>a.length))*3.5+(TI?P(1.5,1.5,1.2,1,.8):2.2));if(need(RH))hdr();let xx=M;
     COLS.forEach(([k],i)=>{doc.setDrawColor(60);doc.rect(xx,y,W[i],RH);const a=L[i],col=k==="res"?(r.res==="Non conforme"?[185,28,28]:r.res==="Conforme"?[21,128,61]:r.res==="À surveiller"?[194,120,3]:null):null;
-      a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,8.5);else rt(l,xx+W[i]/2,yy,k==="res",8.5,"center",col)});xx+=W[i]});y+=RH}
-  {const G=[90,90,90],TW2=[34,50,56,46],RH2=4.6,HD=[["Qualité de l'isolement"],["Isolement stator (MΩ à 1 min)"],["Isolement rotor / excitatrice (MΩ)"],["IP (10 min / 1 min)"]];
+      a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,FC);else rt(l,xx+W[i]/2,yy,k==="res",FC,"center",col)});xx+=W[i]});y+=RH}
+  {const G=[90,90,90],TW2=[34,50,56,46],RH2=P(4.6,4.6,4.4,4.2,4),HD=[["Qualité de l'isolement"],["Isolement stator (MΩ à 1 min)"],["Isolement rotor / excitatrice (MΩ)"],["IP (10 min / 1 min)"]];
    const ROWS2=[["Non conforme",[185,28,28],"< 1","< 0,1","< 1"],["À surveiller",[194,120,3],"de 1 à 5","de 0,1 à 1","de 1 à 2"],["Conforme",[21,128,61],"> 5","> 1","2 et plus"]];
-   need(8+RH2*5+8);y+=5;rt("Rappel des valeurs",M,y,true,9.5);y+=1.8;let xx=M;
+   if(CR){[["st",2],["ro",3]].forEach(([g,c])=>{const L=CR[g];ROWS2[0][c]="< "+fr(L[0]);ROWS2[1][c]="de "+fr(L[0])+" à "+fr(L[1]);ROWS2[2][c]=(L[2]?"> ":"≥ ")+fr(L[1])});if(!CR.brut){HD[1][0]="Isolement stator (MΩ à 40 °C)";HD[2][0]="Rotor / excitatrice (MΩ à 40 °C)"}}
+   need(8+RH2*5+8);y+=5;rt("Rappel des valeurs"+(CR?" : "+CR.n:""),M,y,true,9.5);y+=1.8;let xx=M;
    HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
    ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});
    if(f.iso===2)wrap("Calcul de l'Indice de Polarisation : IP = Isolement à 10 min / Isolement à 1 min (peu significatif si l'isolement à 1 min dépasse 5 000 MΩ).",TW,false,7.5).forEach((l,n)=>{y+=n?3.3:3.4;rt(l,M,y,false,7.5,null,G)});
@@ -132,18 +138,18 @@ async function isoPdf(f){
    y+=3.3;rt("Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
    y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}}
   // 5. observations
-  const ot=String(OB.obs||"").trim(),OL=ot?wrap(ot,TW-8,false,10):[],oh=Math.max(12,OL.length*4.8+6);
-  const VD=String(OB.verdict||"").trim();if(VD){y+=6;need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}
-  y+=5.5;need(oh+5);rt("Observations :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,oh);OL.forEach((l,n)=>rt(l,M+4,y+5.5+n*4.8,false,10));y+=oh;
+  const ot=String(OB.obs||"").trim(),FO=P(10,9.5,9,8.5,8,7.5),LO=P(4.8,4.5,4.2,3.9,3.6,3.3),OL=ot?wrap(ot,TW-8,false,FO):[],oh=Math.max(P(12,11,10,9,8),OL.length*LO+P(6,5,4,3.2,2.8));
+  const VD=String(OB.verdict||"").trim();if(VD){y+=P(6,5.5,5,4.8,4.6);need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}
+  y+=P(5.5,5.2,5,4.6,4.4);need(oh+5);rt("Observations :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,oh);OL.forEach((l,n)=>rt(l,M+4,y+P(5.5,5,4.5,4.1,3.8,3.5)+n*LO,false,FO));y+=oh;
   // signatures (bloc indivisible)
-  const SW=TW*.46,SH=22;y+=7;need(SH+4);
+  const SW=TW*.46,SH=P(22,20,18,16,14);y+=P(7,6,5.5,5,4.6);need(SH+4);
   [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].filter(([k])=>k==="sigT"||cliSig(f,SG)).forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
     rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
   y+=SH+3;
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
   doc.setTextColor(0,0,0);
-  await dl(pdfName(f),doc.output("blob"));
+  return doc;
 }
 async function presPdf(f){
   const doc=pdfNew({unit:"mm",format:"a4"}),M=12,TW=186,FOOT=284;let y=12;

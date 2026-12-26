@@ -766,7 +766,7 @@ ok(orth === "2|Vérifier le AVR et la tension|true", "correcteur d'orthographe :
 const tp = await pg.evaluate(() => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl");
   const a = [...document.querySelectorAll("#tplbtns .nm")].map(b => b.textContent); document.getElementById("tplcl").click();
   const b = [...document.querySelectorAll("#tplbtns .nm")].length, ok = !!document.querySelector("#tplbtns .nm[onclick*=presence]"); closeOv("tpl"); return [a.length, a[2], b, ok] });
-ok(tp[0] === 3 && tp[1] === "Client" && tp[2] === Object.keys(await pg.evaluate(() => MODELES)).length - 2 && tp[3], "Nouvelle fiche : 3 boutons puis les fiches clients (" + tp.join("|") + ")");
+ok(tp[0] === 3 && tp[1] === "Client" && tp[2] === Object.values(await pg.evaluate(() => MODELES)).filter(m => !m.anc).length - 2 && tp[3], "Nouvelle fiche : 3 boutons puis les fiches clients (" + tp.join("|") + ")");
 // Nouvelle fiche laissée vide : la flèche retour revient au choix (Nouvelle fiche, ou Fiche client)
 const vb = await pg.evaluate(async () => { const on = i => document.getElementById(i).classList.contains("on"), n = S.fiches.length;
   openOv("tpl"); await useModel("depannage"); edBack(); const a = on("tpl") && !on("ed") && !on("edq") && !TPLC;
@@ -937,9 +937,9 @@ ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.te
 const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
   E = modelOf("iso2"); edOpen(); const si = E.sections.findIndex(s => s.form === "iso"), C = n => document.getElementById("iso-on-" + si + "-" + n), R = E.sections[si].rows;
-  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === (n < 3 || (n > 6 && n < 10))) && R.every((x, n) => /^Stator principal/.test(x.circ) === n < 7);
-  let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && !/PMG|Câbles|Neutre couplé|IEEE|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
-  C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Phase U / Masse");
+  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === (n === 0 || (n > 6 && n < 10))) && R.every((x, n) => /^Stator principal/.test(x.circ) === n < 7);
+  let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && t.includes("Neutre couplé") && !/PMG|Câbles|Phase U|IEEE Std|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
+  C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Neutre couplé");
   // une ligne « Stator principal » ajoutée à la main rejoint le stator, avec ses valeurs
   addRow(si); const z = document.querySelector(`#edbody input[data-s="${si}"][data-r="13"][data-k="circ"]`); z.value = "Stator principal : essai"; ein(z); E.sections[si].rows[13].val = "77"; z.dispatchEvent(new Event("change", { bubbles: true }));
   const R2 = E.sections[si].rows; r.range = R2[7].circ === "Stator principal : essai" && R2[7].val === "77" && R2.length === 14 && !!C(7) && C(7).checked;
@@ -954,6 +954,58 @@ const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); c
   E = modelOf("iso"); edOpen(); r.ecran1 = !!ch("cnom") && !document.getElementById("clion"); closeOv("ed"); E = null;
   [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && cl() && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(is2).every(v => v === true), "contrôle d'isolement 2 : lignes au choix (" + JSON.stringify(is2) + ")");
+
+// Feuille d'isolement 2 : seuils constructeur, correction à 40 °C, point de rosée, assistant, 1 page A4
+const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on"));
+  const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
+  const CF = "Conforme", AS = "À surveiller", NC = "Non conforme", S = "Stator principal : Phase U / Masse", O = "Rotor principal / Masse", mk = c => { const F = modelOf("iso2"); isoD(F, "isoident").constr = c; isoD(F, "isomes").tamb = "40"; return F };
+  /* chaque limite des 5 profils, à 40 °C (sans correction) */
+  const K = { std: [[S, ["0,99", NC], ["1", AS], ["5", AS], ["5,01", CF]], [O, ["0,49", NC], ["0,5", AS], ["1", AS], ["1,01", CF]]], ls: [[S, ["0,99", NC], ["1", AS], ["9,99", AS], ["10", CF]], [O, ["0,09", NC], ["0,1", AS], ["4,99", AS], ["5", CF]]], stam: [[S, ["4,99", NC], ["5", AS], ["9,99", AS], ["10", CF]], [O, ["0,99", NC], ["1", AS], ["4,99", AS], ["5", CF]]], mecc: [[S, ["1,99", NC], ["2", AS], ["4,99", AS], ["5", CF]], [O, ["1,99", NC], ["2", AS], ["5", CF]]], mar: [[S, ["1,99", NC], ["2", AS], ["7,49", AS], ["7,5", CF]], [O, ["1,99", NC], ["4,99", AS], ["5", CF]]] };
+  const ko = []; for (const c in K) { const F = mk(c); for (const [n, ...L] of K[c]) for (const [v, x] of L) if (isoSt(F, { circ: n, val: v }) !== x) ko.push(c + v) } r.seuils = !ko.length || ko.join();
+  /* R40 = R × 2^((T−40)/10) : 20 °C → ÷4, 50 °C → ×2, −10 °C → ÷32 ; pas de correction des câbles */
+  const F = mk("stam"), M = isoD(F, "isomes"), q = (T, n = S) => { M.tamb = T; return isoR40(F, { circ: n, val: "64" }) };
+  r.r40 = q("20") === 16 && q("50") === 128 && q("-10") === 2 && q("30", "Rotor d’excitation / Masse") === 32 && q("20", "Câbles de puissance / Masse") === null && q("20", "Résistance de réchauffage / Masse") === null;
+  isoD(F, "isoident").constr = "ls"; M.tamb = "20"; r.brut = isoR40(F, { circ: S, val: "10" }) === null && isoSt(F, { circ: S, val: "10" }) === CF && isoSt(F, { circ: S, val: "9,9" }) === AS; isoD(F, "isoident").constr = "stam"; r.corrige = isoSt(F, { circ: S, val: "39" }) === AS && isoSt(F, { circ: S, val: "40" }) === CF;
+  M.etat = ISOETAT[1]; r.chaud = isoR40(F, { circ: S, val: "10" }) === null; M.tbob = "60"; r.chaud2 = isoR40(F, { circ: S, val: "10" }) === 40; M.etat = ""; M.tbob = ""; M.tamb = "40";
+  r.ip = isoSt(F, { circ: S, val: "100", val10: "90" }) === NC && isoSt(F, { circ: S, val: "100", val10: "190" }) === AS && isoSt(F, { circ: S, val: "100", val10: "200" }) === CF && isoSt(F, { circ: S, val: "6000", val10: "6000" }) === CF;
+  /* point de rosée (Magnus) : 20 °C / 50 % → 9,3 ; 25 °C / 60 % → 16,7 */
+  const ro = (T, H) => { M.tamb = T; M.hum = H; const V = isoEnv(F); return [V.R == null ? null : Math.round(V.R * 10) / 10, V.cond].join() };
+  r.rosee = [ro("20", "50"), ro("25", "60"), ro("20", "85"), ro("10", "81"), ro("20", "100"), ro("20", "0"), ro("20", "120")].join("|") === "9.3,false|16.7,false|17.4,true|6.9,true|20,true|,false|,false" || [ro("20", "50"), ro("25", "60"), ro("20", "85"), ro("10", "81"), ro("20", "100"), ro("20", "0"), ro("20", "120")].join("|");
+  /* constructeur reconnu dans la marque */
+  const rec = x => (ISOREC.find(([, q]) => q.test(x)) || [""])[0]; r.reconnu = ["Leroy-Somer LSA 49.3", "LSA49.3", "TAL046", "Stamford HCI544", "UCI274", "Mecc Alte ECO38", "Marelli MJB250", "Kohler", "Inconnu 12"].map(rec).join() === "ls,ls,ls,stam,stam,mecc,mar,std,";
+  /* écran, en automatique : on saisit et on sort du champ */
+  E = modelOf("iso2"); edOpen(); const W = E.sections.find(s => s.form === "iso"), wi = E.sections.indexOf(W), P = () => document.getElementById("isoassist").textContent, OB = isoD(E, "isoconcl"), on = () => W.rows.filter(rowOn).length, no = x => W.rows.findIndex(q => x.test(q.circ));
+  const fi = (k, v, n) => { const e = document.querySelector(`#edbody [data-k="${k}"]${n == null ? "" : `[data-r="${n}"]`}`); e.value = v; (k === "tamb" || k === "tbob" ? isoTIn : ein)(e); return e }, ch = (k, v, n) => fi(k, v, n).dispatchEvent(new Event("change", { bubbles: true }));
+  ch("val", "500", 0); r.sansConstr = !W.rows[0].res && P().includes("Choisis d’abord") && !OB.verdict && !OB.obs; ch("val", "", 0);
+  ch("type", "Stamford HCI544"); r.auto1 = isoD(E, "isoident").constr === "stam"; const pmg = () => W.rows.find(x => /PMG/.test(x.circ)).ut, u0 = pmg(); ch("type", "Leroy-Somer LSA 49.3"); r.auto2 = isoD(E, "isoident").constr === "ls" && document.querySelector('#edbody [data-k="constr"]').value === "ls" && u0 === "500" && pmg() === "100";
+  ch("pt", "650 kVA / 400 V"); r.tension = W.rows.every(x => x.ut === (/PMG/.test(x.circ) ? "100" : "500")); ch("etat", ISOETAT[0]); ch("tamb", "20"); ch("hum", "50"); r.depart = on() === 4;
+  W.rows.forEach((x, n) => { if (rowOn(x)) { ch("val", "500", n); ch("val10", "1200", n) } });
+  r.ok = on() === 4 && OB.verdict === CF && OB.obs.includes("CONFORME — Aucun séchage nécessaire, isolement apte") && W.rows.filter(rowOn).every(x => x.res === CF && x.ip === "2,4") && P().includes("9,3 °C") && !P().includes("Défaut stator");
+  ch("hum", "90"); r.cond = P().includes("Alerte condensation") && OB.obs.includes("air humide") && !OB.obs.includes("isolement apte"); ch("hum", "50");
+  /* pendant la frappe (5 puis 50 puis 500) : rien ne s'ajoute ni ne s'écrit */
+  const o0 = OB.obs; fi("val", "0,5", 0); r.frappe = on() === 4 && OB.obs === o0 && W.rows[0].res === NC;
+  ch("val10", "0,6", 0); r.nc = on() === 11 && OB.verdict === NC && OB.obs.includes("Interdiction de démarrer") && OB.obs.includes("stator ≥ 10 MΩ") && !OB.obs.includes("isolement apte") && P().includes("Contrôles encore à faire") && P().includes("point neutre");
+  ch("val", "500", 0); ch("val10", "1200", 0); r.retour = on() === 4 && OB.verdict === CF && OB.obs === o0; ch("val", "0,5", 0); ch("val10", "0,6", 0);
+  const U = no(/phase u \/ masse/i), V = no(/phase v \/ masse/i), X = no(/phase w \/ masse/i), cb = no(/câbles/i), uv = no(/phase u \/ phase v/i); ch("val", "0,4", U); ch("val", "300", V); ch("val", "280", X); r.une = OB.obs.includes("Défaut localisé sur la phase U."); ch("val", "0,5", V); r.deux = OB.obs.includes("phases U et V."); ch("val", "0,6", X); r.trois = OB.obs.includes("Les trois phases sont basses");
+  ch("val", "0,2", cb); ch("val", "0,3", uv); r.loc = OB.obs.includes("câbles de puissance.") && OB.obs.includes("Isolement faible entre U et V.");
+  /* le technicien garde la main : texte autour, texte modifié, conclusion, ligne décochée */
+  ch("obs", "Mon texte.\n" + OB.obs); ch("val", "300", V); r.autour = OB.obs.startsWith("Mon texte.\nContrôle à froid") && OB.obs.split("Contrôle à froid").length === 2;
+  const c0 = document.getElementById("iso-on-" + wi + "-" + uv); c0.click(); ch("hum", "51"); r.decoche = !rowOn(W.rows[uv]); isoDgOn(); r.bouton = rowOn(E.sections[wi].rows[uv]);
+  ch("obs", "Texte à moi"); ch("hum", "52"); r.modifie = OB.obs === "Texte à moi" && P().includes("Tu as modifié"); isoObs(); r.remis = OB.obs.startsWith("Texte à moi\nContrôle à froid"); ch("verdict", AS); ch("hum", "53"); r.verdict = OB.verdict === AS && P().includes("est meilleure");
+  ch("res", CF, 0); r.main = W.rows[0].res === CF && P().includes("choisi à la main"); ch("tamb", "21"); r.main2 = W.rows[0].res === CF; ch("val", "0,7", 0); r.main3 = W.rows[0].res === NC;
+  let [n, t] = await lire(E); r.pdf = n === 1 && t.includes("Leroy-Somer") && !t.includes("Ramené à 40") && t.includes("À froid") && t.includes("de 1 à 10") && t.includes("de 0,1 à 5") && !/Assistant|Activer les|Insérer/.test(t);
+  ch("constr", "mecc"); [n, t] = await lire(E); r.pdf40 = n === 1 && t.includes("Ramené à 40") && t.includes("de 2 à 5"); ch("type", "Leroy-Somer"); r.manuel = isoD(E, "isoident").constr === "mecc"; closeOv("ed"); E = null;
+  /* pire cas : 13 lignes, 2 signatures, adresse et diagnostic longs → toujours 1 page */
+  const G = exOf("iso2"), px = document.createElement("canvas").toDataURL("image/png"); Object.assign(isoD(G, "isoident"), { constr: "stam", adresse: "Zone industrielle de l’Exemple, bâtiment 12, 1 rue de l’Exemple, 00000 Exemple-Ville" }); Object.assign(isoD(G, "isomes"), { etat: ISOETAT[1], tbob: "65", hum: "90" }); Object.assign(isoD(G, "sign"), { cliOn: "1", sigT: px, sigC: px });
+  G.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1"; x.val = "0,05"; x.res = isoSt(G, x) }); isoD(G, "isoconcl").verdict = NC; isoD(G, "isoconcl").obs = "Remarque du technicien sur le site, sur une ligne entière pour prendre de la place dans le cadre.\n" + isoDiag(G).txt; [n, t] = await lire(G); r.pire = n === 1 && t.includes("Câbles") && t.includes("Signature du client") && t.includes("Page 1 / 1");
+  /* ancienne fiche sans constructeur : rien ne change */
+  const A = exOf("iso2"); delete isoD(A, "isoident").constr; [n, t] = await lire(A); r.ancienne = n === 1 && !t.includes("Constructeur") && !t.includes("Ramené") && t.includes("< 0,1"); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(isA).every(v => v === true), "contrôle d'isolement 2 : constructeurs, 40 °C, point de rosée, assistant (" + JSON.stringify(isA) + ")");
+
+// Une seule feuille d'isolement dans le menu ; une fiche faite avec l'ancienne s'ouvre et se modifie toujours
+const isU = await pg3.evaluate(async () => { const r = {}; document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl"); tplButtons(); document.getElementById("tplcl").click(); r.menu = [...document.querySelectorAll("#tplbtns .nm")].filter(b => /isolement/i.test(b.textContent)).map(b => b.textContent).join() === MODELES.iso2.nom && !document.querySelector("#th-iso"); closeOv("tpl");
+  E = exOf("iso"); const id = E.id; edOpen(); await edSave(); closeOv("pv"); const f = S.fiches.find(x => x.id === id); r.gardee = !!f && f.iso === true; E = JSON.parse(JSON.stringify(f)); edOpen(); const e = document.querySelector('#edbody [data-k="val"][data-r="0"]'); e.value = "0,5"; ein(e); r.calcul = E.sections.find(s => s.form === "iso").rows[0].res === "Non conforme" && !document.getElementById("isoassist"); closeOv("ed"); E = null; S.cur = null; return r }).catch(e => ({ erreur: String(e), ok: false }));
+ok(Object.values(isU).every(v => v === true), "une seule feuille d'isolement au menu, anciennes fiches gardées (" + JSON.stringify(isU) + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
