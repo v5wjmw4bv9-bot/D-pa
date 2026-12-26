@@ -3,7 +3,7 @@
 /* brut = valeur lue comparée telle quelle (notice Leroy-Somer : « 10 MΩ à froid », sans correction) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
 const ISOK={
-  std:{n:"Standard / REHLKO (IEEE 43)",st:[1,5,1],ro:[.5,1,1]},
+  std:{n:"Standard",st:[1,5,1],ro:[.5,1,1]},
   ls:{n:"Leroy-Somer",brut:1,st:[1,10],ro:[.1,5]},
   stam:{n:"Stamford",st:[5,10],ro:[1,5]},
   mecc:{n:"Mecc Alte",st:[2,5],ro:[2,5]},
