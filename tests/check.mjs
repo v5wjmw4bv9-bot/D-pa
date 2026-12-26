@@ -1007,20 +1007,29 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
 ok(Object.values(isA).every(v => v === true), "contrôle d'isolement 2 : constructeurs, 40 °C, point de rosée, assistant (" + JSON.stringify(isA) + ")");
 
 // Conclusion : liste « À faire » écrite selon les mesures ; une ligne modifiée ou supprimée à la main le reste
-const isT = await pg3.evaluate(async () => { const r = {}; await pjLoad(); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on"));
+const isT = await pg3.evaluate(async () => { const r = {}, NC2 = "Non conforme"; await pjLoad(); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
   E = modelOf("iso2"); edOpen(); const D = isoD(E, "isoconcl"), i = E.sections.findIndex(s => s.form === "isoconcl"), W = E.sections.find(s => s.form === "iso"), K = () => (D.td || []).map(a => a.k || "-").join(), T = () => [...document.querySelectorAll("#isotd textarea")];
   const ch = (k, v, n) => { const e = document.querySelector(`#edbody [data-k="${k}"]${n == null ? "" : `[data-r="${n}"]`}`); e.value = v; ein(e); e.dispatchEvent(new Event("change", { bubbles: true })) }, ro = W.rows.findIndex(x => /^Rotor principal/.test(x.circ));
   r.vide = !K() && !T().length; let [n, t] = await lire(E); r.videPdf = !t.includes("À faire"); ch("constr", "stam"); ch("tamb", "40"); ch("hum", "20");
   W.rows.forEach((x, n) => { if (rowOn(x)) ch("val", "500", n) }); r.ok = K() === "reb,ess" && T().length === 2;
   ch("val", "7", 0); r.surv = K() === "sec,ref" && D.td[0].t.includes("à vide 15 à 30 min") && D.td[1].t.includes("stator ≥ 10 MΩ");
-  ch("val", "2", 0); r.nc = K() === "stop,cabm,net,ref,atel" && D.td[2].t.includes("stator principal") && !D.td[2].t.includes("rotor") && D.obs.includes("Interdiction de démarrer") && !D.obs.includes("étuv");
-  ch("val", "0,5", W.rows.findIndex(x => /^Câbles/.test(x.circ))); r.cab = K() === "stop,cab,net,ref,atel"; ch("val", "0,5", ro); r.rotor = D.td[2].t.includes("rotor principal");
+  ch("val", "2", 0); r.nc = K() === "stop,cabm,insp,net,ref,atel" && D.td[2].t.includes("la phase U :") && D.td[3].t.includes("stator principal") && !D.td[3].t.includes("rotor") && D.obs.includes("Interdiction de démarrer") && !D.obs.includes("étuv");
+  ch("val", "0,5", W.rows.findIndex(x => /^Câbles/.test(x.circ))); r.cab = K() === "stop,cab,insp,net,ref,atel"; ch("val", "0,5", ro); r.rotor = D.td[3].t.includes("rotor principal");
   /* la main de Gio : modifier, supprimer, ajouter */
-  const e = T()[2]; e.value = "Nettoyer au solvant."; e.dispatchEvent(new Event("input", { bubbles: true })); isoTdDel(i, 4); isoTdAdd(i); const z = T()[4]; z.value = "Prévenir le client."; z.dispatchEvent(new Event("input", { bubbles: true })); z.dispatchEvent(new Event("change", { bubbles: true }));
-  ch("val", "0,4", ro); r.garde = K() === "stop,cab,net,ref,-" && D.td[2].t === "Nettoyer au solvant." && T()[4].value === "Prévenir le client."; edHtml(); r.ecran = T().length === 5;
+  const e = T()[3]; e.value = "Nettoyer au solvant."; e.dispatchEvent(new Event("input", { bubbles: true })); isoTdDel(i, 5); isoTdAdd(i); const z = T()[5]; z.value = "Prévenir le client."; z.dispatchEvent(new Event("input", { bubbles: true })); z.dispatchEvent(new Event("change", { bubbles: true }));
+  ch("val", "0,4", ro); r.garde = K() === "stop,cab,insp,net,ref,-" && D.td[3].t === "Nettoyer au solvant." && T()[5].value === "Prévenir le client."; edHtml(); r.ecran = T().length === 6;
   [n, t] = await lire(E); r.pdf = n === 1 && t.includes("À faire :") && t.includes("Nettoyer au solvant.") && t.includes("Prévenir le client.") && !t.includes("atelier de bobinage") && t.indexOf("À faire :") > t.indexOf("Conclusion :") && t.indexOf("À faire :") < t.indexOf("Observations :");
-  isoTdAuto(i); r.remis = K() === "stop,cab,net,ref,atel,-" && D.td[2].t.includes("étuver"); closeOv("ed"); E = null;
+  isoTdAuto(i); r.remis = K() === "stop,cab,insp,net,ref,atel,-" && D.td[3].t.includes("étuver"); closeOv("ed"); E = null;
+  /* toutes les combinaisons de relevés : la conclusion suit le pire résultat, aucun défaut sans action, aucune action contradictoire */
+  const M = modelOf("iso2"), Q = M.sections.find(s => s.form === "iso").rows, ix = x => Q.findIndex(q => x.test(q.circ)), I = { U: ix(isoPh("U")), V: ix(isoPh("V")), W: ix(isoPh("W")), uv: ix(/Phase U \/ Phase V/), ro: ix(/^Rotor principal/), re: ix(/^Rotor d.exc/), pmg: ix(/PMG/), rch: ix(/chauffage/), cab: ix(/bles/) }, N3 = ["nc", "as", "ok"], SC = [];
+  for (const a of N3) for (const b of N3) for (const c of N3) for (const x of [{}, { cab: "ok", uv: "nc" }, { cab: "nc" }, { rch: "nc" }, { ro: "as" }, { re: "nc" }, { pmg: "as" }]) SC.push({ U: a, V: b, W: c, ro: "ok", re: "ok", ...x });
+  const ko = []; let nb0 = 0; for (const c in ISOK) for (const e of [["20", "", "50"], ["15", "", "90"], ["30", "80", "40"]]) for (const s of SC) for (const ip of [0, .8, 1.5, 2.5]) { nb0++; E = modelOf("iso2"); isoD(E, "isoident").constr = c; Object.assign(isoD(E, "isomes"), { tamb: e[0], tbob: e[1], hum: e[2], etat: e[1] ? ISOETAT[1] : "" });
+    const w = E.sections.find(s => s.form === "iso").rows, f = Math.pow(2, (isoEnv(E).Tb - 40) / 10); w.forEach(x => { x.on = "" });
+    for (const k in s) { const x = w[I[k]], aux = k === "cab" || k === "rch", L = aux ? [1, 1] : isoLim(ISOK[c], x), v = s[k] === "nc" ? L[0] * .5 : s[k] === "as" ? (L[0] + L[1]) / 2 : L[1] * 3; x.on = "1"; x.val = fr(aux ? v : v / f); if (ip && !aux) x.val10 = fr(isoNb(x.val) * ip); x.res = isoSt(E, x) }
+    const G = isoDiag(E), A = isoTodo(G), t = A.map(a => a.t).join(" "), on = w.filter(rowOn), pire = on.some(x => x.res === NC2) ? NC2 : on.some(x => x.res !== "Conforme") ? "À surveiller" : "Conforme", cab = s.cab === "nc";
+    if (G.v !== pire || !A.length || (cab && (!/Ne pas démarrer/.test(t) || /à vide/.test(t))) || (s.rch && /ou avec la résistance/.test(t)) || (pire !== "Conforme" && /Rebrancher/.test(t)) || new Set(A.map(a => a.k)).size !== A.length || /undefined|NaN| : \./.test(t + G.t + G.txt)) ko.push([c, e.join("/"), JSON.stringify(s), ip, G.v, pire, t].join(" ")) }
+  E = null; r.combinaisons = (!ko.length && nb0 > 10000) || nb0 + " : " + ko.length + " ko, ex. " + ko[0];
   /* rien du nouveau dans la feuille 1 */ E = modelOf("iso"); edOpen(); r.feuille1 = !document.getElementById("isotd"); closeOv("ed"); E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(isT).every(v => v === true), "contrôle d'isolement 2 : liste « À faire » (" + JSON.stringify(isT) + ")");
 
