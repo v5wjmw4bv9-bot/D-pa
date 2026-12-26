@@ -113,7 +113,7 @@ async function isoPdf(f){
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
   box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]].concat(f.iso===2?[["AVR / Diodes / Sondes","Déconnectés"]]:[]));
   // 4. tableau des relevés
-  const s=sec("iso"),rows=(s&&s.rows?s.rows:[]).filter(rowOn);
+  const s=sec("iso"),R0=(s&&s.rows?s.rows:[]).filter(rowOn),rows=f.iso===2?isoOrd(R0):R0;
   const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26];
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
