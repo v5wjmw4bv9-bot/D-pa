@@ -937,9 +937,9 @@ ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.te
 const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
   E = modelOf("iso2"); edOpen(); const si = E.sections.findIndex(s => s.form === "iso"), C = n => document.getElementById("iso-on-" + si + "-" + n), R = E.sections[si].rows;
-  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === (n === 0 || (n > 6 && n < 10))) && R.every((x, n) => /^Stator principal/.test(x.circ) === n < 7);
-  let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && t.includes("Neutre couplé") && !/PMG|Câbles|Phase U|IEEE Std|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
-  C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Neutre couplé");
+  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === (n < 3 || (n > 6 && n < 10))) && R.every((x, n) => /^Stator principal/.test(x.circ) === n < 7);
+  let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && t.includes("Phase U / Masse") && !/PMG|Câbles|Neutre couplé|IEEE Std|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
+  C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Phase U / Masse");
   // une ligne « Stator principal » ajoutée à la main rejoint le stator, avec ses valeurs
   addRow(si); const z = document.querySelector(`#edbody input[data-s="${si}"][data-r="13"][data-k="circ"]`); z.value = "Stator principal : essai"; ein(z); E.sections[si].rows[13].val = "77"; z.dispatchEvent(new Event("change", { bubbles: true }));
   const R2 = E.sections[si].rows; r.range = R2[7].circ === "Stator principal : essai" && R2[7].val === "77" && R2.length === 14 && !!C(7) && C(7).checked;
@@ -978,14 +978,14 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   const fi = (k, v, n) => { const e = document.querySelector(`#edbody [data-k="${k}"]${n == null ? "" : `[data-r="${n}"]`}`); e.value = v; (k === "tamb" || k === "tbob" ? isoTIn : ein)(e); return e }, ch = (k, v, n) => fi(k, v, n).dispatchEvent(new Event("change", { bubbles: true }));
   ch("val", "500", 0); r.sansConstr = !W.rows[0].res && P().includes("Choisis d’abord") && !OB.verdict && !OB.obs; ch("val", "", 0);
   ch("type", "Stamford HCI544"); r.auto1 = isoD(E, "isoident").constr === "stam"; const pmg = () => W.rows.find(x => /PMG/.test(x.circ)).ut, u0 = pmg(); ch("type", "Leroy-Somer LSA 49.3"); r.auto2 = isoD(E, "isoident").constr === "ls" && document.querySelector('#edbody [data-k="constr"]').value === "ls" && u0 === "500" && pmg() === "100";
-  ch("pt", "650 kVA / 400 V"); r.tension = W.rows.every(x => x.ut === (/PMG/.test(x.circ) ? "100" : "500")); ch("etat", ISOETAT[0]); ch("tamb", "20"); ch("hum", "50"); r.depart = on() === 4;
+  ch("pt", "650 kVA / 400 V"); r.tension = W.rows.every(x => x.ut === (/PMG/.test(x.circ) ? "100" : "500")); ch("etat", ISOETAT[0]); ch("tamb", "20"); ch("hum", "50"); r.depart = on() === 6 && /Phase U \/ Masse/.test(W.rows[0].circ);
   W.rows.forEach((x, n) => { if (rowOn(x)) { ch("val", "500", n); ch("val10", "1200", n) } });
-  r.ok = on() === 4 && OB.verdict === CF && OB.obs.includes("CONFORME — Aucun séchage nécessaire, isolement apte") && W.rows.filter(rowOn).every(x => x.res === CF && x.ip === "2,4") && P().includes("9,3 °C") && !P().includes("Défaut stator");
+  r.ok = on() === 6 && OB.verdict === CF && OB.obs.includes("CONFORME — Aucun séchage nécessaire, isolement apte") && W.rows.filter(rowOn).every(x => x.res === CF && x.ip === "2,4") && P().includes("9,3 °C") && !P().includes("Défaut stator");
   ch("hum", "90"); r.cond = P().includes("Alerte condensation") && OB.obs.includes("air humide") && !OB.obs.includes("isolement apte"); ch("hum", "50");
   /* pendant la frappe (5 puis 50 puis 500) : rien ne s'ajoute ni ne s'écrit */
-  const o0 = OB.obs; fi("val", "0,5", 0); r.frappe = on() === 4 && OB.obs === o0 && W.rows[0].res === NC;
-  ch("val10", "0,6", 0); r.nc = on() === 11 && OB.verdict === NC && OB.obs.includes("Interdiction de démarrer") && OB.obs.includes("stator ≥ 10 MΩ") && !OB.obs.includes("isolement apte") && P().includes("Contrôles encore à faire") && P().includes("point neutre");
-  ch("val", "500", 0); ch("val10", "1200", 0); r.retour = on() === 4 && OB.verdict === CF && OB.obs === o0; ch("val", "0,5", 0); ch("val10", "0,6", 0);
+  const o0 = OB.obs; fi("val", "0,5", 0); r.frappe = on() === 6 && OB.obs === o0 && W.rows[0].res === NC;
+  ch("val10", "0,6", 0); r.nc = on() === 10 && !rowOn(W.rows[no(/U\+V\+W/)]) && OB.verdict === NC && OB.obs.includes("Interdiction de démarrer") && OB.obs.includes("stator ≥ 10 MΩ") && !OB.obs.includes("isolement apte") && P().includes("Contrôles encore à faire") && P().includes("point neutre");
+  ch("val", "500", 0); ch("val10", "1200", 0); r.retour = on() === 6 && OB.verdict === CF && OB.obs === o0; ch("val", "0,5", 0); ch("val10", "0,6", 0);
   const U = no(/phase u \/ masse/i), V = no(/phase v \/ masse/i), X = no(/phase w \/ masse/i), cb = no(/câbles/i), uv = no(/phase u \/ phase v/i); ch("val", "0,4", U); ch("val", "300", V); ch("val", "280", X); r.une = OB.obs.includes("Défaut localisé sur la phase U."); ch("val", "0,5", V); r.deux = OB.obs.includes("phases U et V."); ch("val", "0,6", X); r.trois = OB.obs.includes("Les trois phases sont basses");
   ch("val", "0,2", cb); ch("val", "0,3", uv); r.loc = OB.obs.includes("câbles de puissance.") && OB.obs.includes("Isolement faible entre U et V.");
   /* le technicien garde la main : texte autour, texte modifié, conclusion, ligne décochée */
