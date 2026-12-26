@@ -640,9 +640,10 @@ const expR = await pg.evaluate(async () => {
   Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
   Object.defineProperty(navigator, "share", { value: async () => { n++; throw new DOMException("Abort due to cancellation of share.", "AbortError") }, configurable: true });
   const ex = async () => { await exportAll(); if (!vis("expq")) await exportAll(); await z() };/* 2e appel : si un toucher est redemandé */
-  await setDirty(true); openMenu(); await ex(); r.ask = n === 1 && vis("expq") && due();
+  const vrai = async () => { S.listes.dossier.push("Essai " + uid()); await dirsSave() };/* un vrai changement */
+  await vrai(); openMenu(); await ex(); r.ask = n === 1 && vis("expq") && due();
   btn("Non").click(); await z(); r.non = !vis("expq") && due() && vis("menu") && document.getElementById("expb").textContent === "Enregistrer la sauvegarde";
-  await exportAll(); await z(); await setDirty(true); btn("Oui").click(); await z(); r.change = due();
+  await exportAll(); await z(); await vrai(); btn("Oui").click(); await z(); r.change = due();
   await ex(); btn("Oui").click(); await z(); r.oui = !due() && !vis("expq") && !vis("menu") && (await DB.get("meta", "dirty")).v === false;
   delete navigator.canShare; delete navigator.share; return r });
 ok(expR.ask && expR.non && expR.change && expR.oui, "partage non confirmé par l'iPhone : question, orange gardé sauf « Oui » (" + JSON.stringify(expR) + ")");
@@ -842,7 +843,7 @@ const r24 = await pg.evaluate(async () => { const r = {}, w = n => new Promise(z
   const d0 = dl, n = [], B = document.getElementById("expb"), pd = allPdfs; let faits = 0; window.allPdfs = async s => { faits++; return pd(s) };
   window.dl = async (nm, z, tap) => { if (CAP) return d0(nm, z); n.push(tap); return tap ? null : true }; await setDirty(true); openMenu(); await exportAll();
   r.pret = B.textContent === "Enregistrer la sauvegarde" && !B.disabled && S.dirty; await exportAll(); r.envoi = n.join() === "true," && faits === 1 && !S.dirty && B.textContent === "Exporter";
-  window.dl = async (nm, z) => CAP ? d0(nm, z) : true; await setDirty(true); const ex = exportAll(); await setDirty(true); await ex; r.pendant = S.dirty; menuClose(); window.dl = d0; window.allPdfs = pd;
+  window.dl = async (nm, z) => CAP ? d0(nm, z) : true; await setDirty(true); const ex = exportAll(); S.listes.dossier.push("Pendant export"); await dirsSave(); await ex; r.pendant = S.dirty; menuClose(); window.dl = d0; window.allPdfs = pd;
   /* sauvegarde sans les photos qui ne servent plus ; PDF impossible signalé */
   await DB.put("fichiers", { id: "orphelin", name: "p.jpg", type: "image/jpeg", blob: bl }); let Z = null; window.dl = async (nm, z) => { if (CAP) return d0(nm, z); Z = z; return true }; await exportAll(); window.dl = d0;
   const N = Object.keys(await unzip(Z)); r.orphelin = !N.some(k => k.includes("orphelin")) && N.includes("fichiers/" + x.fid + ".jpg");
@@ -905,6 +906,23 @@ const mv = await pg2.evaluate(async () => { const r = {}; await dropDraft(); E =
   B()[2].querySelectorAll(".ssub")[1].querySelector(".mv").click(); r.sous = I()[2].subs.map(u => u.t).join() === "a2,a1" && I()[2].subs[1].files[0].fid === "s1" && I()[2].subs[1].proc === "p2";
   const d = await DB.get("meta", "draft"); r.brouillon = !!d; await dropDraft(); closeOv("ed"); E = null; return r });
 ok(Object.values(mv).every(Boolean), "changer l'ordre des étapes et sous-étapes (" + JSON.stringify(mv) + ")");
+
+// Rappel de sauvegarde (26/12) : orange seulement si le classeur est différent de la dernière sauvegarde
+const sgA = await pg2.evaluate(async () => { const r = {}, due = () => document.getElementById("svb").classList.contains("due"), d0 = dl, p0 = allPdfs; window.dl = async () => true; window.allPdfs = async () => Object.assign([], { bad: [] });
+  const mk = async t => { E = modelOf("procedure"); E.titre = t; const id = E.id; edOpen(); await edSave(); closeOv("pv"); S.cur = null; return id }, sup = async id => { FM = { id }; fmArm = true; await fmDel({}) };
+  const sgId = await mk("Fiche gardée"); r.nouvelle = due(); await exportAll(); r.export = !due();
+  const x = await mk("Fiche d'essai"); r.creee = due(); await sup(x); r.supprimee = !due() && (await DB.get("meta", "dirty")).v === false;
+  const chg = async t => { E = JSON.parse(JSON.stringify(S.fiches.find(f => f.id === sgId))); E.titre = t; edOpen(); await edSave(); closeOv("pv"); S.cur = null };
+  await chg("Autre titre"); r.modifiee = due(); await chg("Fiche gardée"); r.remise = !due();
+  /* sauvegarde faite pendant un changement ensuite annulé : c'est bien le contenu exporté qui sert de référence */
+  const y = await mk("Pendant"), ex = exportAll(); await sup(y); await ex; r.pendant = due(); await exportAll(); r.fin = !due();
+  window.dl = d0; window.allPdfs = p0; return r });
+await pg2.reload(); await pg2.waitForTimeout(800);
+const sgB = await pg2.evaluate(async () => { const r = {}, due = () => document.getElementById("svb").classList.contains("due"), sup = async id => { FM = { id }; fmArm = true; await fmDel({}) };
+  document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); r.recharge = !due();
+  E = modelOf("procedure"); E.titre = "Essai 2"; const x = E.id; edOpen(); await edSave(); closeOv("pv"); S.cur = null; await sup(x); r.apresRecharge = !due();
+  E = modelOf("procedure"); E.titre = "Reste"; edOpen(); await edSave(); closeOv("pv"); S.cur = null; await sup(S.fiches.find(f => f.titre === "Fiche gardée").id); r.vraieSuppression = due(); return r });
+ok(Object.values({ ...sgA, ...sgB }).every(v => v === true), "rappel de sauvegarde seulement si le classeur a vraiment changé (" + JSON.stringify({ ...sgA, ...sgB }) + ")");
 
 // le vrai module PDF est bien livré avec le site (sans internet)
 const pg3 = await ctx.newPage(); pg3.on("pageerror", e => pageErrors.push(String(e))); await pg3.route(/^https?:/, r => r.abort());

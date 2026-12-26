@@ -75,7 +75,16 @@ async function cleanup(ms=2*864e5){
 }
 let CHGN=0;/* nombre de changements : ce qui est modifié pendant un export reste à exporter */
 let REV=null;/* marque du dernier changement : différente = un autre onglet a modifié le classeur */
-async function setDirty(v){S.dirty=v;if(v)CHGN++;REV=uid();try{await DB.put("meta",{k:"dirty",v,r:REV})}catch(e){}saveMark()}
+/* Empreinte du classeur (fiches, dossiers, dossiers photos), sans les dates ni l'ordre : comparée à celle de la dernière sauvegarde.
+   Fiche créée puis supprimée = même empreinte = rien à sauvegarder. Sans empreinte connue, ou au moindre écart : orange. */
+function clSig(F,L){
+  const srt=(k,v)=>k==="updatedAt"||k==="createdAt"?undefined:v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v,
+    t=JSON.stringify([F.slice().sort((a,b)=>String(a.id)<String(b.id)?-1:1),(L.dossier||[]).slice().sort(),L.parent||{},L.photos||null],srt);
+  let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
+  return t.length+"-"+(a>>>0).toString(36)+"-"+(b>>>0).toString(36)}
+const sigSave=v=>DB.put("meta",{k:"saved",v}).catch(()=>{});
+async function sigSame(){try{const m=await DB.get("meta","saved");return !!(m&&m.v)&&m.v===clSig(S.fiches,S.listes)}catch(e){return false}}
+async function setDirty(v){if(v)CHGN++;if(v&&await sigSame())v=false;S.dirty=v;REV=uid();try{await DB.put("meta",{k:"dirty",v,r:REV})}catch(e){}saveMark()}
 /* Retour sur la page : si le classeur a été modifié dans un autre onglet, on relit tout. Sinon cet onglet garderait d'anciennes listes et écraserait les nouvelles. */
 async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
   try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if($("#home").style.display!=="none")renderHome()}catch(e){}}
@@ -181,13 +190,13 @@ let EXP=null;/* {busy} pendant la préparation, puis {name,z,n (valeur de CHGN a
 const expBtn=(t,off)=>{const b=$("#expb");b.textContent=t;b.disabled=!!off};
 function expEnd(){EXP=null;expBtn("Exporter")}
 async function expSend(tap){const X=EXP,ok=await dl(X.name,X.z,tap);
-  if(ok){if(X.n===CHGN)await setDirty(false);expEnd();return}/* pas confirmé : « Sauvegarde » reste orange, le fichier reste prêt */
+  if(ok){await sigSave(X.sig);await setDirty(X.n!==CHGN);expEnd();return}/* pas confirmé : « Sauvegarde » reste orange, le fichier reste prêt */
   expBtn("Enregistrer la sauvegarde");if(ok===null)toast("Sauvegarde prête : touche « Enregistrer la sauvegarde ».");else expAsk()}
 /* Partage vers un raccourci : l'iPhone peut répondre « annulé » même quand le raccourci a réussi (https://developer.apple.com/forums/thread/859419).
    Impossible de le distinguer d'une vraie annulation : on demande, et seul « Oui » enlève l'orange. */
 function expAsk(){$("#expqh").textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});openOv("expq")}
 async function expYes(){const X=EXP;closeOv("expq");if(!X||X.busy)return;
-  if(X.n!==CHGN){expEnd();toast("Des fiches ont changé depuis : exporte encore une fois.");return}
+  await sigSave(X.sig);if(X.n!==CHGN&&!await sigSame()){await setDirty(true);expEnd();toast("Des fiches ont changé depuis : exporte encore une fois.");return}
   await setDirty(false);menuClose();toast("Sauvegarde confirmée.")}
 async function exportAll(){
   if(EXP&&EXP.busy)return;if(EXP&&EXP.n===CHGN)return expSend();
@@ -195,7 +204,7 @@ async function exportAll(){
   try{
     /* les fiches d'abord, puis les photos : une photo ajoutée pendant l'export ne peut pas manquer */
     const fiches=S.fiches.slice(),listes=JSON.parse(JSON.stringify(S.listes)),d0=await DB.get("meta","draft"),dr=d0&&fixFiche(d0.v),
-      enc=new TextEncoder(),zf=[],manifest=[],used=usedIds(fiches.concat(dr?[dr]:[]));let lost=0,msg="";
+      enc=new TextEncoder(),zf=[],manifest=[],sig=clSig(fiches,listes),used=usedIds(fiches.concat(dr?[dr]:[]));let lost=0,msg="";
     for(const id of used){const r=await DB.get("fichiers",id);if(!r)continue;
       let z;const ext=((r.name||"").split(".").pop()||"bin").replace(/[^a-z0-9]/gi,"").slice(0,6)||"bin",path="fichiers/"+r.id+"."+ext;
       try{z=await zent(path,r.blob)}catch(e){lost++;continue}/* une photo illisible n'empêche pas de sauvegarder le reste */manifest.push({id:r.id,name:r.name||"",type:r.type||"",path});zf.push(z);
@@ -209,7 +218,7 @@ async function exportAll(){
       for(const k in C)for(const x of await clientPhotoEntries(k,C[k],"PDF/"+keyPath("c")+"/"+clientDir(k)+"/Photos/"))zf.push(x)}
     zf.unshift({n:"fiches.json",d:enc.encode(JSON.stringify({app:"classeur-depannage",schema:6,exportedAt:new Date().toISOString(),fiches,listes,manifest}))});
     const dn=new Date(),p2=n=>String(n).padStart(2,"0");
-    EXP={n:n0,name:"classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",z:zip(zf)};
+    EXP={n:n0,sig,name:"classeur-"+dn.getFullYear()+"-"+p2(dn.getMonth()+1)+"-"+p2(dn.getDate())+"-"+p2(dn.getHours())+"h"+p2(dn.getMinutes())+".zip",z:zip(zf)};
     await expSend(true);if(msg)toast(msg);
   }catch(e){expEnd();toast("Export impossible : "+((e&&e.message)||"erreur"))}finally{PCA=null}
 }
@@ -300,7 +309,7 @@ async function impGo(){
     await dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
       const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}}));
     for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
-    await load();await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
+    await load();await sigSave(clSig(S.fiches,S.listes));await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }
 function openMenu(){if(EXP&&!EXP.busy&&EXP.n!==CHGN)expEnd();/* fiches changées depuis : l'export est à refaire */openOv("menu")}
