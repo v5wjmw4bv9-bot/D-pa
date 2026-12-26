@@ -919,9 +919,13 @@ ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.te
 const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
   E = modelOf("iso2"); edOpen(); const si = E.sections.findIndex(s => s.form === "iso"), C = n => document.getElementById("iso-on-" + si + "-" + n), R = E.sections[si].rows;
-  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === n < 6);
+  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === (n < 3 || (n > 6 && n < 10))) && R.every((x, n) => /^Stator principal/.test(x.circ) === n < 7);
   let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && !/PMG|Câbles|Neutre couplé|IEEE|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
   C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Phase U / Masse");
+  // une ligne « Stator principal » ajoutée à la main rejoint le stator, avec ses valeurs
+  addRow(si); const z = document.querySelector(`#edbody input[data-s="${si}"][data-r="13"][data-k="circ"]`); z.value = "Stator principal : essai"; ein(z); E.sections[si].rows[13].val = "77"; z.dispatchEvent(new Event("change", { bubbles: true }));
+  const R2 = E.sections[si].rows; r.range = R2[7].circ === "Stator principal : essai" && R2[7].val === "77" && R2.length === 14 && !!C(7) && C(7).checked;
+  [n, t] = await lire({ ...E, sections: E.sections.map(s => s.form === "iso" ? { ...s, rows: [...s.rows.filter(x => x !== R2[7]), R2[7]] } : s) }); r.ordre = t.indexOf("Stator principal : essai") < t.indexOf("Rotor principal");
   closeOv("ed"); E = null; const F = exOf("iso2"); F.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" }); [n, t] = await lire(F); r.toutes = n === 1 && t.includes("Câbles de puissance");
   [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(is2).every(v => v === true), "contrôle d'isolement 2 : lignes au choix (" + JSON.stringify(is2) + ")");

@@ -105,6 +105,8 @@ function genRows(i){
   if(/^Relevés à 100 %/.test(s.titre||""))s.titre=`Relevés à 100 % pendant ${dt} (relevé toutes les ${String(iv).replace(".",",")} minutes)`;
   edHtml();R.forEach((r,ri)=>{autoCalc(i,ri,"charge");alertRow(i,ri)});toast(R.length+" lignes créées.")}
 /* Feuille d'isolement 2 : ligne décochée = repliée à l'écran, absente du PDF ; ses valeurs sont gardées */
+document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(!d||d.k!=="circ"||d.r==null||!E||E.iso!==2)return;const s=E.sections[d.s],R=isoOrd(s.rows),r=s.rows[d.r];if(R.every((x,n)=>x===s.rows[n]))return;
+  s.rows=R;edHtml();const c=document.getElementById("iso-on-"+d.s+"-"+R.indexOf(r));if(c)c.closest(".pal").scrollIntoView({block:"center"})});
 function isoOn(el,i,n){E.sections[i].rows[n].on=el.checked?"1":"";el.closest(".pal").querySelector(".g").style.display=el.checked?"":"none"}
 const addRow=i=>{E.sections[i].rows.push({});edHtml()};
 const delRow=(i,r)=>{rsBack(E.sections[i].rows.splice(r,1).flatMap(x=>x.files||[]));edHtml()};
