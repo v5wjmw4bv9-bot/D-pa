@@ -15,7 +15,7 @@ const ANXB=[
 ["Interprétation de l'Indice de Polarisation (IP = R10min / R1min)",[
 "**IP < 1,0 (Non conforme) :** Dégradation de l'isolement ou forte humidité. Consignation et étuvage obligatoires.",
 "**1,0 ≤ IP < 2,0 (À surveiller) :** Bobinage encrassé ou humide. Nettoyage, contrôle du réchauffage ou séchage préconisé.",
-"**IP ≥ 2,0 (Conforme) :** Isolant sec et sain (non significatif si R1min > 5 000 MΩ)."]]];
+"**IP ≥ 2,0 (Conforme) :** Isolant sec et sain (non significatif si R1min > 5 000 MΩ à 40 °C)."]]];
 /* chiffres repris des notices : Leroy-Somer LSA 49.3 (6183), Stamford HC (A040J849), Mecc Alte ECP (9.5.10.2 : 5 MΩ ; le 1 MΩ d'autres chapitres est plus ancien), Marelli MJB 160 */
 const ANXC={
 ls:["Spécificités constructeur — Leroy-Somer (Séries LSA)","Selon les notices Leroy-Somer (IEEE 43 / IEC 60034), le stator principal (500 V DC) exige ≥ 10 MΩ à froid avant mise en service et ≥ 5 MΩ (ramené à 40 °C) en exploitation. En dessous de 1 MΩ, le démarrage est interdit (nettoyage et étuvage obligatoires). Le rotor et l'excitatrice exigent ≥ 5 MΩ sur les gammes récentes (tolérance mini 0,1 MΩ sur séries antérieures). Les enroulements auxiliaires AREP se testent sous 250 V DC (≥ 5 MΩ) et la PMG sous 100 V DC (≥ 5 MΩ)."],
