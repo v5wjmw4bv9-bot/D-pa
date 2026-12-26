@@ -34,12 +34,10 @@ function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=iso
 const isoF=x=>x==null?"":fr(x<10?Math.round(x*100)/100:x<100?Math.round(x*10)/10:Math.round(x));
 const isoLimT=L=>L[0]===L[1]?`≥ ${fr(L[1])} MΩ`:`> ${fr(L[0])} MΩ (recommandé ${L[2]?">":"≥"} ${fr(L[1])} MΩ)`;
 function isoIp(r){const v=isoNb(r.val),w=isoNb(r.val10);return v&&w!=null?Math.round(w/v*100)/100:nb(r.ip)}
-/* IEEE 43 : au-dessus de 5 000 MΩ à 1 min, valeur à 40 °C, l'IP n'est plus significatif et ne compte pas */
-const isoIpOk=(f,r)=>(isoR40(f,r)??isoNb(r.val))<=5000;
 function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)return "";
   const bob=g==="st"||g==="ro";let L=bob&&!r._sm?isoLim(C,r):null,sm=false;
   if(!L){const N=[...String(r.seuil||"").matchAll(/([0-9]+(?:[.,][0-9]+)?)/g)].map(m=>nb(m[1]));if(!N.length)return "";L=[N[0],N[1]==null?N[0]:N[1]];sm=true}
-  const x=isoR40(f,r)??v,ip=bob&&isoIpOk(f,r)?isoIp(r):null;
+  const x=isoR40(f,r)??v,ip=bob&&v<=5000?isoIp(r):null;
   if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<(g==="st"&&C.ip||1)))return "Non conforme";
   return (L[2]?x<=L[1]:x<L[1])||(ip!=null&&ip<2)?"À surveiller":"Conforme"}
 /* résistance de réchauffage : rare sur les groupes (Gio 26/12), donc jamais supposée. Équipé = case cochée dans « Alternateur », ou ligne de mesure cochée */
@@ -125,8 +123,6 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   if(V.cond)N.push("Air trop humide : risque de condensation sur les bobinages."+(RC?" Vérifier la résistance de réchauffage.":""));
   if(V.H!=null&&!V.hOk)N.push("Humidité à corriger : elle doit être entre 1 et 100 %.");
   if(tM)N.push(V.chaud?"À chaud, saisis la température du bobinage : sans elle, le calcul à 40 °C n’est pas fait.":"Saisis la température : sans elle, le calcul à 40 °C n’est pas fait.");
-  /* appareil au maximum aux deux mesures : l'IP calculé (1) ne veut rien dire */
-  if(B.some(r=>isoNb(r.val)>=1000&&isoNb(r.val)===isoNb(r.val10)&&isoIpOk(f,r)))N.push("Même valeur à 1 min et à 10 min : si ton appareil était au maximum, laisse la mesure à 10 min et l’IP vides.");
   const mm=fait.filter(r=>r._rm&&r.res!==isoSt(f,r));if(mm.length)N.push("Résultat choisi à la main, différent du calcul : "+mm.map(r=>r.circ).join(" ; ")+".");
   const rg={"Conforme":0,"À surveiller":1,"Non conforme":2}[isoD(f,"isoconcl").verdict],pt=Math.max(p,pire(A));if(rg!=null&&rg<pt)N.push("La conclusion choisie en bas (« "+isoD(f,"isoconcl").verdict+" ») est meilleure que les résultats du tableau.");
   const mot=L=>["conforme","à surveiller","non conforme"][pire(L)],E1=[];if(V.T!=null)E1.push("air "+fr(V.T)+" °C");if(V.Tb!=null&&V.Tb!==V.T)E1.push("bobinage "+fr(V.Tb)+" °C");if(V.hOk)E1.push("humidité "+fr(V.H)+" %");
@@ -153,7 +149,7 @@ function isoObs(){const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i<0){t
    data.td = [{k,t,m}] : k = action écrite par le classeur (absent si ajoutée à la main), m = texte modifié ; data.tdx = actions supprimées à la main, qui ne reviennent pas */
 function isoTodo(G){if(!G.v)return [];const L=[],add=(k,t)=>L.push({k,t}),f=E,R=G.fait,C=G.C,bad=R.filter(r=>!isoOk(r.res)),bob=bad.filter(r=>C[isoGrp(r)]),st=bob.filter(r=>isoGrp(r)==="st"),ro=bob.filter(r=>isoGrp(r)==="ro"),cab=R.find(r=>isoGrp(r)==="cab"),rch=bad.some(r=>isoGrp(r)==="rch"),
     quoi=(st.length?["stator principal"]:[]).concat(ro.map(isoNom)).join(", "),
-    but=G.seuil+(bob.some(r=>{const ip=isoIp(r);return ip!=null&&ip<2&&isoIpOk(f,r)})?", IP de 2 ou plus":""),bas=bob.some(r=>(isoR40(f,r)??isoNb(r.val))<=1),cabKo=!!cab&&!isoOk(cab.res),tourne=G.p===1&&!bas&&!cabKo,{K,P2}=isoBas(R),ou=K.length&&K.length<3?(K.length>1?"les phases ":"la phase ")+K.join(" et "):P2.length?"l'isolement entre "+P2.map(q=>q.join(" et ")).join(", puis entre "):"";
+    but=G.seuil+(bob.some(r=>{const ip=isoIp(r);return ip!=null&&ip<2&&isoNb(r.val)<=5000})?", IP de 2 ou plus":""),bas=bob.some(r=>(isoR40(f,r)??isoNb(r.val))<=1),cabKo=!!cab&&!isoOk(cab.res),tourne=G.p===1&&!bas&&!cabKo,{K,P2}=isoBas(R),ou=K.length&&K.length<3?(K.length>1?"les phases ":"la phase ")+K.join(" et "):P2.length?"l'isolement entre "+P2.map(q=>q.join(" et ")).join(", puis entre "):"";
   if(G.p===2||bas||cabKo)add("stop","Ne pas démarrer le groupe : le garder consigné.");
   if(cabKo)add("cab","Réparer ou remplacer les câbles de puissance en défaut, puis refaire la mesure.");
   else if(G.p===2&&st.length&&!cab)add("cabm","Contrôler les câbles de puissance à part, débranchés de l'alternateur.");
