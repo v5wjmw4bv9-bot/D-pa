@@ -4,13 +4,13 @@ const ANXB=[
 ["Référentiels normatifs appliqués",[
 "**IEEE 43 & IEC 60034-27-4 :** Mesure de la résistance d'isolement et de l'indice de polarisation (IP) des machines électriques tournantes.",
 "**NF ISO 8528-3 & IEC 60034-1 :** Caractéristiques assignées, classes d'isolation thermique (classes F / H) et exigences applicables aux alternateurs de groupes électrogènes.",
-"**NF C 15-100 / IEC 60364-6 :** Vérification des installations électriques basse tension (isolement des câbles et départs de puissance ≥ 1 MΩ)."]],
+"**Série NF C 15-100 / IEC 60364-6 :** Vérification des installations électriques basse tension (isolement des câbles et départs de puissance ≥ 1 MΩ)."]],
 ["Protocole et sécurité des essais",[
 "**Consignation et protection électronique :** Déconnexion systématique du régulateur de tension (AVR), des sondes de température (PT100/PTC) et des condensateurs avant injection de tension continue.",
 "**Méthode de mesure stator :** Neutre ouvert lorsque accessible (chaque phase testée par rapport à la carcasse avec les deux autres phases reliées à la masse, contrôlant simultanément l'isolement terre et entre bobinages). Si neutre couplé en interne, mesure globale U+V+W / Masse.",
-"**Décharge capacitive** systématique des enroulements à la masse après chaque mesure."]],
+"**Décharge capacitive** systématique des enroulements à la masse après chaque mesure, pendant au moins 4 fois la durée de l'essai."]],
 ["Influence de la température et de l'hygrométrie",[
-"**Correction de température (Base 40 °C) :** La résistance d'isolement est divisée par 2 à chaque élévation de 10 °C. Les relevés sont ramenés à 40 °C conformément à la norme IEEE 43.",
+"**Correction de température (Base 40 °C) :** La résistance d'isolement baisse quand la température monte (environ divisée par 2 tous les 10 °C). Les relevés sont ramenés à 40 °C selon l'IEEE 43 ; au-dessus de 40 °C, le coefficient le plus sévère est retenu.",
 "**Point de rosée :** La température des bobinages doit rester supérieure d'au moins 3 °C au point de rosée ambiant pour écarter tout risque de condensation."]],
 ["Interprétation de l'Indice de Polarisation (IP = R10min / R1min)",[
 "**IP < 1,0 (Non conforme) :** Dégradation de l'isolement ou forte humidité. Consignation et étuvage obligatoires.",
@@ -19,14 +19,14 @@ const ANXB=[
 /* chiffres repris des notices : Leroy-Somer LSA 49.3 (6183), Stamford HC (A040J849), Mecc Alte ECP, Marelli MJB 160 */
 const ANXC={
 ls:["Spécificités constructeur — Leroy-Somer (Séries LSA)","Selon les notices Leroy-Somer (IEEE 43 / IEC 60034), le stator principal (500 V DC) exige ≥ 10 MΩ à froid avant mise en service et ≥ 5 MΩ (ramené à 40 °C) en exploitation. En dessous de 1 MΩ, le démarrage est interdit (nettoyage et étuvage obligatoires). Le rotor et l'excitatrice exigent ≥ 5 MΩ sur les gammes récentes (tolérance mini 0,1 MΩ sur séries antérieures). Les enroulements auxiliaires AREP se testent sous 250 V DC (≥ 5 MΩ) et la PMG sous 100 V DC (≥ 5 MΩ)."],
-stam:["Spécificités constructeur — Stamford / Cummins (Séries P, S, HC)","Selon les manuels Stamford (IEEE 43 / BS EN 60034), le stator principal (500 V DC) exige ≥ 10 MΩ sur machine neuve avant mise en service et ≥ 5 MΩ en exploitation. Le rotor principal et l'excitatrice exigent ≥ 10 MΩ sur machine neuve et ≥ 5 MΩ en exploitation ; la PMG ≥ 5 MΩ neuve et ≥ 3 MΩ en exploitation. En dessous de ces valeurs, un séchage des bobinages est requis avant remise sous tension."],
+stam:["Spécificités constructeur — Stamford / Cummins (Séries S, HC, UC)","Selon les manuels Stamford (IEEE 43 / BS EN 60034), le stator principal (500 V DC) exige ≥ 10 MΩ sur machine neuve avant mise en service et ≥ 5 MΩ en exploitation. Le rotor principal et l'excitatrice exigent ≥ 10 MΩ sur machine neuve et ≥ 5 MΩ en exploitation ; la PMG ≥ 5 MΩ neuve et ≥ 3 MΩ en exploitation. En dessous de ces valeurs, un séchage des bobinages est requis avant remise sous tension. Série P80 : suivre sa notice propre."],
 mecc:["Spécificités constructeur — Mecc Alte (Séries NPE, ECP, ECO)","Selon les notices Mecc Alte (IEC 60034-1 / IEEE 43), tous les enroulements (stator principal, rotor principal et excitatrice) exigent plus de 1 MΩ sous 500 V DC. En dessous, séchage à l'air chaud (50-60 °C). Sur les modèles à régulation compound/condensateurs, ces composants sont isolés avant essai."],
-mar:["Spécificités constructeur — Marelli Motori (Séries MJB)","Selon les manuels Marelli (IEEE 43 / IEC 60034-27-4), stator principal mesuré sous 500 V DC : en dessous de 30 MΩ à 20 °C (7,5 MΩ ramené à 40 °C), la machine ne doit pas tourner : séchage avant démarrage."]};
+mar:["Spécificités constructeur — Marelli Motori (Séries MJB)","Selon les manuels Marelli (IEEE 43 / IEC 60034-27-4), stator principal mesuré sous 500 V DC : en dessous de 30 MΩ à 20 °C (7,5 MΩ ramené à 40 °C), la machine ne doit pas tourner : séchage avant démarrage. Même interdiction si l'IP est inférieur à 1,5."]};
 /* ligne « Sources » en bas de page ; sans constructeur choisi : les normes seulement */
 const ANXN="Sources : Normes IEEE 43 / IEC 60034-27-4",ANXS={
 std:"Sources : Normes IEEE 43, IEC 60034-27-4, NF ISO 8528-3 & Procédures de contrôle REHLKO.",
 ls:ANXN+" & Notices d'installation et de maintenance Leroy-Somer (Gammes LSA).",
-stam:ANXN+" & Manuels d'entretien Stamford / Cummins Generator Technologies (Séries P, S, HC).",
+stam:ANXN+" & Manuels d'entretien Stamford / Cummins Generator Technologies (Séries S, HC, UC).",
 mecc:ANXN+" & Manuels d'instructions et d'entretien Mecc Alte (Séries NPE, ECP, ECO).",
 mar:ANXN+" & Manuels de maintenance Marelli Motori (Séries MJB)."};
 /* dessine l'annexe sur la page en cours : même marge, même bandeau et mêmes cadres gris que la page 1 */

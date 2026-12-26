@@ -133,7 +133,7 @@ function isoDoc(f,dn){
       a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,FC);else rt(l,xx+W[i]/2,yy,k==="res",FC,"center",col)});xx+=W[i]});y+=RH}
   {const G=[90,90,90],TW2=[34,50,56,46],RH2=P(4.6,4.6,4.4,4.2,4),HD=[["Qualité de l'isolement"],["Isolement stator (MΩ à 1 min)"],["Isolement rotor / excitatrice (MΩ)"],["IP (10 min / 1 min)"]];
    const ROWS2=[["Non conforme",[185,28,28],"< 1","< 0,1","< 1"],["À surveiller",[194,120,3],"de 1 à 5","de 0,1 à 1","de 1 à 2"],["Conforme",[21,128,61],"> 5","> 1","2 et plus"]];
-   if(CR){[["st",2],["ro",3]].forEach(([g,c])=>{const L=CR[g];ROWS2[0][c]="< "+fr(L[0]);ROWS2[1][c]=L[0]===L[1]?"–":"de "+fr(L[0])+" à "+fr(L[1]);ROWS2[2][c]=(L[2]?"> ":"≥ ")+fr(L[1])});HD[1][0]="Isolement stator (MΩ à 40 °C)";HD[2][0]="Rotor / excitatrice (MΩ à 40 °C)"}
+   if(CR){[["st",2],["ro",3]].forEach(([g,c])=>{const L=CR[g];ROWS2[0][c]="< "+fr(L[0]);ROWS2[1][c]=L[0]===L[1]?"–":"de "+fr(L[0])+" à "+fr(L[1]);ROWS2[2][c]=(L[2]?"> ":"≥ ")+fr(L[1])});if(CR.ip){ROWS2[0][4]="< "+fr(CR.ip)+" (stator)";ROWS2[1][4]="de "+fr(CR.ip)+" à 2"}HD[1][0]="Isolement stator (MΩ à 40 °C)";HD[2][0]="Rotor / excitatrice (MΩ à 40 °C)"}
    need(8+RH2*5+8);y+=5;rt("Rappel des valeurs"+(CR?" : "+CR.n:""),M,y,true,9.5);y+=1.8;let xx=M;
    HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
    ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});

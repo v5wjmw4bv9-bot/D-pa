@@ -1,5 +1,6 @@
 /* Contrôle d'isolement, feuille 2 : seuils par constructeur, correction à 40 °C, point de rosée, assistant à l'écran.
    Une fiche sans constructeur (feuille 1, anciennes fiches) garde l'ancien calcul (isoRes). */
+/* ip : le stator est non conforme sous cette valeur d'IP (notice Marelli : ne pas faire tourner sous 1,5) ; sinon sous 1 */
 /* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer LSA 49.3 (5 MΩ), Stamford HC (5 en service, 10 neuf), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
 const ISOK={
@@ -7,7 +8,7 @@ const ISOK={
   ls:{n:"Leroy-Somer",st:[1,5],ro:[.1,5]},
   stam:{n:"Stamford",st:[5,10],ro:[5,10],pm:[3,5]},
   mecc:{n:"Mecc Alte",st:[2,5],ro:[2,5]},
-  mar:{n:"Marelli Motori",st:[7.5,7.5],ro:[2,5]}};
+  mar:{n:"Marelli Motori",ip:1.5,st:[7.5,7.5],ro:[2,5]}};
 const ISOETAT=["À froid (avant démarrage)","À chaud (après essai)"];
 const fr=x=>String(x).replace(".",",");
 const isoD=(f,k)=>(f.sections.find(s=>s.form===k)||{}).data||{};
@@ -25,8 +26,10 @@ function isoNb(v){const t=String(v||"").replace(/\s/g,""),x=nb(t.replace(/^[^0-9
 function isoEnv(f){const M=isoD(f,"isomes"),T=nb(M.tamb),H=nb(M.hum),tb=nb(M.tbob),chaud=/chaud/i.test(M.etat||""),hOk=H!=null&&H>0&&H<=100;let R=null;
   if(T!=null&&T>-60&&T<80&&hOk){const a=17.27*T/(237.7+T)+Math.log(H/100);R=237.7*a/(17.27-a)}
   return {T,H,hOk,chaud,Tb:tb!=null?tb:chaud?null:T,R,cond:(R!=null&&T-R<3)||(hOk&&H>80)}}
-/* norme IEEE 43 : R40 = R lue × 2^((T bobinage − 40) / 10), bobinages seulement (ni câbles, ni résistance de réchauffage) */
-function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*Math.pow(2,(t-40)/10):null}
+/* IEEE 43 : coefficient pour ramener à 40 °C. Sous 40 °C : ÷ 2 tous les 10 °C. Au-dessus : le plus sévère entre cette règle et la formule des isolants récents (thermodurcissables, classes F / H), pour ne pas embellir une mesure à chaud */
+const isoK40=t=>{const k=Math.pow(2,(t-40)/10);return t>40?Math.min(k,Math.exp(4230*(1/313-1/(t+273)))):k};
+/* R40 = R lue × coefficient, bobinages seulement (ni câbles, ni résistance de réchauffage) */
+function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*isoK40(t):null}
 const isoF=x=>x==null?"":fr(x<10?Math.round(x*100)/100:x<100?Math.round(x*10)/10:Math.round(x));
 const isoLimT=L=>L[0]===L[1]?`≥ ${fr(L[1])} MΩ`:`> ${fr(L[0])} MΩ (recommandé ${L[2]?">":"≥"} ${fr(L[1])} MΩ)`;
 function isoIp(r){const v=isoNb(r.val),w=isoNb(r.val10);return v&&w!=null?Math.round(w/v*100)/100:nb(r.ip)}
@@ -34,7 +37,7 @@ function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)r
   const bob=g==="st"||g==="ro";let L=bob&&!r._sm?isoLim(C,r):null,sm=false;
   if(!L){const N=[...String(r.seuil||"").matchAll(/([0-9]+(?:[.,][0-9]+)?)/g)].map(m=>nb(m[1]));if(!N.length)return "";L=[N[0],N[1]==null?N[0]:N[1]];sm=true}
   const x=isoR40(f,r)??v,ip=bob&&v<=5000?isoIp(r):null;
-  if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<1))return "Non conforme";
+  if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<(g==="st"&&C.ip||1)))return "Non conforme";
   return (L[2]?x<=L[1]:x<L[1])||(ip!=null&&ip<2)?"À surveiller":"Conforme"}
 /* recalcule toute la feuille ouverte et met l'écran à jour sans perdre le champ en cours de saisie */
 function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
@@ -100,6 +103,7 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   /* bobinage seulement « à surveiller », mais câbles ou réchauffage non conformes : la fiche est non conforme */
   if(p===1&&pire(A)===2){c="nc";v="Non conforme";t="NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"À réparer : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". Bobinages à surveiller : humidité probable, à sécher, puis refaire le relevé."}
   if(isoUtOf(isoD(f,"isoident").pt)>500)N.push("Alternateur de 1 000 V ou plus : ces seuils sont prévus pour la basse tension, suis la notice du constructeur.");
+  if(C===ISOK.stam&&/\bP\s?80/i.test(isoD(f,"isoident").type||""))N.push("Stamford P80 : ces seuils ne conviennent pas. Sa notice demande un essai du rotor sous 1 000 V DC, avec 200 MΩ neuf et 100 MΩ en exploitation.");
   if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>r.circ.replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"")).join(", ")+".");
   if(V.cond)N.push(V.R!=null?"Alerte condensation : Point de rosée proche ("+fr(Math.round(V.R*10)/10)+" °C). Vérifier la résistance de réchauffage.":"Alerte condensation : humidité supérieure à 80 %. Vérifier la résistance de réchauffage.");
   if(V.H!=null&&!V.hOk)N.push("Humidité à corriger : elle doit être entre 1 et 100 %.");
