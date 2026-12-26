@@ -1,13 +1,13 @@
 /* Contrôle d'isolement, feuille 2 : seuils par constructeur, correction à 40 °C, point de rosée, assistant à l'écran.
    Une fiche sans constructeur (feuille 1, anciennes fiches) garde l'ancien calcul (isoRes). */
 /* ip : le stator est non conforme sous cette valeur d'IP (notice Marelli : ne pas faire tourner sous 1,5) ; sinon sous 1 */
-/* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer LSA 49.3 (5 MΩ), Stamford HC (5 en service, 10 neuf), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
+/* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer LSA 49.3 (5 MΩ), Stamford HC (5 en service, 10 neuf), Mecc Alte ECP (5 MΩ minimum), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
 const ISOK={
   std:{n:"Standard",st:[1,5,1],ro:[.5,1,1]},
   ls:{n:"Leroy-Somer",st:[1,5],ro:[.1,5]},
   stam:{n:"Stamford",st:[5,10],ro:[5,10],pm:[3,5]},
-  mecc:{n:"Mecc Alte",st:[2,5],ro:[2,5]},
+  mecc:{n:"Mecc Alte",st:[5,5],ro:[5,5]},
   mar:{n:"Marelli Motori",ip:1.5,st:[7.5,7.5],ro:[2,5]}};
 const ISOETAT=["À froid (avant démarrage)","À chaud (après essai)"];
 const fr=x=>String(x).replace(".",",");
