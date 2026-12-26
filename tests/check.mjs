@@ -1064,7 +1064,7 @@ ok(Object.values(isV).every(v => v === true), "contrôle d'isolement 2 : conclus
 const isS = await pg3.evaluate(async () => { const r = {}, F = exOf("iso2"); isoD(F, "isomes").tamb = "40"; const w = F.sections.find(s => s.form === "iso").rows.filter(x => isoGrp(x) === "ro"), st = v => w.map(x => isoSt(F, { ...x, val: v, val10: "", ip: "" }));
   r.lignes = w.length === 4; for (const [v, a] of [["0,99", "Non conforme"], ["1", "À surveiller"], ["5", "À surveiller"], ["5,1", "Conforme"]]) r["v" + v] = st(v).every(x => x === a);
   r.texte = isoLimT(isoLim(ISOK.std, w[0])) === "> 1 MΩ (recommandé > 5 MΩ)"; await pjLoad(); const p = await pjOpen(await pdfBlob(F)), T = (await (await p.getPage(1)).getTextContent()).items.map(x => x.str).join(" ").replace(/\s+/g, " ");
-  r.rappel = /Rappel des valeurs : Standard/.test(T) && T.split("de 1 à 5").length === 3 && !/0,5 à 1/.test(T); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+  r.rappel = /Rappel des valeurs : Standard/.test(T) && T.split("de 1 à 5").length === 3 && !/0,5 à 1/.test(T); r.sources = /NF C 15-100\.$/.test(ANXS.std) && !/REHLKO/i.test(ANXS.std); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(isS).every(v => v === true), "contrôle d'isolement 2 : seuils « Standard » (" + JSON.stringify(isS) + ")");
 
 // Une seule feuille d'isolement dans le menu ; une fiche faite avec l'ancienne s'ouvre et se modifie toujours

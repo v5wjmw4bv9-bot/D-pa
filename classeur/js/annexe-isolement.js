@@ -24,7 +24,7 @@ mecc:["Spécificités constructeur — Mecc Alte (Séries NPE, ECP, ECO)","Selon
 mar:["Spécificités constructeur — Marelli Motori (Séries MJB)","Selon les manuels Marelli (IEEE 43 / IEC 60034-27-4), stator principal mesuré sous 500 V DC : en dessous de 30 MΩ à 20 °C (7,5 MΩ ramené à 40 °C), la machine ne doit pas tourner : séchage avant démarrage. Même interdiction si l'IP est inférieur à 1,5."]};
 /* ligne « Sources » en bas de page ; sans constructeur choisi : les normes seulement */
 const ANXN="Sources : Normes IEEE 43 / IEC 60034-27-4",ANXS={
-std:"Sources : Normes IEEE 43, IEC 60034-27-4, NF ISO 8528-3 & Procédures de contrôle REHLKO.",
+std:"Sources : Normes IEEE 43, IEC 60034-27-4, NF ISO 8528-3 & NF C 15-100.",
 ls:ANXN+" & Notices d'installation et de maintenance Leroy-Somer (Gammes LSA).",
 stam:ANXN+" & Manuels d'entretien Stamford / Cummins Generator Technologies (Séries S, HC, UC).",
 mecc:ANXN+" & Manuels d'instructions et d'entretien Mecc Alte (Séries NPE, ECP, ECO).",
