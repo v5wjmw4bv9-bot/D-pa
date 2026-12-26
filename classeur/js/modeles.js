@@ -25,11 +25,14 @@ const FONCS=["Technicien","Responsable maintenance","Responsable de site","Charg
 const STAG2COLS=[["nom","Nom",""],["prenom","Prénom",""],["sig","Signature","sig"],["mat","Matin","cb"],["apm","Après-midi","cb"]];
 const ISOCOLS=[["circ","Circuit testé",""],["ut","Tension d’essai (V DC)","n"],["val","Isolement à 1 min (MΩ)","n"],["val10","Isolement à 10 min (MΩ)","n"],["ip","IP (10 min / 1 min)","n"],["seuil","Seuil min.",""],["res","Résultat","ok"]];
 const ISOROWS=[["Stator principal : Phase U / Masse (V+W à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Stator principal : Phase V / Masse (U+W à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Stator principal : Phase W / Masse (U+V à la masse)","> 1 MΩ (recommandé > 5 MΩ)"],["Rotor principal (roue polaire) / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Stator d’excitation / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Rotor d’excitation / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["PMG (si équipé) / Masse","> 0,1 MΩ (recommandé > 1 MΩ)"],["Résistance de réchauffage / Masse","> 1 MΩ"]];
+/* Feuille 2 (lignes au choix) : circuits en option, décochés au départ. Dans une ligne, on:"" = décochée (absente du PDF) ; sans « on » = affichée. */
+const ISOROWS2=ISOROWS.slice(0,6).map(r=>[...r,"1"]).concat([["Stator principal : U+V+W / Masse (Neutre couplé)","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase U / Phase V","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase V / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase U / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["PMG / Masse","> 0,1 MΩ (recommandé > 1 MΩ)",""],["Résistance de réchauffage / Masse","> 1 MΩ",""],["Câbles de puissance / Masse","> 1 MΩ",""]]);
+const rowOn=r=>r.on!=="";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];
 const fval=(kd,v)=>kd==="cb"?(v?"Oui":""):kd==="rc"?((PVR.find(x=>x[0]===v)||[,""])[1]):kd==="d"&&v?new Date(v+"T12:00").toLocaleDateString("fr-FR"):v;
 const fdata=s=>fieldsOf(s).map(([k,l,kd])=>[l,fval(kd,String((s.data||{})[k]||"").trim())]).filter(x=>x[1]);
-const frows=s=>(s.rows||[]).filter(r=>colsOf(s).some(([k])=>String(r[k]||"").trim()));
+const frows=s=>(s.rows||[]).filter(r=>rowOn(r)&&colsOf(s).some(([k])=>String(r[k]||"").trim()));
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
 const MODELES={
@@ -39,13 +42,14 @@ const MODELES={
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
   essai:{nom:"Essai en charge sur banc de charge",titre:"Essai sur banc de charge",cat:"Essai en charge",noEquip:1,sections:[["form","Informations de l’intervention","ident"],["paliers","Montée en charge par paliers","montee"],["paliers","Relevés à 100 % pendant 2 heures (relevé toutes les 20 minutes)","essai"],["paliers","Essais d’impacts de charge et délestage","impact"],["form","Observations","concl"],["form","Signatures","sign"]]},
-  iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
+  iso:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]},
+  iso2:{nom:"Contrôle d’isolement alternateur 2 (lignes au choix)",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:2,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
 };
 /* Étape « pas à pas » (anciennes fiches de dépannage pas à pas) : ce qu'on contrôle, comment, ce qui est bon, puis si bon / si pas bon */
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 /* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️"};
+const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
@@ -73,7 +77,7 @@ async function tplThumbs(){
 }
 async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}await pdfRun(async()=>{PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}})}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}]});return E}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=m.iso===2?2:true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=m.iso===2?ISOROWS2.map(([circ,seuil,on])=>({circ,ut:"500",val:"",seuil,res:"",on})):ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}]});return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
@@ -118,7 +122,7 @@ function exOf(k){
     const es=F("essai");es.rows=[0,20,40,60,80,100,120].map(t=>({temps:String(t),charge:"100",kw:"400",u:"400",i:"578",hz:"50",teau:"85",poil:"4"}));
     F("impact").rows.forEach(r=>Object.assign(r,{ui:"400",umin:"360",umax:"430",fi:"50",fmin:"47",fmax:"52"}));
     F("concl").data.obs="Observations d’exemple : essai réalisé sans défaut.";signs()}
-  else if(k==="iso"){
+  else if(k==="iso"||k==="iso2"){
     Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
     Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});
     F("iso").rows.forEach(r=>{r.val="500";r.val10="1200";r.ip="2,4";r.res="Conforme"});
