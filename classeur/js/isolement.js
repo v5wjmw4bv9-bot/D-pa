@@ -40,6 +40,11 @@ function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)r
   const x=isoR40(f,r)??v,ip=bob&&v<=5000?isoIp(r):null;
   if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<(g==="st"&&C.ip||1)))return "Non conforme";
   return (L[2]?x<=L[1]:x<L[1])||(ip!=null&&ip<2)?"À surveiller":"Conforme"}
+/* résistance de réchauffage : rare sur les groupes (Gio 26/12), donc jamais supposée. Équipé = case cochée dans « Alternateur », ou ligne de mesure cochée */
+const isoRchR=f=>f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(r=>isoGrp(r)==="rch");
+const isoRch=f=>isoD(f,"isoident").rch==="1"||isoRchR(f).some(rowOn);
+function isoRchSet(el){isoD(E,"isoident").rch=el.checked?"1":"";isoRchR(E).forEach(r=>{r.on=el.checked?"1":""});const y=el.getBoundingClientRect().top;edHtml();if(isoNew(E))isoAuto({});
+  const e=document.getElementById("isorch"),b=e&&e.closest(".box");if(b)b.scrollTop+=e.getBoundingClientRect().top-y}
 /* recalcule toute la feuille ouverte et met l'écran à jour sans perdre le champ en cours de saisie */
 function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{const g=isoGrp(r),put=(k,v)=>{if(r[k]===v)return;r[k]=v;const e=document.querySelector(`#edbody [data-s="${si}"][data-r="${ri}"][data-k="${k}"]`);if(e&&e!==document.activeElement)e.value=v};
@@ -69,7 +74,7 @@ function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
   if(n)toast("Stator en défaut : "+n+" contrôles ajoutés.");
   G=isoDiag(E);const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i>=0){const D=E.sections[i].data;
     if(!D._vm&&(D.verdict||"")!==G.v){D.verdict=G.v;const s=document.querySelector(`#edbody [data-s="${i}"][data-k="verdict"]`);if(s)s.value=G.v}
-    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoTdMaj(i,G)}
+    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoTdMaj(i,G);if(isoPrec(E))isoTdMaj(i,G,"pc")}
   isoAll()}
 const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchange="ein(this)">${O.map(([a,l])=>`<option value="${esc(a)}"${a===(v||"")?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
@@ -91,25 +96,31 @@ function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!i
   if(E2.length)T.push("Isolement faible entre "+E2.map(q=>q.join(" et ")).join(", puis entre ")+".");
   return T.length?T.join(" ")+" ":""}
 const isoNom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").trim().toLowerCase();
+/* nom court, dans les alertes à l'écran */
+const isoNom0=c=>String(c||"").replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"");
 const isoOk=r=>!r||r==="Conforme";
-function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn),fait=R.filter(r=>isoNb(r.val)!=null),B=fait.filter(r=>C[isoGrp(r)]),A=fait.filter(r=>!C[isoGrp(r)]),
+function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn),fait=R.filter(r=>isoNb(r.val)!=null),B=fait.filter(r=>C[isoGrp(r)]),A=fait.filter(r=>!C[isoGrp(r)]),
     pire=L=>L.some(r=>r.res==="Non conforme")?2:L.some(r=>r.res==="À surveiller")?1:0,x=r=>isoR40(f,r)??isoNb(r.val),st=B.filter(r=>isoGrp(r)==="st"),ro=B.filter(r=>isoGrp(r)==="ro"),p=pire(B),N=[],mq=R.length-fait.length;
   const tM=B.length&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([,L,n])=>{const l=L.filter(r=>!isoOk(r.res)).map(r=>isoLim(C,r)).sort((a,b)=>b[1]-a[1])[0];return (l[2]?"plus de ":"au moins ")+fr(l[1])+" MΩ ("+n+")"}).join(", ");let c="",t="",v="";
   if(!fait.length)t="Saisis les mesures : la décision s’affiche ici.";
   else if(p===2){c="nc";v="Non conforme";t="NON CONFORME — Interdiction de démarrer. "+isoLoc(fait)+"Débrancher les câbles de puissance et refaire la mesure. Si le défaut persiste : nettoyer et sécher à chaud (50-80 °C). Valeur attendue : "+seuil+"."}
-  else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et mesure trop basse (1 MΩ ou moins) : ne pas faire tourner. Sécher (air chaud ou résistance de réchauffage), puis refaire les mesures.":A.some(r=>isoGrp(r)==="cab"&&!isoOk(r.res))?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et câbles de puissance en défaut : ne pas faire tourner. Réparer les câbles, sécher, puis refaire les mesures.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Faire tourner le groupe à vide 15 à 30 min, régulateur débranché, pour sécher, puis refaire les mesures."}
+  else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et mesure trop basse (1 MΩ ou moins) : ne pas faire tourner. Sécher à l’air chaud"+(RC?" ou avec la résistance de réchauffage":"")+", puis refaire les mesures.":A.some(r=>isoGrp(r)==="cab"&&!isoOk(r.res))?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et câbles de puissance en défaut : ne pas faire tourner. Réparer les câbles, sécher, puis refaire les mesures.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Faire tourner le groupe à vide 15 à 30 min, régulateur débranché, pour sécher, puis refaire les mesures."}
   else if(pire(A)){c="nc";v="Non conforme";t="Bobinages conformes, mais défaut sur : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". À débrancher et à réparer avant de remettre en service."}
   else if(!B.length)t="Aucune mesure de bobinage pour le moment.";
   else if(mq)t="Mesures conformes pour le moment. Il reste "+mq+" ligne(s) cochée(s) à mesurer.";
   else if(tM||V.R==null)t="Mesures conformes, à confirmer : saisis la température et l’humidité.";
-  else if(V.cond){c="as";v="Conforme";t="CONFORME, mais air humide — Mettre la résistance de réchauffage en marche et refaire les mesures si le groupe reste à l’arrêt."}
+  else if(V.cond){c="as";v="Conforme";t="CONFORME, mais air humide — "+(RC?"Mettre la résistance de réchauffage en marche et refaire":"Garder le groupe au sec et refaire")+" les mesures s’il reste à l’arrêt."}
   else{c="ok";v="Conforme";t="CONFORME — Isolement correct, aucun séchage nécessaire."}
   /* bobinage seulement « à surveiller », mais câbles ou réchauffage non conformes : la fiche est non conforme */
   if(p===1&&pire(A)===2){c="nc";v="Non conforme";t="NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"À réparer : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". Bobinages à surveiller : humidité probable. Sécher, puis refaire les mesures."}
+  const uni=x=>x.replace("humidité ou saleté probable. Humidité probable","humidité ou saleté probable");t=uni(t);/* pas deux fois la même chose */
   if(isoUtOf(isoD(f,"isoident").pt)>500)N.push("Alternateur de 1 000 V ou plus : ces valeurs sont prévues pour la basse tension, suis la notice du constructeur.");
   if(C===ISOK.stam&&/\bP\s?80/i.test(isoD(f,"isoident").type||""))N.push("Stamford P80 : ces valeurs ne conviennent pas. Sa notice demande de mesurer le rotor sous 1 000 V DC : 200 MΩ sur une machine neuve, 100 MΩ sur une machine déjà en service.");
-  if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>r.circ.replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"")).join(", ")+".");
-  if(V.cond)N.push("Air trop humide : risque de condensation sur les bobinages. Vérifier la résistance de réchauffage.");
+  if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>isoNom0(r.circ)).join(", ")+".");
+  if(isoFait(f).some(t=>/tourn/i.test(t))&&nb(isoD(f,"isomes").tbob)==null)N.push("Le groupe a tourné, le bobinage est chaud : choisis « À chaud » et saisis la température du bobinage.");
+  if(isoPrec(f)&&isoD(isoPrec(f),"isoconcl").verdict==="Non conforme"&&isoFait(f).some(t=>/tourn/i.test(t)))N.push("Le contrôle d’avant était non conforme : dans ce cas, il ne faut pas faire tourner le groupe pour le sécher.");
+  const ob=isoOubli(f);if(ob.length)N.push("En défaut au "+isoOrdN(isoNum(f)-1)+" et pas remesuré : "+ob.map(isoNom0).join(", ")+".");
+  if(V.cond)N.push("Air trop humide : risque de condensation sur les bobinages."+(RC?" Vérifier la résistance de réchauffage.":""));
   if(V.H!=null&&!V.hOk)N.push("Humidité à corriger : elle doit être entre 1 et 100 %.");
   if(tM)N.push(V.chaud?"À chaud, saisis la température du bobinage : sans elle, le calcul à 40 °C n’est pas fait.":"Saisis la température : sans elle, le calcul à 40 °C n’est pas fait.");
   const mm=fait.filter(r=>r._rm&&r.res!==isoSt(f,r));if(mm.length)N.push("Résultat choisi à la main, différent du calcul : "+mm.map(r=>r.circ).join(" ; ")+".");
@@ -118,7 +129,7 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   const et=isoD(f,"isomes").etat,G=[];if(st.length)G.push("stator principal "+mot(st));if(ro.length)G.push("rotor / excitation "+mot(ro));if(A.length)G.push("câbles / auxiliaires "+mot(A));
   /* dans Observations : le constat seul, les actions sont dans la liste « À faire » */
   const ct=c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":c==="nc"&&p===1?"NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"Bobinages à surveiller, humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
-  const txt="Contrôle"+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+ct.trim():"")+(V.cond?" Risque de condensation sur les bobinages.":"");
+  const txt=(isoNum(f)>1?isoOrdN(isoNum(f)):"Contrôle")+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+uni(ct.trim()):"")+(V.cond?" Risque de condensation sur les bobinages.":"");
   return {C,V,N,c,v,t,txt,fait,p,seuil,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
   const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
@@ -144,21 +155,23 @@ function isoTodo(G){if(!G.v)return [];const L=[],add=(k,t)=>L.push({k,t}),f=E,R=
   else if(G.p===2&&st.length&&!cab)add("cabm","Contrôler les câbles de puissance à part, débranchés de l'alternateur.");
   if(st.some(r=>r.res==="Non conforme")&&ou)add("insp","Contrôler "+ou+" : bornes, branchements et bobinages.");
   if(G.p===2){add("net","Nettoyer et sécher à chaud (50-80 °C) : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".");add("atel","Si la mesure reste trop basse : envoyer l'alternateur dans un atelier de bobinage.")}
-  else if(G.p===1){add("sec",tourne?"Sécher : faire tourner à vide 15 à 30 min, régulateur débranché.":"Sécher à l'air chaud"+(rch?"":" ou avec la résistance de réchauffage")+" : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".")}
-  if(rch)add("rch","Remplacer la résistance de réchauffage en défaut.");else if(G.V.cond)add("cond","Vérifier la résistance de réchauffage et la mettre en service.");
+  else if(G.p===1){add("sec",tourne?"Sécher : faire tourner à vide 15 à 30 min, régulateur débranché.":"Sécher à l'air chaud"+(rch||!isoRch(f)?"":" ou avec la résistance de réchauffage")+" : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".")}
+  if(rch)add("rch","Remplacer la résistance de réchauffage en défaut.");else if(G.V.cond)add("cond",isoRch(f)?"Vérifier la résistance de réchauffage et la mettre en service.":"Garder le groupe au sec : air trop humide pendant le contrôle.");
   if(!bad.length){add("reb","Rebrancher et resserrer tout ce qui a été débranché (câbles, régulateur, sondes).");add("ess","Faire un essai de fonctionnement.")}
   return L}
 /* met la liste à jour : les lignes modifiées ou ajoutées à la main restent telles quelles, les supprimées ne reviennent pas */
-function isoTdMaj(i,G){const D=E.sections[i].data,O=D.td||[],X=D.tdx||{},W=isoTodo(G),old=k=>O.find(a=>a.k===k&&a.m),
+/* listes de la conclusion : td = « À faire », pc = « Précautions pour le client » (2e contrôle, voir controle2.js) */
+const ISOLI={td:["À faire","La liste s’écrit toute seule avec les mesures.",G=>isoTodo(G)],pc:["Précautions pour le client","La liste s’écrit toute seule si le séchage a suffi à corriger le défaut.",G=>isoPrecau(G)]};
+function isoTdMaj(i,G,q="td"){const D=E.sections[i].data,O=D[q]||[],X=D[q+"x"]||{},W=ISOLI[q][2](G),old=k=>O.find(a=>a.k===k&&a.m),
     N=W.filter(a=>!X[a.k]).map(a=>old(a.k)||a).concat(O.filter(a=>!a.k||(a.m&&!W.some(w=>w.k===a.k))));
-  if(JSON.stringify(N)===JSON.stringify(O))return;D.td=N;isoTdShow(i)}
-function isoTdShow(i){const e=document.getElementById("isotd");if(e)e.innerHTML=isoTdH(i)}
-function isoTdH(i){const D=E.sections[i].data,L=D.td||[],main=Object.keys(D.tdx||{}).length||L.some(a=>a.k&&a.m);
-  return `<div class="pal"><b>À faire</b><p class="mut">${L.length?"Dans le PDF, sous la conclusion. Tu peux modifier ou supprimer chaque ligne.":"La liste s’écrit toute seule avec les mesures. Tu peux aussi ajouter tes lignes."}</p>`
-  +L.map((a,n)=>`<div class="row" style="margin:8px 0;align-items:flex-start"><b style="padding-top:12px">${n+1}.</b><textarea class="grow" style="min-width:0;min-height:100px" data-td="${n}" aria-label="Action ${n+1}" oninput="isoTdIn(this,${i},${n})" spellcheck="true" autocorrect="on" lang="fr">${esc(a.t)}</textarea><button class="d" onclick="isoTdDel(${i},${n})" aria-label="Supprimer cette ligne">×</button></div>`).join("")
-  +`<div class="acts"><button onclick="isoTdAdd(${i})">+ Ligne</button>${main?`<button onclick="isoTdAuto(${i})">Remettre la liste automatique</button>`:""}</div></div>`}
-function isoTdIn(e,i,n){const a=E.sections[i].data.td[n];a.t=e.value;if(a.k)a.m=1}
-function isoTdDel(i,n){const D=E.sections[i].data,a=D.td[n];if(a.k)(D.tdx=D.tdx||{})[a.k]=1;D.td.splice(n,1);isoTdShow(i)}
-function isoTdAdd(i){const D=E.sections[i].data;(D.td=D.td||[]).push({t:""});isoTdShow(i);const T=document.querySelectorAll("#isotd textarea");T[T.length-1].focus()}
+  if(JSON.stringify(N)===JSON.stringify(O))return;D[q]=N;isoTdShow(i,q)}
+function isoTdShow(i,q="td"){const e=document.getElementById("iso"+q);if(e)e.innerHTML=isoTdH(i,q)}
+function isoTdH(i,q="td"){const D=E.sections[i].data,L=D[q]||[],main=Object.keys(D[q+"x"]||{}).length||L.some(a=>a.k&&a.m);
+  return `<div class="pal"><b>${ISOLI[q][0]}</b><p class="mut">${L.length?"Dans le PDF, sous la conclusion. Tu peux modifier ou supprimer chaque ligne.":ISOLI[q][1]+" Tu peux aussi ajouter tes lignes."}</p>`
+  +L.map((a,n)=>`<div class="row" style="margin:8px 0;align-items:flex-start"><b style="padding-top:12px">${n+1}.</b><textarea class="grow" style="min-width:0;min-height:100px" data-td="${n}" aria-label="${ISOLI[q][0]} ${n+1}" oninput="isoTdIn(this,${i},${n},'${q}')" spellcheck="true" autocorrect="on" lang="fr">${esc(a.t)}</textarea><button class="d" onclick="isoTdDel(${i},${n},'${q}')" aria-label="Supprimer cette ligne">×</button></div>`).join("")
+  +`<div class="acts"><button onclick="isoTdAdd(${i},'${q}')">+ Ligne</button>${main?`<button onclick="isoTdAuto(${i},'${q}')">Remettre la liste automatique</button>`:""}</div></div>`}
+function isoTdIn(e,i,n,q){const a=E.sections[i].data[q][n];a.t=e.value;if(a.k)a.m=1}
+function isoTdDel(i,n,q="td"){const D=E.sections[i].data,a=D[q][n],x=q+"x";if(a.k)(D[x]=D[x]||{})[a.k]=1;D[q].splice(n,1);isoTdShow(i,q)}
+function isoTdAdd(i,q="td"){const D=E.sections[i].data;(D[q]=D[q]||[]).push({t:""});isoTdShow(i,q);const T=document.querySelectorAll("#iso"+q+" textarea");T[T.length-1].focus()}
 /* garde les lignes ajoutées à la main */
-function isoTdAuto(i){const D=E.sections[i].data;delete D.tdx;D.td=(D.td||[]).filter(a=>!a.k);if(isoCt(E))isoTdMaj(i,isoDiag(E));isoTdShow(i)}
+function isoTdAuto(i,q="td"){const D=E.sections[i].data;delete D[q+"x"];D[q]=(D[q]||[]).filter(a=>!a.k);if(isoCt(E))isoTdMaj(i,isoDiag(E),q);isoTdShow(i,q)}

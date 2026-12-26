@@ -10,6 +10,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs
 - `classeur/js/isolement.js` : contrôle d'isolement feuille 2 (seuils constructeur, correction à 40 °C, point de rosée, assistant à l'écran)
 - `classeur/js/annexe-isolement.js` : page 2 « Annexe technique » en option du contrôle d'isolement (textes et dessin)
+- `classeur/js/controle2.js` : 2e contrôle d'isolement après travaux (bouton, travaux cochés, valeurs d'avant)
 - `classeur/js/accueil.js` : liste, recherche, dossiers, affichage d'une fiche
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client

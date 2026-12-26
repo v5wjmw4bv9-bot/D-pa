@@ -9,6 +9,7 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   QUICK=true;$("#pvEd").style.display="";
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
   f.sections.forEach(s=>{if(!f.simple)(s.items||[]).forEach(x=>addP(x.proc));/* fiche simple : le lien est dans le PDF, à côté de l'étape */(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
+  const c2=isoC2Btn(f);if(c2)L.unshift(c2);
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
   try{await viewPdf()}catch(e){}if(!same(S.cur,id))return;/* fiche déjà refermée entre-temps */if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
@@ -334,6 +335,7 @@ const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
 function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
+  if(s.form==="isotrav"){const W=(s.data.w||[]).filter(a=>a.on&&String(a.t||"").trim());return W.length?`<div class="sec"><h3>${esc(s.titre)}</h3><ol class="steps">${W.map(a=>`<li>${esc(a.t)}</li>`).join("")}</ol></div>`:""}
   if(!has(s))return "";
   const phv=L=>L&&L.length?`<div class="ph">${L.map(x=>`${x.cap?`<div>${esc(x.cap)}</div>`:""}<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:"";
   let h=`<div class="sec"><h3>${esc(s.titre)}</h3>`;
@@ -352,7 +354,7 @@ function renderSheet(){
   const f=cur();if(!f){closeSheet();return}
   $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()">${BACKSVG}</button><h2></h2></div>
   <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
-  <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>
+  <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>${isoC2Btn(f)?`<div class="acts">${isoC2Btn(f)}</div>`:""}
   <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="savePdf()">Enregistrer le PDF</button></div>
   <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;
   hydrate($("#sheet"));
@@ -361,7 +363,7 @@ function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
 async function docDl(fid){const r=await DB.get("fichiers",fid);if(r)await dl(r.name||"document",r.blob)}
 let armed=null;
 async function delSheet(btn){
-  const id=S.cur;if(armed!==id){armed=id;btn.textContent="Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
+  const id=S.cur;if(armed!==id){armed=id;const f0=cur(),n=f0&&f0.iso===2&&isoSuiv(f0);btn.textContent=n?"Confirmer ? Elle sortira du rapport du "+isoOrdN(isoNum(n)):"Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
   armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
 /* la copie utilise les mêmes photos que la fiche d'origine, sans les enregistrer une 2e fois ; une photo n'est effacée que quand plus aucune fiche ne s'en sert (usedIds) */
