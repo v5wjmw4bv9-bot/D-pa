@@ -945,7 +945,14 @@ const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); c
   const R2 = E.sections[si].rows; r.range = R2[7].circ === "Stator principal : essai" && R2[7].val === "77" && R2.length === 14 && !!C(7) && C(7).checked;
   [n, t] = await lire({ ...E, sections: E.sections.map(s => s.form === "iso" ? { ...s, rows: [...s.rows.filter(x => x !== R2[7]), R2[7]] } : s) }); r.ordre = t.indexOf("Stator principal : essai") < t.indexOf("Rotor principal");
   closeOv("ed"); E = null; const F = exOf("iso2"); F.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" }); [n, t] = await lire(F); r.toutes = n === 1 && t.includes("Câbles de puissance");
-  [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
+  /* signature du client en option : décochée au départ, comme avant une fois cochée, gardée si on décoche */
+  const G2 = exOf("iso2"), sd = G2.sections.find(s => s.form === "sign").data, px = document.createElement("canvas").toDataURL("image/png"), cl = () => t.includes("Signature du client");
+  [n, t] = await lire(G2); r.seul = t.includes("Signature du technicien") && !cl(); sd.sigT = px; r.vert = signedOf(G2) === true; sd.sigC = px; [n, t] = await lire(G2); r.dejaSignee = cl();
+  sd.cliOn = ""; [n, t] = await lire(G2); r.decochee = !cl() && !!sd.sigC; sd.cliOn = "1"; delete sd.sigC; r.attente = signedOf(G2) === false;
+  G2.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" }); [n, t] = await lire(G2); r.cochee = n === 1 && cl();
+  E = modelOf("iso2"); edOpen(); const ch = k => document.querySelector(`#edbody input[data-k="${k}"]`); r.ecran = !!ch("tnom") && !ch("cnom"); document.getElementById("clion").click(); r.ecran2 = !!ch("cnom") && document.getElementById("clion").checked; closeOv("ed");
+  E = modelOf("iso"); edOpen(); r.ecran1 = !!ch("cnom") && !document.getElementById("clion"); closeOv("ed"); E = null;
+  [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && cl() && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(is2).every(v => v === true), "contrôle d'isolement 2 : lignes au choix (" + JSON.stringify(is2) + ")");
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
