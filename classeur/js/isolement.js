@@ -67,14 +67,16 @@ const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchang
 function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e)}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
 function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="row"><input class="grow" style="min-width:0" inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
-  return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${t("tbob","Température du bobinage (°C)")}${fl[2]}</div><p class="mut">Bobinage : à remplir surtout à chaud. À froid, laissé vide = même température que l’air.</p><p class="mut"><b>AVR / Diodes / Sondes :</b> Déconnectés</p>`}
+  return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${t("tbob","Température du bobinage (°C)")}${fl[2]}</div><p class="mut">Bobinage : à remplir surtout à chaud. À froid, laissé vide = même température que l’air.</p>`}
+/* ligne « Phase U / (V+W à la masse) », ou « Phase U / Masse (…) » dans les fiches d'avant */
+const isoPh=q=>new RegExp("phase "+q+" \\/ (masse|\\()","i");
 /* lignes de diagnostic proposées si le stator principal est en défaut */
-const ISODG=[/phase u \/ masse/i,/phase v \/ masse/i,/phase w \/ masse/i,/c[âa]bles de puissance/i,/phase u \/ phase v/i,/phase v \/ phase w/i,/phase u \/ phase w/i];
-/* où est le défaut, d'après les contrôles déjà faits */
-function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!isoOk(r.res),P=["U","V","W"].map(q=>[q,get(new RegExp("phase "+q+" \\/ masse","i"))]),K=P.filter(([,r])=>bad(r)).map(q=>q[0]),T=[],
+const ISODG=[isoPh("U"),isoPh("V"),isoPh("W"),/c[âa]bles de puissance/i,/phase u \/ phase v/i,/phase v \/ phase w/i,/phase u \/ phase w/i];
+/* où est le défaut, d'après les contrôles déjà faits. Les deux autres phases étant à la masse, deux phases basses = défaut vers la masse ou entre elles */
+function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!isoOk(r.res),P=["U","V","W"].map(q=>[q,get(isoPh(q))]),K=P.filter(([,r])=>bad(r)).map(q=>q[0]),T=[],
     E2=[["U","V"],["V","W"],["U","W"]].filter(([a,b])=>bad(get(new RegExp("phase "+a+" \\/ phase "+b,"i"))));
   if(bad(get(/c[âa]bles de puissance/i)))T.push("Défaut sur les câbles de puissance.");
-  if(P.every(([,r])=>r)&&K.length)T.push(K.length===3?"Les trois phases sont basses : humidité ou saleté probable.":K.length===2?"Défaut sur les phases "+K.join(" et ")+".":"Défaut localisé sur la phase "+K[0]+".");
+  if(P.every(([,r])=>r)&&K.length)T.push(K.length===3?"Les trois phases sont basses : humidité ou saleté probable.":K.length===2?"Défaut sur les phases "+K.join(" et ")+" : vers la masse ou entre elles.":"Défaut localisé sur la phase "+K[0]+".");
   if(E2.length)T.push("Isolement faible entre "+E2.map(q=>q.join(" et ")).join(", puis entre ")+".");
   return T.length?T.join(" ")+" ":""}
 const isoOk=r=>!r||r==="Conforme";
@@ -91,7 +93,7 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   else if(V.cond){c="as";v="Conforme";t="CONFORME, mais air humide — Mettre la résistance de réchauffage en service et refaire un relevé si la machine reste à l’arrêt."}
   else{c="ok";v="Conforme";t="CONFORME — Aucun séchage nécessaire, isolement apte au service."}
   if(isoUtOf(isoD(f,"isoident").pt)>500)N.push("Alternateur de 1 000 V ou plus : ces seuils sont prévus pour la basse tension, suis la notice du constructeur.");
-  if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>r.circ.replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\(.*/,"")).join(", ")+".");
+  if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>r.circ.replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"")).join(", ")+".");
   if(V.cond)N.push(V.R!=null?"Alerte condensation : Point de rosée proche ("+fr(Math.round(V.R*10)/10)+" °C). Vérifier la résistance de réchauffage.":"Alerte condensation : humidité supérieure à 80 %. Vérifier la résistance de réchauffage.");
   if(V.H!=null&&!V.hOk)N.push("Humidité à corriger : elle doit être entre 1 et 100 %.");
   if(tM)N.push(V.chaud?"À chaud, saisis la température du bobinage : sans elle, les résultats ne sont pas ramenés à 40 °C.":"Saisis la température : sans elle, les résultats ne sont pas ramenés à 40 °C.");
