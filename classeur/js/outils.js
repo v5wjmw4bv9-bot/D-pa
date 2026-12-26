@@ -6,6 +6,8 @@
    modeles.js   modèles de fiches, formulaires, exemples fictifs
    isolement.js contrôle d'isolement : seuils, calculs, conclusion, liste « À faire »
    annexe-isolement.js page 2 « Annexe technique » du contrôle d'isolement
+   controle2.js 2e contrôle d'isolement après travaux
+   autres-controles.js partie facultative « Autres contrôles » du contrôle d'isolement
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client

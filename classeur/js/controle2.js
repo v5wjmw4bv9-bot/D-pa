@@ -26,6 +26,7 @@ function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd
   f.sections.forEach(s=>{s.id=uid();for(const x of secFiles(s))delete x.src;const D=s.data||{};
     if(s.form==="isoident")delete D.hm;
     if(s.form==="isoprep"||s.form==="isoconcl")s.data={};
+    if(s.form==="isoautre")s.data=D.on==="1"?{on:"1"}:{};
     if(s.form==="isomes")s.data={meg:D.meg||""};
     if(s.form==="sign")["date","sigT","sigC"].forEach(k=>delete D[k]);
     if(s.form==="iso")s.rows.forEach(r=>{r.c1=r.circ;if(r._dg&&isoNb(r.val)==null)r.on="";["val","val10","ip","res","_rm","_dg"].forEach(k=>delete r[k])})});
@@ -51,7 +52,7 @@ function isoWDel(i,n){E.sections[i].data.w.splice(n,1);isoWShow(i);if(isoNew(E))
 function isoWAdd(i){const D=E.sections[i].data;(D.w=D.w||[]).push({t:"",on:"1"});isoWShow(i);const T=document.querySelectorAll("#isotw textarea");T[T.length-1].focus()}
 /* Le séchage a suffi (défaut avant, conforme maintenant, sans réparation) : conseils au client pour que l'humidité ne revienne pas (Gio 26/12).
    La cause reste « probable » : la feuille ne peut pas la prouver */
-function isoPrecau(G){const P=isoPrec(E),W=isoFait(E);if(G.v!=="Conforme"||!P||!isoRate(P)||!W.some(t=>/s[ée]ch|tourn|étuv/i.test(t))||W.some(t=>/atelier|rebobin|c[âa]bles?.*(r[ée]par|rempla)/i.test(t)))return [];
+function isoPrecau(G){const P=isoPrec(E),W=isoFait(E);if(G.v!=="Conforme"||!P||!isoRate(P)||(isoAutBad(P).length&&!P.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).some(r=>rowOn(r)&&!isoOk(r.res)))/* le défaut d'avant n'était pas l'isolement */||!W.some(t=>/s[ée]ch|tourn|étuv/i.test(t))||W.some(t=>/atelier|rebobin|c[âa]bles?.*(r[ée]par|rempla)/i.test(t)))return [];
   const R=isoRch(E),rk=["rech",R?"Laisser la résistance de réchauffage en service quand le groupe est à l'arrêt.":"Si le problème revient, faire installer une résistance de réchauffage dans l'alternateur."];
   return [["cause","L'isolement est redevenu correct après "+(W.some(t=>/tourn/i.test(t))?"avoir fait tourner le groupe":"séchage")+". Cause probable : de l'humidité dans l'alternateur."],
     ...(R?[rk]:[]),

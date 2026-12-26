@@ -2,7 +2,7 @@
 let adding=null;
 let eqOn=new Set();/* équipements affichés dans la fiche ouverte (choisis dans le menu, même encore vides) */
 let E0="";
-function edOpen(fromDraft){adding=null;ISOP=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
+function edOpen(fromDraft){isoAutAdd(E);adding=null;ISOP=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
@@ -123,6 +123,7 @@ function secEditor(s,i){
     if(s.form==="isomes"&&E.iso===2)return isoMesH(i,D,fl);
     if(s.form==="isomes")return `<div class="g">${fl[0]}${fl[1]}${fl[2]}</div>`;
     if(s.form==="isoconcl"&&E.iso===2)return `<div class="g">${fl[0]}</div><div id="isotd">${isoTdH(i)}</div>${isoPrec(E)?`<div id="isopc">${isoTdH(i,"pc")}</div>`:""}<div class="g">${fl[1]}</div>`;
+    if(s.form==="isoautre")return isoAutH(i,D,fl);
     if(s.form==="isotrav")return `<div id="isotw">${isoWH(i)}</div>`;
     if(s.form==="isoprep")return `<p class="mut">Pense-bête pour toi : n’apparaît pas dans le PDF du client.</p>`+fieldsOf(s).map(([k,l])=>`<label style="display:flex;gap:12px;align-items:center;margin:8px 0;text-align:left;justify-content:flex-start"><span style="flex:none;display:flex">${inpH(`data-s="${i}" data-d="1" data-k="${k}"`,"cb",D[k])}</span><span style="flex:1;text-align:left;font-weight:500">${esc(l)}</span></label>`).join("");
     if(s.form==="ident"||s.form==="isoident"){const G=g=>fieldsOf(s).map((x,n)=>x[4]===g?fl[n]:"").join("");if(s.form==="isoident"){const al=`<div class="pal"><b>Alternateur</b><div class="g">${E.iso===2?G("e"):""}${E.iso===2?`<div class="fl w"><span>Constructeur (reconnu avec la marque)</span>${isoSelH(i,"constr",D.constr,[["","— Choisir —"]].concat(Object.entries(ISOK).map(([k,v])=>[k,v.n])))}</div>`:""}${E.iso===2?"":G("e")}</div>${E.iso===2?`<label style="display:flex;gap:12px;align-items:center;justify-content:flex-start;text-align:left;margin:12px 0 4px;font-weight:600"><input type="checkbox" id="isorch"${isoRch(E)?" checked":""} onchange="isoRchSet(this)" style="width:26px;height:26px;flex:none"><span>Équipé d’une résistance de réchauffage</span></label>`:""}</div>`,gr=`<div class="pal"><b>Groupe électrogène</b><div class="g">${G("r")}${G("g")}</div></div>`;return (E.iso===2?al+gr:gr+al)+`<div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}return `<div class="pal"><b>Information du :</b><div class="g">${G("r")}${G("e")}</div></div><div class="pal"><b>Client</b><div class="g">${G("c")}</div></div>`}

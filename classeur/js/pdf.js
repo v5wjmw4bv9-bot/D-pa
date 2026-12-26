@@ -155,6 +155,12 @@ function isoDoc(f,dn,doc0,nf){
    else{y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
    y+=3.3;rt("Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
    y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}}
+  // autres contrôles (facultatif) : une ligne par contrôle rempli
+  {const A=isoAutR(f),WA=[44,116,26];if(A.length){const LA=P(3.9,3.8,3.7,3.6,3.5),bl=A.map(([t,L,r])=>[wrap(t,WA[0]-4,true,FC),(L.length?L:["–"]).flatMap(l=>wrap(l,WA[1]-4,false,FC)),r]),ha=b=>Math.max(b[0].length,b[1].length)*LA+P(2.2,1.8,1.5,1.2,1);
+    y+=P(6,5.5,5,4.8,4.6);need(3+5+ha(bl[0]));rt(String(sec("isoautre").titre||"").trim()||"Autres contrôles",M,y,true,11);y+=2.2;
+    const row=(b,h,hd)=>{let xx=M;b.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,WA[i],h,hd?"FD":"S");const c=i===2&&!hd?(a[0]==="Non conforme"?[185,28,28]:a[0]==="À surveiller"?[194,120,3]:[21,128,61]):null;
+      a.forEach((l,n)=>{const yy=y+h/2+1.1-(a.length-1)*LA/2+n*LA;if(i===2||hd)rt(l,xx+WA[i]/2,yy,true,hd?8:FC,"center",c);else rt(l,xx+2,yy,i===0,FC)});xx+=WA[i]});y+=h};
+    row([["Contrôle"],["Mesures"],["Résultat"]],5,true);for(const b of bl){const h=ha(b);need(h);row([b[0],b[1],b[2]?[b[2]]:[]],h)}}}
   // 5. observations
   const ot=String(OB.obs||"").trim(),OL=ot?wrap(ot,TW-8,false,FO):[],oh=Math.max(P(12,11,10,9,8),OL.length*LO+P(6,5,4,3.2,2.8));
   const VD=String(OB.verdict||"").trim();if(VD){y+=P(6,5.5,5,4.8,4.6);need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}
