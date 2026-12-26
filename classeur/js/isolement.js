@@ -60,7 +60,7 @@ function isoAuto(d){const ID=isoD(E,"isoident");
   if(n)toast("Stator en défaut : "+n+" contrôles ajoutés.");
   G=isoDiag(E);const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i>=0){const D=E.sections[i].data;
     if(!D._vm&&(D.verdict||"")!==G.v){D.verdict=G.v;const s=document.querySelector(`#edbody [data-s="${i}"][data-k="verdict"]`);if(s)s.value=G.v}
-    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"")}
+    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoTdMaj(i,G)}
   isoAll()}
 const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchange="ein(this)">${O.map(([a,l])=>`<option value="${esc(a)}"${a===(v||"")?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
@@ -101,8 +101,10 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   const rg={"Conforme":0,"À surveiller":1,"Non conforme":2}[isoD(f,"isoconcl").verdict],pt=Math.max(p,pire(A));if(rg!=null&&rg<pt)N.push("La conclusion choisie en bas (« "+isoD(f,"isoconcl").verdict+" ») est meilleure que les résultats du tableau.");
   const mot=L=>["conforme","à surveiller","non conforme"][pire(L)],E1=[];if(V.T!=null)E1.push("air "+fr(V.T)+" °C");if(V.Tb!=null&&V.Tb!==V.T)E1.push("bobinage "+fr(V.Tb)+" °C");if(V.hOk)E1.push("humidité "+fr(V.H)+" %");if(V.R!=null)E1.push("point de rosée "+fr(Math.round(V.R*10)/10)+" °C");
   const et=isoD(f,"isomes").etat,G=[];if(st.length)G.push("stator principal "+mot(st));if(ro.length)G.push("rotor / excitation "+mot(ro));if(A.length)G.push("câbles / auxiliaires "+mot(A));
-  const txt="Contrôle"+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Seuils "+C.n+(!B.length||tM?"":C.brut?", valeurs lues":", valeurs ramenées à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+t:"")+(V.cond?" Risque de condensation : vérifier la résistance de réchauffage.":"");
-  return {C,V,N,c,v,t,txt,fait,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
+  /* dans Observations : le constat seul, les actions sont dans la liste « À faire » */
+  const ct=c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
+  const txt="Contrôle"+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Seuils "+C.n+(!B.length||tM?"":C.brut?", valeurs lues":", valeurs ramenées à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+ct.trim():"")+(V.cond?" Risque de condensation.":"");
+  return {C,V,N,c,v,t,txt,fait,p,seuil,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Assistant diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
   const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
   return `<b>Assistant Diagnostic & Préconisation</b><p class="mut" style="margin:4px 0">À l’écran seulement, absent du PDF. ${V.R!=null?`Point de rosée : <b>${fr(Math.round(V.R*10)/10)} °C</b>`:"Point de rosée : saisis température et humidité."}</p>
@@ -117,3 +119,30 @@ function isoObsPut(i,t){const D=E.sections[i].data,o=String(D.obs||"");
   if(D.auto&&o.includes(D.auto)){const k=o.indexOf(D.auto);D.obs=o.slice(0,k)+t+o.slice(k+D.auto.length);if(!t)D.obs=D.obs.trim()}else if(t)D.obs=o.trim()?o.trimEnd()+"\n"+t:t;D.auto=t;
   const e=document.querySelector(`#edbody textarea[data-s="${i}"][data-k="obs"]`);if(e&&e.value!==(D.obs||""))e.value=D.obs||""}
 function isoObs(){const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i<0){toast("Rubrique Conclusion absente.");return}isoObsPut(i,isoDiag(E).txt);isoAll();toast("Diagnostic ajouté dans Observations.")}
+/* ---- Conclusion : liste « À faire » ----
+   data.td = [{k,t,m}] : k = action écrite par le classeur (absent si ajoutée à la main), m = texte modifié ; data.tdx = actions supprimées à la main, qui ne reviennent pas */
+function isoTodo(G){if(!G.v)return [];const L=[],add=(k,t)=>L.push({k,t}),f=E,R=G.fait,C=G.C,bad=R.filter(r=>!isoOk(r.res)),bob=bad.filter(r=>C[isoGrp(r)]),st=bob.filter(r=>isoGrp(r)==="st"),ro=bob.filter(r=>isoGrp(r)==="ro"),cab=R.find(r=>isoGrp(r)==="cab"),rch=bad.some(r=>isoGrp(r)==="rch"),
+    nom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").trim().toLowerCase(),quoi=(st.length?["stator principal"]:[]).concat(ro.map(nom)).join(", "),
+    but=G.seuil+(bob.some(r=>{const ip=isoIp(r);return ip!=null&&ip<2&&isoNb(r.val)<=5000})?", IP ≥ 2":""),bas=bob.some(r=>(isoR40(f,r)??isoNb(r.val))<=1),tourne=G.p===1&&!bas;
+  if(G.p===2||bas)add("stop","Ne pas démarrer le groupe : le garder consigné.");
+  if(cab&&!isoOk(cab.res))add("cab","Réparer ou remplacer les câbles de puissance en défaut, puis refaire la mesure.");
+  else if(G.p===2&&st.length&&!cab)add("cabm","Contrôler les câbles de puissance à part, débranchés de l'alternateur.");
+  if(G.p===2){add("net","Nettoyer et étuver (50-80 °C) : "+quoi+".");add("ref","Refaire le contrôle après séchage. À obtenir : "+but+".");add("atel","Si l'isolement ne remonte pas : confier l'alternateur à un atelier de bobinage.")}
+  else if(G.p===1){add("sec",tourne?"Sécher : faire tourner à vide 15 à 30 min, régulateur débranché.":"Sécher à l'air chaud ou avec la résistance de réchauffage : "+quoi+".");add("ref","Refaire le contrôle après séchage. À obtenir : "+but+".")}
+  if(rch)add("rch","Remplacer la résistance de réchauffage en défaut.");else if(G.V.cond)add("cond","Vérifier la résistance de réchauffage et la mettre en service.");
+  if(!bad.length){add("reb","Rebrancher et resserrer tout ce qui a été débranché (câbles, régulateur, sondes).");add("ess","Faire un essai de fonctionnement.")}
+  return L}
+/* met la liste à jour : les lignes modifiées ou ajoutées à la main restent telles quelles, les supprimées ne reviennent pas */
+function isoTdMaj(i,G){const D=E.sections[i].data,O=D.td||[],X=D.tdx||{},W=isoTodo(G),old=k=>O.find(a=>a.k===k&&a.m),
+    N=W.filter(a=>!X[a.k]).map(a=>old(a.k)||a).concat(O.filter(a=>!a.k||(a.m&&!W.some(w=>w.k===a.k))));
+  if(JSON.stringify(N)===JSON.stringify(O))return;D.td=N;isoTdShow(i)}
+function isoTdShow(i){const e=document.getElementById("isotd");if(e)e.innerHTML=isoTdH(i)}
+function isoTdH(i){const D=E.sections[i].data,L=D.td||[],main=Object.keys(D.tdx||{}).length||L.some(a=>a.k&&a.m);
+  return `<div class="pal"><b>À faire</b><p class="mut">${L.length?"Dans le PDF, sous la conclusion. Tu peux modifier ou supprimer chaque ligne.":"La liste s’écrit toute seule avec les mesures. Tu peux aussi ajouter tes lignes."}</p>`
+  +L.map((a,n)=>`<div class="row" style="margin:8px 0;align-items:flex-start"><b style="padding-top:12px">${n+1}.</b><textarea class="grow" style="min-width:0;min-height:100px" data-td="${n}" aria-label="Action ${n+1}" oninput="isoTdIn(this,${i},${n})" spellcheck="true" autocorrect="on" lang="fr">${esc(a.t)}</textarea><button class="d" onclick="isoTdDel(${i},${n})" aria-label="Supprimer cette ligne">×</button></div>`).join("")
+  +`<div class="acts"><button onclick="isoTdAdd(${i})">+ Ligne</button>${main?`<button onclick="isoTdAuto(${i})">Remettre la liste automatique</button>`:""}</div></div>`}
+function isoTdIn(e,i,n){const a=E.sections[i].data.td[n];a.t=e.value;if(a.k)a.m=1}
+function isoTdDel(i,n){const D=E.sections[i].data,a=D.td[n];if(a.k)(D.tdx=D.tdx||{})[a.k]=1;D.td.splice(n,1);isoTdShow(i)}
+function isoTdAdd(i){const D=E.sections[i].data;(D.td=D.td||[]).push({t:""});isoTdShow(i);const T=document.querySelectorAll("#isotd textarea");T[T.length-1].focus()}
+/* garde les lignes ajoutées à la main */
+function isoTdAuto(i){const D=E.sections[i].data;delete D.tdx;D.td=(D.td||[]).filter(a=>!a.k);if(isoCt(E))isoTdMaj(i,isoDiag(E));isoTdShow(i)}

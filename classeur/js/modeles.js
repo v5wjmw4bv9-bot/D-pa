@@ -32,6 +32,8 @@ function isoOrd(R,nom){const st=r=>/^\s*stator principal/i.test((nom?nom(r):r.ci
 const ISOROWS2=isoOrd(ISOROWS.slice(0,6).map(r=>[...r,"1"]).concat([["Stator principal : U+V+W / Masse (Neutre couplé)","> 1 MΩ (recommandé > 5 MΩ)",""]],[["Stator principal : Phase U / Phase V","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase V / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase U / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["PMG / Masse","> 0,1 MΩ (recommandé > 1 MΩ)",""],["Résistance de réchauffage / Masse","> 1 MΩ",""],["Câbles de puissance / Masse","> 1 MΩ",""]]),r=>r[0]);
 /* Feuille 2 : signature du client en option (cliOn "1" / ""). Sans choix fait : affichée seulement si un client a déjà signé */
 const cliSig=(f,D)=>f.iso!==2||(D.cliOn==null?!!D.sigC:!!D.cliOn);
+/* Feuille 2 : page 2 « Annexe technique » en option (anx "1"), décochée au départ */
+const anxOn=f=>f.iso===2&&f.sections.some(s=>s.form==="sign"&&s.data&&s.data.anx==="1");
 const rowOn=r=>r.on!=="";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];

@@ -78,7 +78,11 @@ function symText(doc){const T=doc.text.bind(doc);
     P.forEach(([t,sy],n)=>{if(sy)doc.setFont("symbol","normal");else doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);T(t,xx,y);xx+=W[n]});doc.setFont(F.fontName,F.fontStyle);return doc};
   return doc}
 /* feuille 2 : 1 seule page A4, la mise en page se resserre par paliers seulement si besoin */
-async function isoPdf(f){let doc;for(let d=0;d<(f.iso===2?6:1);d++){doc=isoDoc(f,d);if(doc.internal.getNumberOfPages()===1)break}await dl(pdfName(f),doc.output("blob"))}
+async function isoPdf(f){let doc;for(let d=0;d<(f.iso===2?6:1);d++){doc=isoDoc(f,d);if(doc.internal.getNumberOfPages()===1)break}
+  if(anxOn(f)){doc.addPage();isoAnx(doc,f)}
+  const NP=doc.internal.getNumberOfPages();
+  for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
+  doc.setTextColor(0,0,0);await dl(pdfName(f),doc.output("blob"))}
 function isoDoc(f,dn){
   const P=(...v)=>v[Math.min(dn,v.length-1)],CT=isoCt(f),NW=isoNew(f),CR=CT||(NW?ISOK.std:null);/* P(normal, puis valeurs de plus en plus serrées) */
   const doc=pdfNew({unit:"mm",format:"a4"}),M=12,TW=186,PB=286;let y=P(12,12,11,10,9);
@@ -140,15 +144,16 @@ function isoDoc(f,dn){
   // 5. observations
   const ot=String(OB.obs||"").trim(),FO=P(10,9.5,9,8.5,8,7.5),LO=P(4.8,4.5,4.2,3.9,3.6,3.3),OL=ot?wrap(ot,TW-8,false,FO):[],oh=Math.max(P(12,11,10,9,8),OL.length*LO+P(6,5,4,3.2,2.8));
   const VD=String(OB.verdict||"").trim();if(VD){y+=P(6,5.5,5,4.8,4.6);need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}
+  /* actions à faire : liste numérotée, chaque action en entier */
+  const AF=(f.iso===2&&OB.td||[]).map(a=>String(a.t||"").trim()).filter(Boolean);
+  if(AF.length){const AL=AF.map(t=>wrap(t,TW-14,false,FO)),ah=AL.reduce((n,a)=>n+a.length,0)*LO+P(5,4,3.4,3,2.6);y+=P(5.5,5.2,5,4.6,4.4);need(ah+5);rt("À faire :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,ah);
+    let ay=y+P(5.2,4.7,4.3,3.9,3.6,3.3);AL.forEach((a,n)=>{rt((n+1)+".",M+4,ay,true,FO);a.forEach(l=>{rt(l,M+10,ay,false,FO);ay+=LO})});y+=ah}
   y+=P(5.5,5.2,5,4.6,4.4);need(oh+5);rt("Observations :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,oh);OL.forEach((l,n)=>rt(l,M+4,y+P(5.5,5,4.5,4.1,3.8,3.5)+n*LO,false,FO));y+=oh;
   // signatures (bloc indivisible)
   const SW=TW*.46,SH=P(22,20,18,16,14);y+=P(7,6,5.5,5,4.6);need(SH+4);
   [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].filter(([k])=>k==="sigT"||cliSig(f,SG)).forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
     rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
   y+=SH+3;
-  const NP=doc.internal.getNumberOfPages();
-  for(let n=1;n<=NP;n++){doc.setPage(n);font(false,8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
-  doc.setTextColor(0,0,0);
   return doc;
 }
 async function presPdf(f){
