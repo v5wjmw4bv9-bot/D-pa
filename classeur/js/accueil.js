@@ -99,7 +99,7 @@ const presSigned=f=>{const st=(f.sections||[]).find(x=>x.form==="stag"||x.form==
   const R=(st.rows||[]).filter(r=>["nom","prenom","soc","fonc","sig"].some(k=>t(r[k])));const H=Object.assign({},...(f.sections||[]).map(x=>x.data||{}));
   const hok=st.form==="stag2"||["client","site","affaire","fge","finst","faut"].every(k=>t(H[k]));
   return !!(hok&&R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&H.sigF)};
-const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&x.data.sigC):null};
+const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&(x.data.sigC||!cliSig(f,x.data))):null};
 const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");

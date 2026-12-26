@@ -137,7 +137,7 @@ async function isoPdf(f){
   y+=5.5;need(oh+5);rt("Observations :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,oh);OL.forEach((l,n)=>rt(l,M+4,y+5.5+n*4.8,false,10));y+=oh;
   // signatures (bloc indivisible)
   const SW=TW*.46,SH=22;y+=7;need(SH+4);
-  [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
+  [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].filter(([k])=>k==="sigT"||cliSig(f,SG)).forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
     rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
   y+=SH+3;
   const NP=doc.internal.getNumberOfPages();

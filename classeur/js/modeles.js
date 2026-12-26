@@ -29,6 +29,8 @@ const ISOROWS=[["Stator principal : Phase U / Masse (V+W à la masse)","> 1 MΩ 
 function isoOrd(R,nom){const st=r=>/^\s*stator principal/i.test((nom?nom(r):r.circ)||"");return R.filter(st).concat(R.filter(r=>!st(r)))}
 /* Feuille 2 (lignes au choix) : circuits en option, décochés au départ. Dans une ligne, on:"" = décochée (absente du PDF) ; sans « on » = affichée. */
 const ISOROWS2=isoOrd(ISOROWS.slice(0,6).map(r=>[...r,"1"]).concat([["Stator principal : U+V+W / Masse (Neutre couplé)","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase U / Phase V","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase V / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["Stator principal : Phase U / Phase W","> 1 MΩ (recommandé > 5 MΩ)",""],["PMG / Masse","> 0,1 MΩ (recommandé > 1 MΩ)",""],["Résistance de réchauffage / Masse","> 1 MΩ",""],["Câbles de puissance / Masse","> 1 MΩ",""]]),r=>r[0]);
+/* Feuille 2 : signature du client en option (cliOn "1" / ""). Sans choix fait : affichée seulement si un client a déjà signé */
+const cliSig=(f,D)=>f.iso!==2||(D.cliOn==null?!!D.sigC:!!D.cliOn);
 const rowOn=r=>r.on!=="";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];
