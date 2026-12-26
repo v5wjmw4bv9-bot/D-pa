@@ -121,11 +121,11 @@ function isoDoc(f,dn,doc0,nf){
     y+=8;doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
     [[LL,M+3],[RR,M+half+3]].forEach(([C,xx])=>C.I.forEach(o=>{const yy=y+P(5.5,5.2,4.8,4.4,4.2)+o.dy;rt(o.lb,xx,yy,true,10);o.V.forEach((t,j)=>rt(t,xx+o.lw,yy+j*4.4,false,10))}));
     y+=bh};
-  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
-
-  // 3. appareil de mesure & sécurité
-  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";y+=P(5,4,3,2.5,2);
+  /* client et mesure en haut, groupe et alternateur dessous (Gio 26/12) */
+  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";
   box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
+  y+=P(5,4,3,2.5,2);
+  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
   /* listes numérotées dans un cadre (travaux faits, à faire, précautions), chaque ligne en entier */
   const FO=P(10,9.5,9,8.5,8,7.5),LO=P(4.8,4.5,4.2,3.9,3.6,3.3);
   const liste=(t,L)=>{if(!L.length)return;const AL=L.map(t=>wrap(t,TW-14,false,FO)),ah=AL.reduce((n,a)=>n+a.length,0)*LO+P(5,4,3.4,3,2.6);y+=P(5.5,5.2,5,4.6,4.4);need(ah+5);rt(t+" :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,ah);
