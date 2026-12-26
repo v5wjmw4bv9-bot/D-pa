@@ -21,6 +21,13 @@ ls:["Spécificités constructeur — Leroy-Somer (Séries LSA)","Selon les notic
 stam:["Spécificités constructeur — Stamford / Cummins (Séries P, S, HC)","Selon les manuels Stamford (IEEE 43 / BS EN 60034), le stator principal (500 V DC) exige ≥ 10 MΩ sur machine neuve avant mise en service et ≥ 5 MΩ en exploitation. Le rotor principal, l'excitatrice et la PMG exigent également ≥ 5 MΩ sous 500 V DC. En dessous de 5 MΩ, un séchage des bobinages est requis avant remise sous tension."],
 mecc:["Spécificités constructeur — Mecc Alte (Séries NPE, ECP, ECO)","Selon les notices Mecc Alte (IEC 60034-1 / IEEE 43), l'ensemble des enroulements (stator principal, rotor principal et excitatrice) exige une résistance minimale de ≥ 5 MΩ sous 500 V DC. En dessous de 5 MΩ, un nettoyage et un étuvage (50-60 °C) sont obligatoires. Sur les modèles à régulation compound/condensateurs, ces composants sont isolés avant essai."],
 mar:["Spécificités constructeur — Marelli Motori (Séries MJB)","Selon les manuels Marelli (IEEE 43 / IEC 60034-27-4), le stator principal (500 V DC) exige ≥ 10 MΩ à 20 °C (≥ 5 MΩ ramené à 40 °C), et ≥ 5 MΩ sur les circuits d'excitation. En dessous de 2 MΩ, un séchage est exigé avant démarrage."]};
+/* ligne « Sources » en bas de page ; sans constructeur choisi : les normes seulement */
+const ANXN="Sources : Normes IEEE 43 / IEC 60034-27-4",ANXS={
+std:"Sources : Normes IEEE 43, IEC 60034-27-4, NF ISO 8528-3 & Procédures de contrôle REHLKO.",
+ls:ANXN+" & Notices d'installation et de maintenance Leroy-Somer (Gammes LSA).",
+stam:ANXN+" & Manuels d'entretien Stamford / Cummins Generator Technologies (Séries P, S, HC).",
+mecc:ANXN+" & Manuels d'instructions et d'entretien Mecc Alte (Séries NPE, ECP, ECO).",
+mar:ANXN+" & Manuels de maintenance Marelli Motori (Séries MJB)."};
 /* dessine l'annexe sur la page en cours : même marge, même bandeau et mêmes cadres gris que la page 1 */
 function isoAnx(doc,f){
   symText(doc);const M=12,TW=186,SZ=10,LH=4.8,PAD=4,ID=isoD(f,"isoident"),SG=isoD(f,"sign"),B=[...ANXB],C=ANXC[ID.constr];if(C)B.push([C[0],[C[1]]]);
@@ -37,7 +44,9 @@ function isoAnx(doc,f){
   const sn="N° de série : "+(String(ID.geserie||"").trim()||"—");let z=9;while(z>6&&wd(sn,true,z)>HC[2]-3)z-=.5;font(true,z);const S=doc.splitTextToSize(sn,HC[2]-3).slice(0,2);
   tx("Date : "+(SG.date?fval("d",SG.date):"___/___/______"),rx,y+(S.length>1?4.2:5.4),true,10,mid);S.forEach((l,n)=>tx(l,rx,y+(S.length>1?8:10.2)+n*3,true,z,mid));
   y+=HH;
-  const K=B.map(([t,I])=>[t,I.map(lines)]),h=I=>I.reduce((a,L)=>a+L.length*LH,0)+(I.length-1)*1.4+5,tot=K.reduce((a,[,I])=>a+8+h(I),0),gap=Math.min(7,(284-y-tot)/K.length);
+  const K=B.map(([t,I])=>[t,I.map(lines)]),h=I=>I.reduce((a,L)=>a+L.length*LH,0)+(I.length-1)*1.4+5,tot=K.reduce((a,[,I])=>a+8+h(I),0),gap=Math.min(7,(281-y-tot)/K.length);
   K.forEach(([t,I],n)=>{y+=gap;doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(M,y,TW,8,"FD");tx((n+1)+". "+t,M+3,y+5.5,true,11);y+=8;const H=h(I);doc.rect(M,y,TW,H);let yy=y+5.6;
     I.forEach(L=>{if(I.length>1)tx("•",M+PAD,yy,false,SZ);L.forEach(l=>{l.forEach(([w,dx,b])=>tx(w,M+PAD+(I.length>1?4:0)+dx,yy,b,SZ));yy+=LH});yy+=1.4});y+=H});
+  /* juste au-dessus de « Page 2 / 2 » (écrit à 291) */
+  doc.setFont("helvetica","italic");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text(ANXS[ID.constr]||ANXN+".",105,286,mid);doc.setTextColor(0,0,0);
   return y}
