@@ -1044,7 +1044,7 @@ const isX = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   for (const k of ["", ...Object.keys(ISOK)]) { const F = exOf("iso2"), I = isoD(F, "isoident"); I.constr = k; I.type = ""; I.geserie = "SN-EXEMPLE-TRES-LONG-0123456789"; Object.assign(isoD(F, "sign"), { anx: "1", cliOn: "1", sigT: px, sigC: px }); F.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" });
     T = await lire(F); r["bloc5" + k] = T.length === 2 && T[1].includes("Page 2 / 2") && T[1].includes("4. Interprétation") && T[1].includes("Spécificités") === !!N[k] && Object.keys(N).every(q => T[1].includes(N[q]) === (q === k));
     const d = pdfNew({ unit: "mm", format: "a4" }); r["place" + k] = isoAnx(d, F) < 281.1; d.setFont("helvetica", "italic"); d.setFontSize(8); const so = ANXS[k] || ANXN + "."; r["source" + k] = T[1].includes(so) && T[1].split("Sources :").length === 2 && d.getTextWidth(so) < 186 }
-  r.notices = /3 MΩ en exploitation/.test(ANXC.stam[1]) && /plus de 1 MΩ/.test(ANXC.mecc[1]) && /30 MΩ à 20 °C/.test(ANXC.mar[1]);
+  r.notices = /3 MΩ en exploitation/.test(ANXC.stam[1]) && /≥ 5 MΩ sous 500 V DC/.test(ANXC.mecc[1]) && /30 MΩ à 20 °C/.test(ANXC.mar[1]);
   T = await lire(exOf("iso")); r.feuille1 = !T.join().includes("ANNEXE"); E = modelOf("iso"); edOpen(); r.ecran1 = !document.getElementById("anxon"); closeOv("ed"); E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(isX).every(v => v === true), "contrôle d'isolement 2 : annexe technique en page 2 (" + JSON.stringify(isX) + ")");
 
