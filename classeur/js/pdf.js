@@ -14,7 +14,7 @@ async function bancPdf(f){
   const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz)};
   const clean=t=>String(t==null?"":t).replace(/’/g,"'");
   const segs=t=>{const out=[];let cur="";for(const ch of clean(t)){if(ch==="φ"||ch==="→"){if(cur)out.push([cur,0]);out.push([ch==="φ"?"f":"®",1]);cur=""}else cur+=ch}if(cur)out.push([cur,0]);return out};
-  const SYW={"f":.521,"®":.987},sw=(s,sy,b,sz)=>{if(sy)return (SYW[s]||.6)*sz*.3528+.4;font(b,sz);return doc.getTextWidth(s)};
+  const SYW={"f":.521,"®":.987},sw=(s,sy,b,sz)=>{if(sy)return (SYW[s]||.6)*sz*.3528+.4;font(b,sz);return txtW(doc,s)};
   const rw=(t,b,sz)=>segs(t).reduce((w,[s,sy])=>w+sw(s,sy,b,sz),0);
   const rt=(t,x,yy,b,sz,al)=>{let xx=al==="center"?x-rw(t,b,sz)/2:al==="right"?x-rw(t,b,sz):x;doc.setTextColor(0,0,0);
     for(const [s,sy] of segs(t)){const w=sw(s,sy,b,sz);if(sy){doc.setFont("symbol","normal");doc.setFontSize(sz)}else font(b,sz);doc.text(s,xx,yy);xx+=w}};
@@ -70,10 +70,13 @@ async function bancPdf(f){
 }
 /* Ω, ≥, ≤ (ex. « 10 MΩ ») : absents de la police Helvetica du PDF (s'affichaient « M© »). On les écrit avec la police Symbol, au même endroit. */
 const SYMC={"Ω":"W","≥":"\u00b3","≤":"\u00a3"};
+/* Largeur réelle d'un texte. jsPDF arrondit la largeur de chaque lettre au centième (0,55 au lieu de 0,556) : sur une longue ligne, l'Ω écrit ensuite montait sur le M */
+const WFIX={55:.006,66:.007,58:.004,94:.004,73:.007,47:.004,35:.005},WFC={};
+function txtW(doc,t){const F=doc.getFont(),k=F.fontName+F.fontStyle;let a=0;for(const c of t){const q=k+c;if(WFC[q]==null)WFC[q]=WFIX[Math.round(doc.getTextWidth(c)/doc.getFontSize()/.35278*100)]||0;a+=WFC[q]}return doc.getTextWidth(t)+a*doc.getFontSize()*.3528}
 function symText(doc){const T=doc.text.bind(doc);
   doc.text=(s,x,y,o)=>{if(typeof s!=="string"||!/[Ω≥≤]/.test(s))return T(s,x,y,o);
     const F=doc.getFont(),sz=doc.getFontSize(),P=[];let cur="";for(const ch of s){if(SYMC[ch]){if(cur)P.push([cur,0]);P.push([SYMC[ch],1]);cur=""}else cur+=ch}if(cur)P.push([cur,0]);
-    const W=P.map(([t,sy])=>{if(sy)return (t==="W"?.768:.549)*sz*.3528+.25;/* largeur réelle des signes Symbol */doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);return doc.getTextWidth(t)}),al=o&&o.align;
+    const W=P.map(([t,sy])=>{if(sy)return (t==="W"?.768:.549)*sz*.3528+.25;/* largeur réelle des signes Symbol */doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);return txtW(doc,t)}),al=o&&o.align;
     let xx=al==="center"?x-W.reduce((a,b)=>a+b,0)/2:al==="right"?x-W.reduce((a,b)=>a+b,0):x;
     P.forEach(([t,sy],n)=>{if(sy)doc.setFont("symbol","normal");else doc.setFont(F.fontName,F.fontStyle);doc.setFontSize(sz);T(t,xx,y);xx+=W[n]});doc.setFont(F.fontName,F.fontStyle);return doc};
   return doc}
@@ -95,7 +98,7 @@ function isoDoc(f,dn,doc0,nf){
   const font=(b,sz)=>{doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(sz)};
   const clean=t=>String(t==null?"":t).replace(/[’‘]/g,"'");
   const segs=t=>{const out=[];let cur="";for(const ch of clean(t)){if(SYMC[ch]){if(cur)out.push([cur,0]);out.push([SYMC[ch],1]);cur=""}else cur+=ch}if(cur)out.push([cur,0]);return out};
-  const sw=(s,sy,b,sz)=>{if(sy)return (s==="W"?.768:.549)*sz*.3528+.2;font(b,sz);return doc.getTextWidth(s)};
+  const sw=(s,sy,b,sz)=>{if(sy)return (s==="W"?.768:.549)*sz*.3528+.2;font(b,sz);return txtW(doc,s)};
   const rw=(t,b,sz)=>segs(t).reduce((w,[s,sy])=>w+sw(s,sy,b,sz),0);
   const rt=(t,x,yy,b,sz,al,col)=>{let xx=al==="center"?x-rw(t,b,sz)/2:al==="right"?x-rw(t,b,sz):x;const C=col||[0,0,0];
     for(const [s,sy] of segs(t)){const w=sw(s,sy,b,sz);if(sy){doc.setFont("symbol","normal");doc.setFontSize(sz)}else font(b,sz);doc.setTextColor(C[0],C[1],C[2]);doc.text(s,xx,yy);xx+=w}};
@@ -118,11 +121,11 @@ function isoDoc(f,dn,doc0,nf){
     y+=8;doc.rect(M,y,half,bh);doc.rect(M+half,y,half,bh);
     [[LL,M+3],[RR,M+half+3]].forEach(([C,xx])=>C.I.forEach(o=>{const yy=y+P(5.5,5.2,4.8,4.4,4.2)+o.dy;rt(o.lb,xx,yy,true,10);o.V.forEach((t,j)=>rt(t,xx+o.lw,yy+j*4.4,false,10))}));
     y+=bh};
-  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
-
-  // 3. appareil de mesure & sécurité
-  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";y+=P(5,4,3,2.5,2);
+  /* client et mesure en haut, groupe et alternateur dessous (Gio 26/12) */
+  const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";
   box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
+  y+=P(5,4,3,2.5,2);
+  box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
   /* listes numérotées dans un cadre (travaux faits, à faire, précautions), chaque ligne en entier */
   const FO=P(10,9.5,9,8.5,8,7.5),LO=P(4.8,4.5,4.2,3.9,3.6,3.3);
   const liste=(t,L)=>{if(!L.length)return;const AL=L.map(t=>wrap(t,TW-14,false,FO)),ah=AL.reduce((n,a)=>n+a.length,0)*LO+P(5,4,3.4,3,2.6);y+=P(5.5,5.2,5,4.6,4.4);need(ah+5);rt(t+" :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,ah);
@@ -148,7 +151,7 @@ function isoDoc(f,dn,doc0,nf){
    need(8+RH2*5+8);y+=5;rt("Rappel des valeurs"+(CR?" : "+CR.n:""),M,y,true,9.5);y+=1.8;let xx=M;
    HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
    ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});
-   if(f.iso===2)wrap("Calcul de l'Indice de Polarisation : IP = Isolement à 10 min / Isolement à 1 min (peu significatif si l'isolement à 1 min dépasse 5 000 MΩ).",TW,false,7.5).forEach((l,n)=>{y+=n?3.3:3.4;rt(l,M,y,false,7.5,null,G)});
+   if(f.iso===2)wrap("IP = isolement à 10 min / isolement à 1 min. Si l'isolement à 1 min dépasse 5 000 MΩ (5 GΩ)"+(CR?" à 40 °C":"")+", l'isolant est très bon et l'IP n'est pas pris en compte.",TW,false,7.5).forEach((l,n)=>{y+=n?3.3:3.4;rt(l,M,y,false,7.5,null,G)});
    else{y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
    y+=3.3;rt("Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
    y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}}
