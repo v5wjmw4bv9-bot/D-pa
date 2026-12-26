@@ -595,6 +595,7 @@ let SBOX=null;
 /* position du cadre « Signature du client » dans le PDF (en mm), pour le rendre touchable dans l'aperçu */
 function sbox(doc,x,y,w,h){if(SIGPV!=null)SBOX={p:doc.internal.getCurrentPageInfo().pageNumber,x,y,w,h,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()}}
 async function sigClient(i,done){
+  isoFlush();
   if(!window.jspdf){sigPvOpen(i);return}
   SIGPV=i;SBOX=null;sigPvShow(true);
   $("#pvs p").textContent=done?"✔ Document signé. Touchez le cadre du client pour refaire la signature.":"Lisez le document, puis touchez le cadre « Signature du client » pour indiquer votre nom et signer.";

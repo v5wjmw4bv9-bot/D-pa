@@ -2,7 +2,7 @@
 let adding=null;
 let eqOn=new Set();/* équipements affichés dans la fiche ouverte (choisis dans le menu, même encore vides) */
 let E0="";
-function edOpen(fromDraft){adding=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
+function edOpen(fromDraft){adding=null;ISOP=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";edTitle();openOv("ed")}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
@@ -21,7 +21,7 @@ function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");ad
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */
-async function edDup(){if(!E)return;if(ADDN)await addEnd();const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
+async function edDup(){if(!E)return;if(ADDN)await addEnd();isoFlush();const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
@@ -74,7 +74,7 @@ async function addList(k){
 }
 function editSheet(){E=JSON.parse(JSON.stringify(cur()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
 const fld=(i,k)=>`data-s="${i}" data-k="${k}" oninput="ein(this)"`;
-const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="c"?`<select ${a} onchange="ein(this)">${["","Conforme","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="mm"?`<div class="ph3">${[0,1].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" data-j2="1" placeholder="${n?"max":"min"}" value="${esc(String(v||"").split("/")[n]?.trim()||"")}" oninput="numIn(this)">`).join("")}</div>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)">`:kd==="ph"?`<div class="ph3">${[0,1,2].map(n=>`<input inputmode="decimal" ${a} data-p="${n}" placeholder="L${n+1}" value="${esc(String(v||"").split("/")[n]||"")}" oninput="numIn(this)">`).join("")}</div>`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}">`;
+const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)">`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}">`;
 /* Fonction du stagiaire : menu déroulant + « Autre » en texte libre */
 /* Champ avec suggestions : valeurs déjà tapées dans les autres fiches (et liste des automates) */
 const dlVals=k=>[...new Set(S.fiches.flatMap(f=>(f.sections||[]).map(x=>x.data&&x.data[k])).concat(k==="faut"?S.listes.automate:[]).filter(v=>v&&v!=="Tous").map(String))].sort((a,b)=>a.localeCompare(b,"fr"));
@@ -112,7 +112,7 @@ function isoOn(el,i,n){const R=E.sections[i].rows[n];R.on=el.checked?"1":"";dele
 function anxSet(el,i){E.sections[i].data.anx=el.checked?"1":""}
 function cliOnSet(el,i){E.sections[i].data.cliOn=el.checked?"1":"";edHtml()}
 const addRow=i=>{E.sections[i].rows.push({});edHtml()};
-const delRow=(i,r)=>{rsBack(E.sections[i].rows.splice(r,1).flatMap(x=>x.files||[]));edHtml()};
+const delRow=(i,r)=>{rsBack(E.sections[i].rows.splice(r,1).flatMap(x=>x.files||[]));edHtml();if(isoNew(E))isoAuto({})/* ligne d'isolement supprimée : conclusion et liste refaites */};
 function secEditor(s,i){
   if(s.form==="fsig"){const D=s.data;return `<div class="g"><div class="fl w"><span>Nom et prénom du formateur</span>${inpH(`data-s="${i}" data-d="1" data-k="formateur"`,"",D.formateur)}</div></div>`+(D.sigF?`<img class="sg" src="${esc(D.sigF)}" alt=""><div class="acts"><button onclick="sigOpen(${i},'sigF')">Refaire</button><button class="d" onclick="sigDel(${i},'sigF')">Effacer</button></div>`:`<div class="acts"><button class="p" onclick="sigOpen(${i},'sigF')">✍ Signer (formateur)</button></div>`)}
   if(s.type==="form"){
@@ -332,7 +332,7 @@ async function rsBack(files){const F=E,L=files.filter(x=>x&&x.shapes&&(F.afinir|
 async function rsPlace(T,sel){const L=[];for(const x of sel){const r=await DB.get("fichiers",x.fid).catch(()=>null);if(r&&r.blob)L.push([r.blob,x])}
   if(L.length<sel.length)toast("Photo introuvable.");
   if(L.length)await addPhotos(T,L.map(l=>l[0]),L.map(l=>l[1]))}
-function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="titre")edTitle()}else if(d.p!=null){const V=[...el.parentNode.querySelectorAll("input")].map(x=>x.value.trim());E.sections[d.s].rows[d.r][k]=V.some(Boolean)?V.join(d.j2?" / ":"/"):""}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value;if(E&&E.iso===2&&d.s!=null)isoMaj(d)}
+function ein(el){const d=el.dataset,k=d.k;if(d.s==null){E[k]=el.value;if(k==="titre")edTitle()}else if(d.d!=null){E.sections[d.s].data[k]=el.value;if(k==="pnom")setTimeout(alertAll);if(k==="pnom"&&nb(el.value))E.sections.forEach((x,si)=>{if(x.form==="montee"||x.form==="essai")x.rows.forEach((r,ri)=>{if(r._m&&nb(r.kw)!=null)autoCalc(si,ri,"kw");else if(nb(r.charge)!=null)autoCalc(si,ri,"charge")})})}else if(d.r!=null){E.sections[d.s].rows[d.r][k]=el.value;if(k==="ut")E.sections[d.s].rows[d.r]._um=1;if(k==="charge"||k==="kw"){autoCalc(+d.s,+d.r,k);alertRow(+d.s,+d.r)}if(k==="val"||k==="val10"||k==="seuil")isoRes(+d.s,+d.r)}else if(d.j==null)E.sections[d.s][k]=el.value;else itemOf(d.s,d.j)[k]=el.value;if(E&&E.iso===2&&d.s!=null)isoMaj(d)}
 const addSec=t=>{E.sections.push(newSection(t,TYPES[t]));closeOv("addsec");edHtml()};
 const delSec=i=>{rsBack(E.sections.splice(i,1).flatMap(secFiles));edHtml()};
 const mvSec=(i,d)=>{const a=E.sections,t=i+d;if(t<0||t>=a.length)return;[a[i],a[t]]=[a[t],a[i]];edHtml()};
@@ -387,6 +387,7 @@ async function addPhotos(T,files,from){
 }
 async function edSave(){
   if(ADDN){toast("Un instant : photos en cours d’ajout…");await addEnd();if(!edOn)return}
+  isoFlush();
   if(!E.titre.trim()){toast("Indique un titre.");return}
   E.titre=E.titre.trim();if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */

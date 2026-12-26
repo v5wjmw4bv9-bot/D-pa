@@ -4,6 +4,8 @@
    outils.js    petites fonctions communes
    donnees.js   stockage sur le téléphone (IndexedDB), export / import
    modeles.js   modèles de fiches, formulaires, exemples fictifs
+   isolement.js contrôle d'isolement : seuils, calculs, conclusion, liste « À faire »
+   annexe-isolement.js page 2 « Annexe technique » du contrôle d'isolement
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client

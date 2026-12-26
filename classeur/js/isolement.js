@@ -49,14 +49,17 @@ function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
     const m=document.getElementById(`r40-${si}-${ri}`);if(m)m.textContent=isoR40T(E,r)})});
   const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH()}
 const isoR40T=(f,r)=>{const x=isoR40(f,r);return x==null?"":"Ramené à 40 °C : "+isoF(x)+" MΩ"};
+/* Saisie dont la conclusion n'est pas encore recalculée. L'iPhone peut laisser le champ ouvert quand on touche « Enregistrer » : le calcul est alors fait à ce moment-là (isoFlush) */
+let ISOP=null;
+function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt")isoUtAll();isoAuto(d)}
 /* après une saisie : un résultat ou un seuil choisi à la main est gardé ; une nouvelle mesure relance le calcul */
-function isoMaj(d){if(!isoNew(E))return;const s=E.sections[d.s],r=d.r!=null&&s&&s.form==="iso"?s.rows[d.r]:null;
+function isoMaj(d){if(!isoNew(E))return;ISOP={k:d.k};const s=E.sections[d.s],r=d.r!=null&&s&&s.form==="iso"?s.rows[d.r]:null;
   if(r){if(d.k==="res"){if(r.res)r._rm=1;else delete r._rm}if(d.k==="seuil"){if(String(r.seuil||"").trim())r._sm=1;else delete r._sm}if(d.k==="val"||d.k==="val10")delete r._rm}
   if(d.k==="constr")s.data._ca=0;if(d.k==="verdict")s.data._vm=s.data.verdict?1:0;
   isoAll()}
 /* À la sortie d'un champ (jamais pendant la frappe) : constructeur reconnu, contrôles en plus si le stator est en défaut, conclusion et texte écrits seuls */
 document.addEventListener("change",e=>{if(isoNew(E)&&e.target.closest&&e.target.closest("#edbody"))isoAuto(e.target.dataset||{})});
-function isoAuto(d){const ID=isoD(E,"isoident");
+function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
   if(d.k==="type"&&(!ID.constr||ID._ca)){const m=ISOREC.find(([,x])=>x.test(ID.type||"")),v=m?m[0]:"";if(v!==ID.constr){ID.constr=v;ID._ca=1;const s=document.querySelector('#edbody [data-k="constr"]');if(s)s.value=v;if(v)toast("Constructeur reconnu : "+ISOK[v].n)}}
   isoAll();if(!isoCt(E))return;let G=isoDiag(E),n=0;
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(!ISODG.some(x=>x.test(r.circ||"")))return;
@@ -69,7 +72,7 @@ function isoAuto(d){const ID=isoD(E,"isoident");
   isoAll()}
 const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchange="ein(this)">${O.map(([a,l])=>`<option value="${esc(a)}"${a===(v||"")?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
-function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e)}
+function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e);isoFlush()}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
 function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="row"><input class="grow" style="min-width:0" inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
   return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${t("tbob","Température du bobinage (°C)")}${fl[2]}</div><p class="mut">Bobinage : à remplir surtout à chaud. À froid, laissé vide = même température que l’air.</p>`}
@@ -93,7 +96,7 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   const tM=B.length&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([,L,n])=>{const l=L.filter(r=>!isoOk(r.res)).map(r=>isoLim(C,r)).sort((a,b)=>b[1]-a[1])[0];return n+(l[2]?" > ":" ≥ ")+fr(l[1])+" MΩ"}).join(", ");let c="",t="",v="";
   if(!fait.length)t="Saisis les mesures : la décision s’affiche ici.";
   else if(p===2){c="nc";v="Non conforme";t="NON CONFORME — Interdiction de démarrer. "+isoLoc(fait)+"Isoler les câbles de puissance. Si défaut interne confirmé : nettoyage et étuvage obligatoire (50-80 °C) jusqu’à remontée ("+seuil+")."}
-  else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et isolement sous 1 MΩ : ne pas faire tourner. Sécher (air chaud ou résistance de réchauffage), puis refaire le relevé.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Si aucun court-circuit franc (> 1 MΩ), faire tourner la machine 15 à 30 min à vide, régulateur débranché, pour sécher puis refaire le relevé."}
+  else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et isolement sous 1 MΩ : ne pas faire tourner. Sécher (air chaud ou résistance de réchauffage), puis refaire le relevé.":A.some(r=>isoGrp(r)==="cab"&&!isoOk(r.res))?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et câbles de puissance en défaut : ne pas faire tourner. Réparer les câbles, sécher, puis refaire le relevé.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Si aucun court-circuit franc (> 1 MΩ), faire tourner la machine 15 à 30 min à vide, régulateur débranché, pour sécher puis refaire le relevé."}
   else if(pire(A)){c="nc";v="Non conforme";t="Bobinages conformes, mais défaut sur : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". À isoler et à réparer avant remise en service."}
   else if(!B.length)t="Aucune mesure de bobinage pour le moment.";
   else if(mq)t="Mesures conformes pour le moment. Il reste "+mq+" ligne(s) cochée(s) à mesurer.";
