@@ -111,14 +111,15 @@ async function isoPdf(f){
 
   // 3. appareil de mesure & sécurité
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim();y+=5;
-  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]]);
+  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",tamb?tamb+" °C":""],["Humidité",hum?hum+" %":""]].concat(f.iso===2?[["AVR / Diodes / Sondes","Déconnectés"]]:[]));
   // 4. tableau des relevés
-  const s=sec("iso"),rows=s&&s.rows?s.rows:[];
+  const s=sec("iso"),rows=(s&&s.rows?s.rows:[]).filter(rowOn);
   const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26];
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
+  const TI=f.iso===2&&rows.length>9;/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
   y+=5.5;need(30);rt(isoTitre(s),M,y,true,11);y+=2.2;hdr();
-  for(const r of rows){const L=COLS.map(([k],i)=>wrap(r[k],W[i]-3,k==="res",8.5)),RH=Math.max(5.8,Math.max(...L.map(a=>a.length))*3.5+2.2);if(need(RH))hdr();let xx=M;
+  for(const r of rows){const L=COLS.map(([k],i)=>wrap(r[k],W[i]-3,k==="res",8.5)),RH=Math.max(TI?5:5.8,Math.max(...L.map(a=>a.length))*3.5+(TI?1.5:2.2));if(need(RH))hdr();let xx=M;
     COLS.forEach(([k],i)=>{doc.setDrawColor(60);doc.rect(xx,y,W[i],RH);const a=L[i],col=k==="res"?(r.res==="Non conforme"?[185,28,28]:r.res==="Conforme"?[21,128,61]:r.res==="À surveiller"?[194,120,3]:null):null;
       a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,8.5);else rt(l,xx+W[i]/2,yy,k==="res",8.5,"center",col)});xx+=W[i]});y+=RH}
   {const G=[90,90,90],TW2=[34,50,56,46],RH2=4.6,HD=[["Qualité de l'isolement"],["Isolement stator (MΩ à 1 min)"],["Isolement rotor / excitatrice (MΩ)"],["IP (10 min / 1 min)"]];
@@ -126,9 +127,10 @@ async function isoPdf(f){
    need(8+RH2*5+8);y+=5;rt("Rappel des valeurs",M,y,true,9.5);y+=1.8;let xx=M;
    HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
    ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});
-   y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
+   if(f.iso===2)wrap("Calcul de l'Indice de Polarisation : IP = Isolement à 10 min / Isolement à 1 min (peu significatif si l'isolement à 1 min dépasse 5 000 MΩ).",TW,false,7.5).forEach((l,n)=>{y+=n?3.3:3.4;rt(l,M,y,false,7.5,null,G)});
+   else{y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
    y+=3.3;rt("Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
-   y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}
+   y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}}
   // 5. observations
   const ot=String(OB.obs||"").trim(),OL=ot?wrap(ot,TW-8,false,10):[],oh=Math.max(12,OL.length*4.8+6);
   const VD=String(OB.verdict||"").trim();if(VD){y+=6;need(8);const vc=VD==="Non conforme"?[185,28,28]:VD==="À surveiller"?[194,120,3]:[21,128,61];rt("Conclusion :",M,y,true,11);rt(VD,M+rw("Conclusion : ",true,11),y,true,11,null,vc)}

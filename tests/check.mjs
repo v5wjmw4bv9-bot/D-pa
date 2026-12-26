@@ -915,6 +915,17 @@ ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20);
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
 ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.text("deux", 20, 20); await showPdf(d.output("blob"), "deux"); return !!document.querySelector("#pvpages canvas") && (await pjLoad()) === w && !w.destroyed }).catch(() => false), "l'outil d'aperçu est préparé une fois et resservi");
 
+// Contrôle d'isolement, feuille 2 : seules les lignes cochées sortent dans le PDF, sur 1 page même toutes cochées ; la feuille 1 ne change pas
+const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
+  const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
+  E = modelOf("iso2"); edOpen(); const si = E.sections.findIndex(s => s.form === "iso"), C = n => document.getElementById("iso-on-" + si + "-" + n), R = E.sections[si].rows;
+  r.cases = R.length === 13 && R.every((x, n) => C(n).checked === n < 6);
+  let [n, t] = await lire(E); r.defaut = n === 1 && t.includes("Rotor d'excitation") && !/PMG|Câbles|Neutre couplé|IEEE|500 V DC \(/.test(t) && t.includes("Déconnectés") && t.includes("Calcul de l'Indice de Polarisation");
+  C(10).click(); C(0).click(); [n, t] = await lire(E); r.choix = t.includes("PMG / Masse") && !t.includes("Phase U / Masse");
+  closeOv("ed"); E = null; const F = exOf("iso2"); F.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" }); [n, t] = await lire(F); r.toutes = n === 1 && t.includes("Câbles de puissance");
+  [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
+ok(Object.values(is2).every(v => v === true), "contrôle d'isolement 2 : lignes au choix (" + JSON.stringify(is2) + ")");
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");
