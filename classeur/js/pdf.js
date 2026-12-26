@@ -114,7 +114,7 @@ function isoDoc(f,dn){
 
   // 3. appareil de mesure & sécurité
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";y+=P(5,4,3,2.5,2);
-  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(f.iso===2?[...(NW?[["État machine",etat]]:[]),["AVR / Diodes / Sondes","Déconnectés"]]:[]));
+  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
   // 4. tableau des relevés
   const s=sec("iso"),R0=(s&&s.rows?s.rows:[]).filter(rowOn),rows=f.iso===2?isoOrd(R0):R0;
   const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26],R4=!!CT&&rows.some(r=>isoR40(f,r)!=null),FC=P(8.5,8.5,8.5,8,8),
