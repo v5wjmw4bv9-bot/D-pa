@@ -123,7 +123,7 @@ function isoDoc(f,dn){
   const s=sec("iso"),R0=(s&&s.rows?s.rows:[]).filter(rowOn),rows=f.iso===2?isoOrd(R0):R0;
   const COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26],R4=!!CT&&rows.some(r=>isoR40(f,r)!=null),FC=P(8.5,8.5,8.5,8,8),
     val=(r,k)=>k==="r40"?isoF(isoR40(f,r))||(isoNb(r.val)!=null?"–":""):r[k];
-  if(R4){COLS.splice(3,0,["r40","Ramené à 40 °C (MΩ)"]);W.splice(0,6,64,17,20,20,20,19,26)}/* valeur corrigée : celle qui donne le résultat */
+  if(R4){COLS.splice(3,0,["r40","Valeur à 40 °C (MΩ)"]);W.splice(0,6,64,17,20,20,20,19,26)}/* valeur corrigée : celle qui donne le résultat */
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
   const TI=f.iso===2&&(rows.length>9||dn>0);/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
