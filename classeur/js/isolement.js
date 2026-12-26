@@ -1,13 +1,13 @@
 /* Contrôle d'isolement, feuille 2 : seuils par constructeur, correction à 40 °C, point de rosée, assistant à l'écran.
    Une fiche sans constructeur (feuille 1, anciennes fiches) garde l'ancien calcul (isoRes). */
-/* brut = valeur lue comparée telle quelle (notice Leroy-Somer : « 10 MΩ à froid », sans correction) */
+/* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer LSA 49.3 (5 MΩ), Stamford HC (5 en service, 10 neuf), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
 const ISOK={
   std:{n:"Standard",st:[1,5,1],ro:[.5,1,1]},
-  ls:{n:"Leroy-Somer",brut:1,st:[1,10],ro:[.1,5]},
-  stam:{n:"Stamford",st:[5,10],ro:[1,5]},
+  ls:{n:"Leroy-Somer",st:[1,5],ro:[.1,5]},
+  stam:{n:"Stamford",st:[5,10],ro:[5,10],pm:[3,5]},
   mecc:{n:"Mecc Alte",st:[2,5],ro:[2,5]},
-  mar:{n:"Marelli Motori",st:[2,7.5],ro:[2,5]}};
+  mar:{n:"Marelli Motori",st:[7.5,7.5],ro:[2,5]}};
 const ISOETAT=["À froid (avant démarrage)","À chaud (après essai)"];
 const fr=x=>String(x).replace(".",",");
 const isoD=(f,k)=>(f.sections.find(s=>s.form===k)||{}).data||{};
@@ -17,6 +17,8 @@ const isoNew=f=>!!f&&f.iso===2&&isoD(f,"isoident").constr!==undefined;
 /* constructeur reconnu dans « Marque / Type » */
 const ISOREC=[["ls",/leroy|\bLSA|\bTAL/i],["stam",/stamford|newage|\b(UC|HC)[IDM]?\s?\d|\bUC[IDM]\b|\bHC[IKM]\b/i],["mecc",/mecc|\bEC[OP]\s?\d/i],["mar",/marelli|\bM[JX]B/i],["std",/kohler|rehlko|sdmo/i]];
 const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":/c[âa]ble/i.test(c)?"cab":/réchauff/i.test(c)?"rch":/rotor|excit|pmg|polaire|induit|inducteur/i.test(c)?"ro":""};
+/* seuils d'une ligne ; pm = PMG quand la notice lui donne ses propres valeurs */
+const isoLim=(C,r)=>/pmg/i.test(r.circ||"")&&C.pm||C[isoGrp(r)];
 /* mesure saisie : « > 1000 » compte pour 1000, « < 1 » pour un peu moins de 1 */
 function isoNb(v){const t=String(v||"").replace(/\s/g,""),x=nb(t.replace(/^[^0-9]+/,""));return x==null?null:/^</.test(t)?x*.999:x}
 /* air (point de rosée) et bobinage (correction). À chaud, la température de l'air ne remplace jamais celle du bobinage */
@@ -24,12 +26,12 @@ function isoEnv(f){const M=isoD(f,"isomes"),T=nb(M.tamb),H=nb(M.hum),tb=nb(M.tbo
   if(T!=null&&T>-60&&T<80&&hOk){const a=17.27*T/(237.7+T)+Math.log(H/100);R=237.7*a/(17.27-a)}
   return {T,H,hOk,chaud,Tb:tb!=null?tb:chaud?null:T,R,cond:(R!=null&&T-R<3)||(hOk&&H>80)}}
 /* norme IEEE 43 : R40 = R lue × 2^((T bobinage − 40) / 10), bobinages seulement (ni câbles, ni résistance de réchauffage) */
-function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&!C.brut&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*Math.pow(2,(t-40)/10):null}
+function isoR40(f,r){const g=isoGrp(r),v=isoNb(r.val),t=isoEnv(f).Tb;const C=isoCt(f);return C&&(g==="st"||g==="ro")&&v!=null&&t!=null?v*Math.pow(2,(t-40)/10):null}
 const isoF=x=>x==null?"":fr(x<10?Math.round(x*100)/100:x<100?Math.round(x*10)/10:Math.round(x));
-const isoLimT=L=>`> ${fr(L[0])} MΩ (recommandé ${L[2]?">":"≥"} ${fr(L[1])} MΩ)`;
+const isoLimT=L=>L[0]===L[1]?`≥ ${fr(L[1])} MΩ`:`> ${fr(L[0])} MΩ (recommandé ${L[2]?">":"≥"} ${fr(L[1])} MΩ)`;
 function isoIp(r){const v=isoNb(r.val),w=isoNb(r.val10);return v&&w!=null?Math.round(w/v*100)/100:nb(r.ip)}
 function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)return "";
-  const bob=g==="st"||g==="ro";let L=bob&&!r._sm?C[g]:null,sm=false;
+  const bob=g==="st"||g==="ro";let L=bob&&!r._sm?isoLim(C,r):null,sm=false;
   if(!L){const N=[...String(r.seuil||"").matchAll(/([0-9]+(?:[.,][0-9]+)?)/g)].map(m=>nb(m[1]));if(!N.length)return "";L=[N[0],N[1]==null?N[0]:N[1]];sm=true}
   const x=isoR40(f,r)??v,ip=bob&&v<=5000?isoIp(r):null;
   if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<1))return "Non conforme";
@@ -37,7 +39,7 @@ function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)r
 /* recalcule toute la feuille ouverte et met l'écran à jour sans perdre le champ en cours de saisie */
 function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{const g=isoGrp(r),put=(k,v)=>{if(r[k]===v)return;r[k]=v;const e=document.querySelector(`#edbody [data-s="${si}"][data-r="${ri}"][data-k="${k}"]`);if(e&&e!==document.activeElement)e.value=v};
-    if((g==="st"||g==="ro")&&!r._sm)put("seuil",C[g]?isoLimT(C[g]):"");
+    if((g==="st"||g==="ro")&&!r._sm)put("seuil",C[g]?isoLimT(isoLim(C,r)):"");
     if(/pmg/i.test(r.circ||"")&&!r._um)put("ut",C===ISOK.ls?"100":"500");
     if(isoNb(r.val)&&isoNb(r.val10)!=null)put("ip",fr(isoIp(r)));
     if(!r._rm)put("res",isoSt(E,r));
@@ -82,7 +84,7 @@ function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!i
 const isoOk=r=>!r||r==="Conforme";
 function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn),fait=R.filter(r=>isoNb(r.val)!=null),B=fait.filter(r=>C[isoGrp(r)]),A=fait.filter(r=>!C[isoGrp(r)]),
     pire=L=>L.some(r=>r.res==="Non conforme")?2:L.some(r=>r.res==="À surveiller")?1:0,x=r=>isoR40(f,r)??isoNb(r.val),st=B.filter(r=>isoGrp(r)==="st"),ro=B.filter(r=>isoGrp(r)==="ro"),p=pire(B),N=[],mq=R.length-fait.length;
-  const tM=B.length&&!C.brut&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([g,,n])=>n+(C[g][2]?" > ":" ≥ ")+fr(C[g][1])+" MΩ").join(", ");let c="",t="",v="";
+  const tM=B.length&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([,L,n])=>{const l=L.filter(r=>!isoOk(r.res)).map(r=>isoLim(C,r)).sort((a,b)=>b[1]-a[1])[0];return n+(l[2]?" > ":" ≥ ")+fr(l[1])+" MΩ"}).join(", ");let c="",t="",v="";
   if(!fait.length)t="Saisis les mesures : la décision s’affiche ici.";
   else if(p===2){c="nc";v="Non conforme";t="NON CONFORME — Interdiction de démarrer. "+isoLoc(fait)+"Isoler les câbles de puissance. Si défaut interne confirmé : nettoyage et étuvage obligatoire (50-80 °C) jusqu’à remontée ("+seuil+")."}
   else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et isolement sous 1 MΩ : ne pas faire tourner. Sécher (air chaud ou résistance de réchauffage), puis refaire le relevé.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Si aucun court-circuit franc (> 1 MΩ), faire tourner la machine 15 à 30 min à vide, régulateur débranché, pour sécher puis refaire le relevé."}
@@ -103,7 +105,7 @@ function isoDiag(f){const C=isoCt(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==
   const et=isoD(f,"isomes").etat,G=[];if(st.length)G.push("stator principal "+mot(st));if(ro.length)G.push("rotor / excitation "+mot(ro));if(A.length)G.push("câbles / auxiliaires "+mot(A));
   /* dans Observations : le constat seul, les actions sont dans la liste « À faire » */
   const ct=c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
-  const txt="Contrôle"+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Seuils "+C.n+(!B.length||tM?"":C.brut?", valeurs lues":", valeurs ramenées à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+ct.trim():"")+(V.cond?" Risque de condensation.":"");
+  const txt="Contrôle"+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Seuils "+C.n+(!B.length||tM?"":", valeurs ramenées à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+ct.trim():"")+(V.cond?" Risque de condensation.":"");
   return {C,V,N,c,v,t,txt,fait,p,seuil,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Assistant diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
   const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
