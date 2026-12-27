@@ -82,7 +82,7 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
-/* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = appui long sur « Voir la procédure », on la remontre */
+/* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « En choisir une autre » dans le menu de l'appui long, on la remontre */
 function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
   const inp=([k,l,o={}])=>`<label class="ccf"><span>${esc(l)}${o.fac?"<small>facultatif</small>":""}</span><span class="ccn">${o.opt?`<select data-c="${k}" onchange="ccIn(this)">${o.opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}<input inputmode="decimal" autocomplete="off" data-c="${k}" value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)">`}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span></label>`;
@@ -107,17 +107,24 @@ function ccIn(e){const k=e.dataset.c,o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
 function ccSign(b){const e=b.parentNode.querySelector("input"),v=e.value;e.value=v[0]==="-"?v.slice(1):"-"+v;ccIn(e)}
 function ccClr(){delete CCV[CCK];ccDraw()}
 async function ccLink(id){const T=S.listes.tests=S.listes.tests||{};if(id)T[CCK]=id;else delete T[CCK];ccDraw();
-  try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(id?"Procédure liée. Appui long pour la changer.":"Procédure retirée.")}catch(e){toast("Échec de l’enregistrement.")}}
+  try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(id?"Procédure liée. Appui long ou clic droit pour la changer.":"Procédure retirée.")}catch(e){toast("Échec de l’enregistrement.")}}
 /* la procédure est déjà ouverte dessous : on ferme juste le calcul */
 function ccGo(){const p=ccProc(CCK);if(!p)return;closeOv("calc");if(same(S.cur,p.id))return;if(S.cur)goProc(p.id);else openFromList(p.id)}
-/* appui long sur « Voir la procédure » (≈0,5 s ; clic droit sur ordinateur) : la liste revient pour changer ou retirer la procédure (demandé par Gio 27/12) */
+/* appui long sur « Voir la procédure » : petit menu ; rien ne change tant qu'une autre procédure n'est pas choisie (demandé par Gio 27/12) */
+function ccMenu(){const p=ccProc(CCK);if(!p)return;$("#ccmt").textContent=p.titre;openOv("ccmenu")}
+function ccAutre(){closeOv("ccmenu");ccDraw(true);$("#ccproc").scrollIntoView({block:"center"})}
+function ccModif(){const p=ccProc(CCK);closeOv("ccmenu");closeOv("calc");if(!p)return;if(!S.cur)S.back=[];S.cur=p.id;pvEdit()}
+/* ≈0,5 s au doigt ou à la souris ; clic droit sur ordinateur */
 (()=>{let t=null,x=0,y=0,fired=false;
-  const sur=e=>e.target.closest&&e.target.closest("#ccvoir"),end=()=>{clearTimeout(t);t=null};
-  document.addEventListener("touchstart",e=>{fired=false;end();if(!sur(e))return;const p=e.touches[0];x=p.clientX;y=p.clientY;
-    t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);ccDraw(true)},550)},{passive:true});
-  document.addEventListener("touchmove",e=>{if(!t)return;const p=e.touches[0];if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10)end()},{passive:true});
-  document.addEventListener("touchend",()=>{end();if(fired)setTimeout(()=>{fired=false},400)});document.addEventListener("touchcancel",end);
-  /* le relâchement après l'appui long n'ouvre ni la procédure ni la liste */
+  const sur=e=>e.target.closest&&e.target.closest("#ccvoir"),end=()=>{clearTimeout(t);t=null},
+    deb=(e,p)=>{fired=false;end();if(!sur(e))return;x=p.clientX;y=p.clientY;t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);ccMenu()},550)},
+    bouge=p=>{if(t&&(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10))end()},
+    fin=()=>{end();if(fired)setTimeout(()=>{fired=false},400)},
+    souris=f=>e=>{if(e.pointerType==="mouse"&&e.button<1)f(e,e)};
+  document.addEventListener("touchstart",e=>deb(e,e.touches[0]),{passive:true});document.addEventListener("touchmove",e=>bouge(e.touches[0]),{passive:true});
+  document.addEventListener("touchend",fin);document.addEventListener("touchcancel",fin);
+  document.addEventListener("pointerdown",souris(deb));document.addEventListener("pointermove",souris(bouge));document.addEventListener("pointerup",souris(fin));
+  /* le relâchement après l'appui long n'ouvre pas la procédure et ne referme pas le menu */
   document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopImmediatePropagation()}},true);
-  document.addEventListener("contextmenu",e=>{if(!sur(e))return;e.preventDefault();end();ccDraw(true)});
+  document.addEventListener("contextmenu",e=>{if(!sur(e))return;e.preventDefault();end();ccMenu()});
 })();
