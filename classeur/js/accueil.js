@@ -273,6 +273,7 @@ async function dirDel(i,btn){
 /* En-tête : à l'accueil, « Classeur » en grand ; dans un dossier, son nom en titre et une flèche retour ronde à gauche (comme Fichiers).
    Le titre et le bouton retour de la vue ouverte (.dh) sont repris dans l'en-tête. */
 function renderHome(){renderList();
+  $("#svb").style.display=S.tst&&S.tst!==true&&S.tst!=="w"?"none":"";/* dossier de Mesures ou Calculs : la place va au nom du dossier (« Démarrage et protection ») */
   const dh=document.querySelector("#list .dh"),b=$("#hback"),t=$("#htitle");if(!b||!t)return;
   const back=dh&&dh.querySelector("button"),h=dh&&dh.querySelector("h2");
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
