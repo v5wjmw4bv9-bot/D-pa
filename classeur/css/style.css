@@ -161,6 +161,20 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #rsv{z-index:34}#rsvb{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;margin:14px 0 6px}#rsvb img{width:100%;height:auto;aspect-ratio:1;display:block}#rsvb i{top:auto;bottom:-4px}.afr{display:flex;align-items:center;gap:8px;min-height:46px;margin:10px 0 4px}.afr .afc{flex:1;margin:0}.cam{display:flex;align-items:center;gap:6px;padding:7px 11px;line-height:1;color:var(--acc)}.cam svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 #qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}
 #big.gal{touch-action:pinch-zoom}#big.gal.zin{touch-action:auto}#bign{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
-/* Calculs du dossier « Mesures » */
-#calc .fh{background:none;position:static}#calc .fh h2{font-size:1.3rem}#ccres{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0}
-.cc{margin-top:6px}.ccg{font-size:1.45rem;font-weight:800;line-height:1.25}.ccw{margin-top:6px;font-weight:600;color:var(--bad)}
+/* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
+#calc{--ccv:#35703f;background:var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #calc{--ccv:#7cc48b}}:root[data-theme="dark"] #calc{--ccv:#7cc48b}
+.cch{display:flex;justify-content:space-between;align-items:center}.cch .lk{min-height:44px;color:var(--ccv)}#calcb h2{font-size:1.8rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:10px 4px 14px}
+.ccl,.ccr{background:var(--card);border-radius:18px}.ccl{overflow:hidden}
+.ccr{padding:16px 18px;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:4px}#ccres{margin-bottom:14px}
+.ccg b{display:block;font-size:2.9rem;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--ccv);font-variant-numeric:tabular-nums}
+.ccw,.ccd{border-radius:14px;padding:12px 16px;color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,var(--card))}.ccw{font-weight:600}.ccr+.ccw,.ccw+.ccw{margin-top:8px}.ccd{margin-bottom:12px;font-size:.95rem}
+.ccf{margin:0;padding:10px 14px 10px 18px;min-height:66px;gap:8px;font-size:1rem;font-weight:500}.ccf>span:first-child{flex:1;min-width:0;line-height:1.25}.ccf small{display:block;font-size:.85rem;font-weight:400;color:var(--mut);margin-top:2px}
+.ccl>*+*{box-shadow:inset 0 1px 0 var(--line)}
+.ccn{flex:none;width:clamp(136px,41vw,164px);display:flex;align-items:center;border-radius:12px;padding-right:12px;background:color-mix(in srgb,var(--mut) 15%,transparent)}.ccn:focus-within{outline:2px solid var(--ccv)}
+.ccn input,.ccn select,.ccp select{border:0;background:none;outline:0;min-width:0}.ccn input,.ccn select{flex:1;padding:11px 4px 11px 6px;text-align:right;font-size:1.15rem;font-weight:600}.ccn select{text-align-last:right}.ccn input::placeholder{font-size:1rem;font-weight:400;color:var(--mut);opacity:.8}
+.ccn i{flex:none;margin-left:3px;font-style:normal;color:var(--mut)}
+.ccn button{flex:none;width:42px;height:46px;padding:0;border:0;border-right:1px solid var(--line);border-radius:12px 0 0 12px;font-size:1.2rem;background:none}
+.ccp{display:block;padding-bottom:2px}.ccp select{padding:8px 0 12px;font-weight:600;text-overflow:ellipsis}.ccp:focus-within{outline:2px solid var(--ccv);outline-offset:-2px;border-radius:18px}
+.ccgo{display:block;width:100%;border:0;border-radius:0;background:none;padding:15px 18px;text-align:left;color:var(--ccv)}
+details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;cursor:pointer}#calcb .ccl p{box-shadow:none;margin:0;padding:0 18px 16px;color:var(--mut)}
