@@ -9,6 +9,17 @@ const ccSg=(x,n)=>(+x.toFixed(n)>0?"+":"")+ccR(x,n);
 /* courant : 3 chiffres après la virgule sous 1 A (secondaire d'un TI), 2 sinon */
 const ccA=x=>ccR(x,Math.abs(x)<1?3:2);
 const CCPT=[-50,600];/* plage acceptée pour une PT100, plus large que pour un bobinage (échappement…) */
+/* calibres standard de TI (primaire, en A) ; à 6 % près = « calibre standard proche » (pas répété s’il est égal au résultat) */
+const CCTI=[50,60,75,80,100,120,125,150,160,200,250,300,400,500,600,750,800,1000,1200,1250,1500,1600,2000,2500,3000,4000,5000];
+/* étiquette du TI pas accessible (demandé par Gio 27/12) : calibre retrouvé avec le courant de l'automate et celui du secondaire */
+const ccCal=v=>{if(v.a==null||v.m==null)return v.a!=null||v.m!=null?[["Sans le primaire du TI, remplis les deux courants pour retrouver son calibre.",""]]:[];
+  if(!v.a||!v.m)return [["Il faut du courant : fais la mesure avec le groupe en charge.","w"]];
+  const x=v.a/v.m*v.s,P=CCTI.filter(c=>Math.abs(x-c)/c<=.06),L=[[`Calibre retrouvé : |${ccR(x,0)}/${v.s}|`,"g"]];
+  if(P.length!==1||P[0]!==Math.round(x))L.push([P.length?`Calibre standard proche : ${P.map(c=>ccR(c,0)+"/"+v.s).join(" ou ")}`:"Aucun calibre standard proche : vérifie les deux mesures (même phase, même moment).",P.length?"":"w"]);
+  L.push(["C’est le calibre réglé dans l’automate, pas forcément celui du TI monté. Pour vérifier : pince sur le câble de puissance de la même phase, tu dois trouver le courant de l’automate.",""]);
+  if(v.m<v.s*.1)L.push(["Courant faible : résultat peu précis. Refais la mesure avec plus de charge.","w"]);
+  if(v.m>v.s*1.2)L.push([`Plus de ${v.s} A au secondaire : vérifie la mesure, ou choisis l’autre secondaire (5 ou 1).`,"w"]);
+  return L};
 const CALC=[
   {k:"pt100",n:"Sonde PT100",ti:"Contrôler une sonde PT100",mo:"température thermomètre résistance ohm ohmmètre bobinage",d:"Ω → °C",
     f:[["om","Valeur lue sur la sonde",{un:"Ω",ex:"107,8"}],["fil","Résistance des fils",{un:"Ω",fac:1,ex:"0,4"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],
@@ -22,18 +33,18 @@ const CALC=[
       return L},
     aide:"Sonde débranchée, à l’ohmmètre. Pour les fils : touche les deux pointes ensemble et note la valeur.",
     fo:"Ω = 100 × (1 + 0,0039083 × T − 0,0000005775 × T²), norme IEC 60751 (sous 0 °C, la norme ajoute un petit terme). De tête, jusqu’à 100 °C : (Ω − 100) ÷ 0,385."},
-  {k:"ti",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",mo:"tc intensité ampère pince primaire secondaire automate",d:"Courant du groupe ↔ courant au secondaire",
+  {k:"ti",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",mo:"tc intensité ampère pince primaire secondaire automate calibre rapport étiquette",d:"Courant du groupe ↔ courant au secondaire",
     av:"Ne débranche jamais le secondaire d’un TI quand le courant passe : tension dangereuse. Mesure avec une pince, sans ouvrir le circuit.",
-    f:[["p","Primaire du TI",{un:"A",ex:"160"}],["s","Secondaire du TI",{un:"A",opt:["5","1"]}],["a","Courant affiché par l’automate",{un:"A",ex:"48"}],["m","Courant mesuré au secondaire",{un:"A",ex:"1,5"}]],
-    r:v=>{const L=[];if(!v.p)return v.a!=null||v.m!=null||v.p===0?[["Remplis d’abord le primaire du TI (écrit sur son étiquette).","w"]]:L;
+    f:[["p","Primaire du TI",{un:"A",fac:1,ex:"160"}],["s","Secondaire du TI",{un:"A",opt:["5","1"]}],["a","Courant affiché par l’automate",{un:"A",ex:"48"}],["m","Courant mesuré au secondaire",{un:"A",ex:"1,5"}]],
+    r:v=>{const L=[];if(v.p==null)return ccCal(v);if(!v.p)return [["Le primaire du TI ne peut pas être 0 : laisse la case vide si tu ne le connais pas.","w"]];
       const k=v.p/v.s,A=v.m!=null?v.m*k:null;
       if(v.a!=null)L.push([`Au secondaire, tu dois trouver |${ccA(v.a/k)} A|`,"g"]);
       if(A!=null)L.push([`${ccA(v.m)} A au secondaire = |${ccA(A)} A| dans le câble`,v.a!=null?"":"g"]);
       if(A!=null&&v.a)L.push([`Écart entre la mesure et l’automate : ${ccSg((A-v.a)/v.a*100,1)} %`,""]);
       if(v.a>v.p||A>v.p)L.push([`C’est plus que le calibre du TI (${ccA(v.p)} A) : vérifie l’étiquette et la mesure.`,"w"]);
       return L},
-    aide:"Remplis un seul courant, ou les deux pour les comparer.",
-    fo:"Courant au secondaire = courant du groupe × secondaire ÷ primaire. Exemple : 48 × 5 ÷ 160 = 1,5 A."},
+    aide:"Primaire connu : remplis un seul courant, ou les deux pour les comparer. Étiquette pas accessible : laisse le primaire vide et remplis les deux courants.",
+    fo:"Courant au secondaire = courant du groupe × secondaire ÷ primaire. Exemple : 48 × 5 ÷ 160 = 1,5 A. Sans l’étiquette : primaire = courant de l’automate ÷ courant au secondaire × secondaire du TI. Exemple : 48 ÷ 1,5 × 5 = 160, donc un TI 160/5."},
   {k:"ma",n:"Capteur 4-20 mA",ti:"Contrôler un capteur 4-20 mA",mo:"420 4/20 20 boucle courant milliampère bar pression huile",d:"mA → pression, température, niveau…",
     f:[["lo","Valeur à 4 mA",{un:"u",neg:1,def:"0"}],["hi","Valeur à 20 mA",{un:"u",neg:1,ex:"10"}],["u","Unité",{opt:["bar","mbar","kPa","°C","%","mm"]}],["m","Courant mesuré",{un:"mA",ex:"12"}],["vv","Valeur vraie (manomètre, thermomètre…)",{un:"u",fac:1,neg:1}]],
     r:v=>{const L=[],u=" "+v.u,m=v.m;let x=null;
