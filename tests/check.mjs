@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import http from "node:http";
 import { ESLint } from "eslint";
 import { chromium } from "playwright";
 
@@ -1137,6 +1138,60 @@ ok(Object.values(cal).every(v => v === true), "dossier « Mesures » : calculs P
 const isU = await pg3.evaluate(async () => { const r = {}; document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl"); tplButtons(); document.getElementById("tplcl").click(); r.menu = [...document.querySelectorAll("#tplbtns .nm")].filter(b => /isolement/i.test(b.textContent)).map(b => b.textContent).join() === MODELES.iso2.nom && !document.querySelector("#th-iso"); closeOv("tpl");
   E = exOf("iso"); const id = E.id; edOpen(); await edSave(); closeOv("pv"); const f = S.fiches.find(x => x.id === id); r.gardee = !!f && f.iso === true; E = JSON.parse(JSON.stringify(f)); edOpen(); const e = document.querySelector('#edbody [data-k="val"][data-r="0"]'); e.value = "0,5"; ein(e); r.calcul = E.sections.find(s => s.form === "iso").rows[0].res === "Non conforme" && !document.getElementById("isoassist"); closeOv("ed"); E = null; S.cur = null; return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(isU).every(v => v === true), "une seule feuille d'isolement au menu, anciennes fiches gardées (" + JSON.stringify(isU) + ")");
+
+// ---------- 3. Ouverture sans Internet (sw.js) ----------
+console.log("3. Ouverture sans Internet");
+{
+  const sw = readFileSync(path.join(here, "..", "classeur", "sw.js"), "utf8");
+  const [rs] = await eslint.lintText(sw, { filePath: "sw.js" });
+  const es = rs.messages.filter(m => m.severity === 2 && !/'(self|caches)' is not defined/.test(m.message));
+  ok(es.length === 0, "aucune erreur de code dans sw.js" + es.map(m => ` | ligne ${m.line} : ${m.message}`).join(""));
+  // petit serveur : version du site, panne de réseau, réseau très lent, fichier manquant, page d'un Wi-Fi à la place du site
+  const N = { v: "A", mode: "ok" }, mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+  const srv = http.createServer((q, r) => {
+    const u = q.url.split("?")[0], f = u.replace("/classeur/", "") || "index.html";
+    if (N.mode === "coupé") return q.socket.destroy();
+    if (N.mode === "lent") return;
+    if (N.mode === "wifi") { r.writeHead(200, { "content-type": "text/html" }); return r.end("<h1>Connexion au Wi-Fi</h1>") }
+    if (N.mode === "incomplet" && f === "js/photos.js") { r.writeHead(500); return r.end() }
+    let b; try { b = readFileSync(path.join(here, "..", "classeur", f)) } catch { r.writeHead(404); return r.end() }
+    if (f === "index.html") b = String(b).replace(/\?v=\w+/g, "?v=" + N.v).replace("<title>", `<meta name="ver" content="${N.v}"><title>`);
+    r.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream", "cache-control": "max-age=0" }); r.end(b) });
+  await new Promise(k => srv.listen(0, k));
+  const url = `http://localhost:${srv.address().port}/classeur/`, cx = await browser.newContext({ viewport: { width: 400, height: 800 } });
+  const err = [];
+  // ouvre le site dans un nouvel onglet : version affichée, nombre de fiches, module PDF
+  const visite = async (f, adr = url) => { const p = await cx.newPage(); p.on("pageerror", e => err.push(String(e)));
+    try { await p.goto(adr, { timeout: 15000 }); await p.waitForFunction(() => typeof S !== "undefined" && db && document.querySelector("#list .fold"), null, { timeout: 8000 });
+      const r = await p.evaluate(() => ({ v: document.querySelector("meta[name=ver]").content, n: S.fiches.length, pdf: !!window.jspdf })); if (f) r.f = await f(p); return r }
+    catch (e) { return { ko: String(e).slice(0, 120) } } finally { await p.close() } };
+  // la copie gardée sur l'appareil est-elle à cette version ?
+  const copie = v => async p => p.waitForFunction(async v => { const r = await caches.match(location.href); return !!r && (await r.text()).includes(`content="${v}"`) }, v, { timeout: 8000 }).then(() => true, () => false);
+  const d = await visite(async p => { await p.evaluate(() => navigator.serviceWorker.ready); await p.waitForTimeout(300);
+    return p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 800; c.height = 600; const g = c.getContext("2d"); g.fillStyle = "#c33"; g.fillRect(0, 0, 800, 600);
+      const id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob: await new Promise(k => c.toBlob(k, "image/jpeg")) });
+      const f = modelOf("procedure"); f.id = uid(); f.titre = "Essai"; f.createdAt = f.updatedAt = 1; f.sections[0].items = [{ t: "Couper", files: [{ fid: id, rid: id, shapes: [] }] }]; await DB.put("fiches", f);
+      return document.getElementById("hl").textContent }) });
+  ok(/^✓/.test(d.f || ""), "copie du site gardée à la première ouverture (" + JSON.stringify(d) + ")");
+  N.mode = "coupé"; const hs = [];
+  for (let i = 0; i < 3; i++) hs.push(await visite());
+  hs.push(await visite(async p => { await p.reload(); await p.waitForTimeout(800); return p.evaluate(() => S.fiches.length) }), await visite(null, url + "index.html"));
+  ok(hs.every(x => x.v === "A" && x.n === 1 && x.pdf), "sans réseau : s'ouvre à chaque fois, même en actualisant (" + JSON.stringify(hs) + ")");
+  const u = await visite(async p => { await p.evaluate(() => openFiche(S.fiches[0].id)); await p.waitForTimeout(2500);
+    const r = await p.evaluate(() => { const c = document.querySelector("#pvpages canvas"); if (!c) return { page: false }; const x = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < x.length; i += 400) if (x[i] > 180 && x[i + 1] < 80 && x[i + 2] < 80) k++; pdfClose(); return { page: true, photo: k > 50 } });
+    r.calc = await p.evaluate(() => { openTst(); ccOpen("ma"); for (const [k, v] of [["hi", "10"], ["m", "12"]]) { const e = document.querySelector(`#calcb [data-c="${k}"]`); e.value = v; ccIn(e) } const t = document.getElementById("ccres").textContent; closeOv("calc"); return /^5.bar$/.test(t) });
+    r.save = await p.evaluate(async () => { const f = modelOf("procedure"); f.id = uid(); f.titre = "Sans réseau"; f.createdAt = f.updatedAt = 2; E = f; edOpen(); await edSave(); await load(); return S.fiches.length === 2 }); return r });
+  ok(u.f && Object.values(u.f).every(Boolean), "sans réseau : PDF, photo, calcul et nouvelle fiche (" + JSON.stringify(u) + ")");
+  N.mode = "ok"; N.v = "B"; const m1 = await visite(copie("B")); N.mode = "coupé"; const m2 = await visite();
+  ok(m1.v === "B" && m1.f && m2.v === "B" && m2.n === 2, "nouvelle version reçue dès que le réseau est là, puis gardée (" + JSON.stringify([m1, m2]) + ")");
+  N.v = "C"; N.mode = "incomplet"; await visite(p => p.waitForTimeout(1500)); N.mode = "coupé"; const m3 = await visite();
+  ok(m3.v === "B" && m3.pdf, "version reçue à moitié : la copie complète d'avant reste (" + JSON.stringify(m3) + ")");
+  N.mode = "wifi"; const m4 = await visite(); N.mode = "lent"; const t0 = Date.now(), m5 = await visite(), dt = Date.now() - t0;
+  ok(m4.v === "B" && m5.v === "B" && dt < 7000, "page d'un Wi-Fi ou réseau trop lent : la copie s'ouvre (" + JSON.stringify([m4, m5, dt]) + ")");
+  N.mode = "ok"; const m6 = await visite(copie("C")); ok(m6.v === "C" && m6.f && m6.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify(m6) + ")");
+  ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
+  await cx.close(); srv.closeAllConnections(); srv.close();
+}
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();

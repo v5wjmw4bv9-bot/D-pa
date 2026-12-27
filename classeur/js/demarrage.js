@@ -9,3 +9,9 @@
 })();
 /* l'outil d'aperçu PDF se prépare en arrière-plan, une fois l'accueil affiché : le premier PDF s'ouvre plus vite */
 window.addEventListener("load",()=>setTimeout(()=>pjLoad().catch(()=>{}),800));
+/* ouverture sans Internet (sw.js) : une copie du site est gardée sur l'appareil. L'état est écrit dans « Sauvegarde ». */
+const hlShow=t=>{$("#hl").textContent=t};
+if("serviceWorker" in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>{
+  const neuf=!navigator.serviceWorker.controller;hlShow("Ouverture sans Internet : pas encore prête.");
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+  navigator.serviceWorker.ready.then(()=>{hlShow("✓ Le site s’ouvre sans Internet sur cet appareil.");if(neuf)toast("Prêt : le site s’ouvre maintenant sans Internet.")})});

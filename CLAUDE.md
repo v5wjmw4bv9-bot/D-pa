@@ -21,6 +21,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/jspdf.umd.min.js` : bibliothèque PDF jsPDF 2.5.1, copiée telle quelle (ne pas modifier). Elle est dans le dépôt pour que l'ouverture du site ne dépende d'aucun autre site
 - `classeur/js/pdfjs/` : bibliothèque pdf.js 3.11.174 (aperçu des PDF à l'écran), copiée telle quelle (ne pas modifier), préparée en arrière-plan après l'ouverture (pjLoad dans pdf.js)
 - `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
+- `classeur/sw.js` : ouverture sans Internet (copie du site gardée sur l'appareil, refaite à chaque ouverture avec du réseau). Il lit la liste des fichiers dans `index.html` ; un fichier chargé autrement (comme `js/pdfjs/`) doit être ajouté à sa liste `EN_PLUS`. Ne jamais le supprimer ni le renommer : les appareils garderaient l'ancien
 
 Règles :
 - Les fichiers js/ sont de simples scripts qui partagent les mêmes variables : un nom ne doit être déclaré qu'une fois dans l'ensemble des fichiers. Pas d'outil de compilation.
