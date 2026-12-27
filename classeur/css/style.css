@@ -164,6 +164,8 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
 #calc{--ccv:#35703f;background:var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #calc{--ccv:#7cc48b}}:root[data-theme="dark"] #calc{--ccv:#7cc48b}
+/* icône « Calculs » : sa couleur à elle */
+#calc .ccge{--ccv:#9a3f69}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #calc .ccge{--ccv:#e58fb4}}:root[data-theme="dark"] #calc .ccge{--ccv:#e58fb4}
 .cch{display:flex;justify-content:space-between;align-items:center}.cch .lk{min-height:44px;color:var(--ccv)}#calcb h2{font-size:1.8rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:10px 4px 14px}
 .ccl,.ccr{background:var(--card);border-radius:18px}.ccl{overflow:hidden}
 .ccr{padding:16px 18px;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:4px}#ccres{margin-bottom:14px}

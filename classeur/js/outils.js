@@ -9,6 +9,7 @@
    annexe-isolement.js page 2 « Annexe technique » du contrôle d'isolement
    controle2.js 2e contrôle d'isolement après travaux
    capteurs.js  liste des capteurs du dossier « Mesures » et leurs calculs
+   groupe.js    icône « Calculs » : puissance, courant, groupe électrogène…
    calculs.js   dossier « Mesures » : l'écran des calculs, procédures liées
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    experience.js retours d'expérience (« Expérience », « Déjà vécu »)

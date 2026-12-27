@@ -153,7 +153,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
    Les grands dossiers de l'accueil (FIXK) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
-const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","f"]);/* t = « Mesures » (calculs, voir calculs.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
+const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","k","f"]);/* t = « Mesures » (voir calculs.js) ; k = « Calculs » (voir groupe.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
 /* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
@@ -170,7 +170,7 @@ const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient i
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
-const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",f:"#C48835"};
+const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",f:"#C48835"};
 /* même famille que l'icône « carnet » de Gio : carré bleu, dessin blanc */
 const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><path d="M50 30c8-6 19-8 30-6v46c-11-2-22 0-30 6z" fill="#fff" opacity=".92"/><path d="M50 30v46" stroke="#3a4bb0" stroke-width="2.5"/>';
 const ICO={
@@ -183,8 +183,10 @@ ICO["a:Expérience"]='<path d="M50 17a24 24 0 0 0-14 43.5c3 2.3 4 4.5 4 7.5h20c0
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
 /* Mesures : multimètre (écran, bouton rond, deux bornes) */
 ICO.t='<rect x="27" y="17" width="46" height="66" rx="8" fill="#fff"/><rect x="34" y="25" width="32" height="14" rx="3" fill="#3a4bb0"/><circle cx="50" cy="56" r="10.5" fill="none" stroke="#3a4bb0" stroke-width="3.5"/><path d="M50 56l5-6" stroke="#3a4bb0" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="75" r="2.8" fill="#3a4bb0"/><circle cx="60" cy="75" r="2.8" fill="#3a4bb0"/>';
+/* Calculs : calculatrice (écran, touches) */
+ICO.k='<rect x="26" y="17" width="48" height="66" rx="8" fill="#fff"/><rect x="33" y="25" width="34" height="13" rx="3" fill="#3a4bb0"/>'+[48,60,72].map(y=>[38,50,62].map(x=>`<circle cx="${x}" cy="${y}" r="4" fill="#3a4bb0"/>`).join("")).join("");
 /* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
-const topKey=()=>{if(S.tst)return "t";if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
+const topKey=()=>{if(S.tst)return S.tk;if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
 const openAf=()=>{S.ph=null;S.af=true;S.tst=false;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
 const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
@@ -193,7 +195,8 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
   AUTO.forEach((a,i)=>{const k="a:"+a[0],n=base.filter(f=>autoOf(f)===a&&!inSub(f,k)).length;FD.push([k,tile(k,a[2],cnt(n,k),`openAuto(${i})`)])});
   S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,v,cnt(n,k),`openPd(${i})`)])});
-  FD.push(["t",tile("t","Mesures",plural(CALC.length,"calcul"),"openTst()")]);
+  FD.push(["t",tile("t","Mesures",plural(CALC.length,"mesure"),"openTst()")]);
+  FD.push(["k",tile("k","Calculs",plural(GEC.length,"calcul"),"openTst(true,'k')")]);
   const nf=S.fiches.filter(f=>f.afinir).length;if(nf)FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* seulement s'il y a des fiches à finir */
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
@@ -282,9 +285,9 @@ function renderList(){
   /* Barre de recherche seulement dans Procédures, Procédures de dépannage (choix de Gio 19/12) et Mesures (27/12) : elle cherche dans ce dossier */
   if(S.tst==="w"&&!ccTodo().length)S.tst=true;
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
-  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder="Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
+  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder=S.tk==="k"?"Rechercher un calcul…":"Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.tst){el.innerHTML=qm?ccList(words):ccTodoH();return}
+  if(S.tst){el.innerHTML=qm?ccList(words):S.tst==="w"?ccTodoH():ccDosH(S.tst.slice(2));return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
