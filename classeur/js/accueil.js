@@ -275,11 +275,12 @@ function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
   if(!db){el.innerHTML='<div class="empty">Le stockage du navigateur est indisponible. Ouvre cette page dans Safari (pas en navigation privée).</div>';return}
-  /* Barre de recherche seulement dans Procédures et Procédures de dépannage (choix de Gio 19/12) : elle cherche dans ce dossier */
+  /* Barre de recherche seulement dans Procédures, Procédures de dépannage (choix de Gio 19/12) et Mesures (27/12) : elle cherche dans ce dossier */
+  if(S.tst==="w"&&!ccTodo().length)S.tst=true;
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
-  if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
+  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder="Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.tst==="w"&&!ccTodo().length)S.tst=true;if(S.tst){el.innerHTML=S.tst==="w"?ccTodoH():ccList();return}
+  if(S.tst){el.innerHTML=qm?ccList(words):ccTodoH();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
