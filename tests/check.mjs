@@ -999,7 +999,7 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   let [n, t] = await lire(E); r.pdf = n === 1 && t.includes("Leroy-Somer") && t.includes("Valeur à 40") && t.includes("À froid") && t.includes("< 5") && t.includes("≥ 5") && !t.includes("de 1 à 5") && !t.includes("de 0,1 à 5") && !/Assistant|Activer les|Insérer/.test(t);
   ch("constr", "mecc"); [n, t] = await lire(E); r.pdf40 = n === 1 && t.includes("Valeur à 40") && t.includes("< 5") && !t.includes("de 2 à 5"); ch("type", "Leroy-Somer"); r.manuel = isoD(E, "isoident").constr === "mecc"; closeOv("ed"); E = null;
   /* pire cas : 13 lignes, 2 signatures, adresse et diagnostic longs → toujours 1 page */
-  const G = exOf("iso2"), px = document.createElement("canvas").toDataURL("image/png"); Object.assign(isoD(G, "isoident"), { constr: "stam", adresse: "Zone industrielle de l’Exemple, bâtiment 12, 1 rue de l’Exemple, 00000 Exemple-Ville" }); Object.assign(isoD(G, "isomes"), { etat: ISOETAT[1], tbob: "65", hum: "90" }); Object.assign(isoD(G, "sign"), { cliOn: "1", sigT: px, sigC: px });
+  const G = exOf("iso2"), px = document.createElement("canvas").toDataURL("image/png"); Object.assign(isoD(G, "isoident"), { constr: "stam", adresse: "Zone industrielle de l’Exemple, bâtiment 12, 1 rue de l’Exemple, 00000 Exemple-Ville" }); Object.assign(isoD(G, "isomes"), { etat: ISOETAT[1], bsd: "pt", om: "125,2", tbob: "65", hum: "90" }); Object.assign(isoD(G, "sign"), { cliOn: "1", sigT: px, sigC: px });
   G.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1"; x.val = "0,05"; x.res = isoSt(G, x) }); isoD(G, "isoconcl").verdict = NC; isoD(G, "isoconcl").obs = "Remarque du technicien sur le site, sur une ligne entière pour prendre de la place dans le cadre.\n" + isoDiag(G).txt; E = G; isoTdMaj(G.sections.findIndex(s => s.form === "isoconcl"), isoDiag(G)); E = null; r.pireListe = isoD(G, "isoconcl").td.length >= 6 || isoD(G, "isoconcl").td.length; [n, t] = await lire(G); r.pire = n === 1 && t.includes("Câbles") && t.includes("Signature du client") && t.includes("Page 1 / 1");
   /* fiche d'avant, lignes « Phase U / Masse (…) » : même diagnostic, aucune ligne en double */
   E = modelOf("iso2"); isoD(E, "isoident").constr = "std"; isoD(E, "isomes").tamb = "40"; const AR = E.sections.find(s => s.form === "iso"); AR.rows.forEach(x => { x.circ = x.circ.replace("/ (", "/ Masse (") }); edOpen(); Object.assign(AR.rows[0], { val: "0,4", res: NC }); isoAuto({}); isoDgOn();
@@ -1007,6 +1007,24 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   /* ancienne fiche sans constructeur : rien ne change */
   const A = exOf("iso2"); delete isoD(A, "isoident").constr; [n, t] = await lire(A); r.ancienne = n === 1 && !t.includes("Constructeur") && !t.includes("Valeur à 40") && t.includes("< 0,1"); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(isA).every(v => v === true), "contrôle d'isolement 2 : constructeurs, 40 °C, point de rosée, assistant (" + JSON.stringify(isA) + ")");
+
+// Sonde PT100 : Ω → °C, écran, correction à 40 °C et PDF
+const isP = await pg3.evaluate(async () => { const r = {}; await pjLoad(); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on"));
+  const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
+  /* valeurs du tableau de la norme IEC 60751, puis tableau de Gio (Ω au dixième) */
+  r.norme = [[-40, 84.27], [-20, 92.16], [0, 100], [20, 107.79], [40, 115.54], [100, 138.51], [150, 157.33], [200, 175.86]].every(([t, o]) => Math.abs(ptOhm(t) - o) < .006 && Math.abs(ptTemp(Math.max(o, ptOhm(-40))) - t) <= .1 || t === 200 && ptTemp(175.85) === 200);
+  r.tableau = [[100, 0], [103.9, 10], [105.8, 15], [107.8, 20], [109.7, 25], [111.7, 30], [113.6, 35], [115.5, 40], [117.5, 45], [119.4, 50], [123.2, 60]].every(([o, t]) => Math.round(ptTemp(o)) === t);
+  r.impossible = [null, 0, .5, 80, 180, 1078].every(o => ptTemp(o) === null);
+  E = modelOf("iso2"); edOpen(); const M = isoD(E, "isomes"), W = E.sections.find(s => s.form === "iso"), q = k => document.querySelector(`#edbody [data-k="${k}"]`), vu = id => document.getElementById(id).style.display !== "none", msg = () => document.getElementById("ptmsg").textContent;
+  const ch = (k, v) => { const e = q(k); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })) };
+  ch("constr", "stam"); ch("tamb", "18"); ch("hum", "50"); ch("tbob", "25"); ch("val", "64"); r.depart = vu("ptno") && !vu("ptoui") && !ptPdf(M).length;
+  ch("bsd", "pt"); r.choix = !vu("ptno") && vu("ptoui") && M.tbob === ""; ch("om", "107.8"); r.calcul = M.tbob === "20" && msg() === "Bobinage : 20 °C" && isoR40(E, W.rows[0]) === 16 && document.getElementById("r40-" + E.sections.indexOf(W) + "-0").textContent.includes("16 MΩ") && isoDiag(E).txt.includes("bobinage 20 °C");
+  const c40 = isoR40(E, W.rows[0]); ch("bsd", ""); r.retour = M.tbob === "25" && q("tbob").value === "25" && !ptPdf(M).length; ch("tbob", "20"); r.memeCalcul = isoR40(E, W.rows[0]) === c40; ch("bsd", "pt"); r.garde = M.tbob === "20" && M.om === "107.8";
+  ch("om", "0,3"); r.court = M.tbob === "" && msg().includes("court-circuit"); ch("om", "1078"); r.coupee = M.tbob === "" && msg().includes("coupée"); ch("om", ""); r.vide = M.tbob === "" && !msg().includes("⚠");
+  ch("om", "138,5"); r.doute = M.tbob === "100" && msg().includes("n’a pas tourné"); ch("etat", ISOETAT[1]); r.chaud = msg() === "Bobinage : 100 °C"; ch("om", "96,1"); r.froid = msg().includes("vérifie que c’est bien une PT100"); ch("om", "123,2");
+  edHtml(); r.rouvre = q("om").value === "123,2" && vu("ptoui") && msg() === "Bobinage : 59,9 °C"; const [n, t] = await lire(E); r.pdf = (n === 1 && /bobinage 59,9 °C Sonde PT100 \(bobinage\) : 123,2/.test(t)) || t.slice(0, 600);
+  closeOv("ed"); E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(isP).every(v => v === true), "contrôle d'isolement 2 : sonde PT100 (" + JSON.stringify(isP) + ")");
 
 // Conclusion : liste « À faire » écrite selon les mesures ; une ligne modifiée ou supprimée à la main le reste
 const isT = await pg3.evaluate(async () => { const r = {}, NC2 = "Non conforme"; await pjLoad(); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on"));
