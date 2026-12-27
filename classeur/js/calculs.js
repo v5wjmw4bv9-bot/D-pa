@@ -82,14 +82,14 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
-/* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « Changer » touché, on la remontre */
+/* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = appui long sur « Voir la procédure », on la remontre */
 function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
   const inp=([k,l,o={}])=>`<label class="ccf"><span>${esc(l)}${o.fac?"<small>facultatif</small>":""}</span><span class="ccn">${o.opt?`<select data-c="${k}" onchange="ccIn(this)">${o.opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}<input inputmode="decimal" autocomplete="off" data-c="${k}" value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)">`}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span></label>`;
   $("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
     +(c.av?`<div class="ccd"><b>DANGER</b> · ${esc(c.av)}</div>`:"")
     +`<div id="ccres" aria-live="polite"></div><div class="ccl">${c.f.map(inp).join("")}</div><p class="mut">${esc(c.aide)}</p>`
-    +(p&&!ch?`<div class="ccl ccs"><button class="ccgo" onclick="ccGo()">Voir la procédure</button><button class="ccgo" onclick="ccDraw(true)" aria-label="Changer de procédure">Changer</button></div>`
+    +(p&&!ch?`<div class="ccl"><button class="ccgo" id="ccvoir" onclick="ccGo()">Voir la procédure</button></div>`
       :L.length||p?`<div class="ccl"><label class="ccf ccp"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></label></div>`
       :'<p class="mut">Quand tu auras écrit ta procédure pour cette mesure, tu pourras la lier ici.</p>')
     +`<details class="ccl"><summary>Formule utilisée</summary><p>${esc(c.fo)}</p></details>`;
@@ -107,6 +107,17 @@ function ccIn(e){const k=e.dataset.c,o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
 function ccSign(b){const e=b.parentNode.querySelector("input"),v=e.value;e.value=v[0]==="-"?v.slice(1):"-"+v;ccIn(e)}
 function ccClr(){delete CCV[CCK];ccDraw()}
 async function ccLink(id){const T=S.listes.tests=S.listes.tests||{};if(id)T[CCK]=id;else delete T[CCK];ccDraw();
-  try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(id?"Procédure liée.":"Procédure retirée.")}catch(e){toast("Échec de l’enregistrement.")}}
+  try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(id?"Procédure liée. Appui long pour la changer.":"Procédure retirée.")}catch(e){toast("Échec de l’enregistrement.")}}
 /* la procédure est déjà ouverte dessous : on ferme juste le calcul */
 function ccGo(){const p=ccProc(CCK);if(!p)return;closeOv("calc");if(same(S.cur,p.id))return;if(S.cur)goProc(p.id);else openFromList(p.id)}
+/* appui long sur « Voir la procédure » (≈0,5 s ; clic droit sur ordinateur) : la liste revient pour changer ou retirer la procédure (demandé par Gio 27/12) */
+(()=>{let t=null,x=0,y=0,fired=false;
+  const sur=e=>e.target.closest&&e.target.closest("#ccvoir"),end=()=>{clearTimeout(t);t=null};
+  document.addEventListener("touchstart",e=>{fired=false;end();if(!sur(e))return;const p=e.touches[0];x=p.clientX;y=p.clientY;
+    t=setTimeout(()=>{t=null;fired=true;if(navigator.vibrate)navigator.vibrate(15);ccDraw(true)},550)},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!t)return;const p=e.touches[0];if(Math.abs(p.clientX-x)>10||Math.abs(p.clientY-y)>10)end()},{passive:true});
+  document.addEventListener("touchend",()=>{end();if(fired)setTimeout(()=>{fired=false},400)});document.addEventListener("touchcancel",end);
+  /* le relâchement après l'appui long n'ouvre ni la procédure ni la liste */
+  document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopImmediatePropagation()}},true);
+  document.addEventListener("contextmenu",e=>{if(!sur(e))return;e.preventDefault();end();ccDraw(true)});
+})();
