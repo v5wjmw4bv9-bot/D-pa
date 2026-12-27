@@ -279,7 +279,7 @@ function renderList(){
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.tst){el.innerHTML=ccList();return}
+  if(S.tst==="w"&&!ccTodo().length)S.tst=true;if(S.tst){el.innerHTML=S.tst==="w"?ccTodoH():ccList();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);

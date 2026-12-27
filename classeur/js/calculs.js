@@ -1,7 +1,7 @@
 /* ---------- MESURES : tuile « Mesures » de l'accueil, petits calculs de contrôle (sonde PT100, TI, capteur 4-20 mA) ----------
    Le technicien tape ses mesures, le résultat s'affiche tout de suite. Les mesures ne sont pas enregistrées (gardées tant que la page est ouverte).
    Un calcul peut être lié à une fiche du classeur : S.listes.tests = { clé du calcul : id de la fiche } (compris dans l'export).
-   Un calcul = { k (clé), n (nom), d (ce qu'il donne), av (danger, facultatif), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
+   Un calcul = { k (clé), n (nom), ti (titre proposé pour sa procédure), d (ce qu'il donne), av (danger, facultatif), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
    champ = [clé, nom, réglages] : neg = valeur négative possible, opt = liste de choix, ex = exemple grisé
    genre d'une ligne : "g" = résultat en grand, "w" = alerte, "" = texte simple */
 const ccR=(x,n)=>fr(+x.toFixed(n)||0);
@@ -10,7 +10,7 @@ const ccSg=(x,n)=>(+x.toFixed(n)>0?"+":"")+ccR(x,n);
 const ccA=x=>ccR(x,Math.abs(x)<1?3:2);
 const CCPT=[-50,600];/* plage acceptée pour une PT100, plus large que pour un bobinage (échappement…) */
 const CALC=[
-  {k:"pt100",n:"Sonde PT100",d:"Ω → °C",
+  {k:"pt100",n:"Sonde PT100",ti:"Contrôler une sonde PT100",d:"Ω → °C",
     f:[["om","Valeur lue sur la sonde (Ω)",{ex:"107,8"}],["fil","Résistance des fils (Ω), facultatif",{ex:"0,4"}],["vt","Température au thermomètre (°C), facultatif",{neg:1}]],
     r:v=>{const L=[],fil=v.fil||0,ok=v.vt!=null&&v.vt>=CCPT[0]&&v.vt<=CCPT[1];let t=null;
       if(v.om!=null){const o=v.om-fil;t=ptTemp(o,...CCPT);
@@ -22,7 +22,7 @@ const CALC=[
       return L},
     aide:"Sonde débranchée, à l’ohmmètre. Pour les fils : touche les deux pointes ensemble et note la valeur.",
     fo:"Ω = 100 × (1 + 0,0039083 × T − 0,0000005775 × T²), norme IEC 60751 (sous 0 °C, la norme ajoute un petit terme). De tête, jusqu’à 100 °C : (Ω − 100) ÷ 0,385."},
-  {k:"ti",n:"Transformateur de courant (TI)",d:"Courant du groupe ↔ courant au secondaire",
+  {k:"ti",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",d:"Courant du groupe ↔ courant au secondaire",
     av:"Ne débranche jamais le secondaire d’un TI quand le courant passe : tension dangereuse. Mesure avec une pince, sans ouvrir le circuit.",
     f:[["p","Primaire du TI (A)",{ex:"160"}],["s","Secondaire du TI (A)",{opt:["5","1"]}],["a","Courant affiché par l’automate (A)",{ex:"48"}],["m","Courant mesuré au secondaire (A)",{ex:"1,5"}]],
     r:v=>{const L=[];if(!v.p)return v.a!=null||v.m!=null||v.p===0?[["Remplis d’abord le primaire du TI (écrit sur son étiquette).","w"]]:L;
@@ -34,7 +34,7 @@ const CALC=[
       return L},
     aide:"Remplis un seul courant, ou les deux pour les comparer.",
     fo:"Courant au secondaire = courant du groupe × secondaire ÷ primaire. Exemple : 48 × 5 ÷ 160 = 1,5 A."},
-  {k:"ma",n:"Capteur 4-20 mA",d:"mA → pression, température, niveau…",
+  {k:"ma",n:"Capteur 4-20 mA",ti:"Contrôler un capteur 4-20 mA",d:"mA → pression, température, niveau…",
     f:[["lo","Valeur à 4 mA",{neg:1,def:"0"}],["hi","Valeur à 20 mA",{neg:1,ex:"10"}],["u","Unité",{opt:["bar","mbar","kPa","°C","%","mm"]}],["m","Courant mesuré (mA)",{ex:"12"}],["vv","Valeur vraie (manomètre, thermomètre…), facultatif",{neg:1}]],
     r:v=>{const L=[],u=" "+v.u,m=v.m;let x=null;
       const bon=v.lo!=null&&v.hi!=null&&v.lo!==v.hi,et=bon?v.hi-v.lo:0,n=Math.abs(et)<100?2:1;
@@ -54,9 +54,17 @@ const CCV={};let CCK=null;/* mesures tapées, par calcul ; calcul ouvert */
 const ccDef=k=>CALC.find(c=>c.k===k);
 const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt?o.opt[0]:o.def||""]));
 const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>same(f.id,id))};
-const openTst=()=>{openAf();S.af=false;S.tst=true;renderHome()};
+const openTst=v=>{openAf();S.af=false;S.tst=v||true;/* "w" = À écrire */renderHome()};
 /* contenu du dossier « Mesures » (appelé par renderList) */
-const ccList=()=>`<div class="dh"><button onclick="goUp('t')">‹ Accueil</button><h2>Mesures</h2></div>`+CALC.map(c=>`<div class="card" style="border-left-color:${ICOL.t}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`).join("");
+const ccList=()=>`<div class="dh"><button onclick="goUp('t')">‹ Accueil</button><h2>Mesures</h2></div>`+CALC.map(c=>`<div class="card" style="border-left-color:${ICOL.t}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`).join("")
+  +(ccTodo().length?`<div class="fgrid" style="margin-top:22px">${ftile("À écrire",plural(ccTodo().length,"procédure"),"openTst('w')",' id="cctodo"',icoSvg("f"))}</div>`:"");
+/* dossier « À écrire » (demandé par Gio 27/12, comme « À finir ») : un calcul y reste tant qu'aucune procédure ne lui est liée */
+const ccTodo=()=>CALC.filter(c=>!ccProc(c.k));
+const ccTodoH=()=>`<div class="dh"><button onclick="openTst()">‹ Mesures</button><h2>À écrire</h2></div>`+ccTodo().map(c=>`<div class="card" style="border-left-color:${ICOL.f}" onclick="ccWrite('${c.k}')"><h2>${esc(c.ti)}</h2><span class="mut">Toucher pour l’écrire</span></div>`).join("")
+  +'<p class="mut">Déjà écrite ? Ouvre la mesure et choisis ta procédure en bas.</p>';
+/* nouvelle procédure avec son titre, liée d'avance : le lien ne compte qu'une fois la fiche enregistrée (load oublie les liens vers une fiche absente) */
+async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const T=S.listes.tests=S.listes.tests||{};T[k]=f.id;
+  try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){toast("Échec de l’enregistrement.");return}E=f;edOpen()}
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
