@@ -179,3 +179,10 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .ccgo{display:block;width:100%;border:0;border-radius:0;background:none;padding:15px 18px;text-align:left;color:var(--ccv)}
 #ccmenu{z-index:38}#ccvoir{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;cursor:pointer}#calcb .ccl p{box-shadow:none;margin:0;padding:0 18px 16px;color:var(--mut)}
+/* Écran d'attente, d'appareil vide ou de lecture impossible (porte, dans donnees.js) : le reste de la page est caché */
+#porte{display:none}
+.ferme>header,.ferme>main,.ferme>.fab{display:none!important}
+.ferme>#porte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:75vh;padding:20px;text-align:center;color:var(--mut)}
+#porte p{margin:0;max-width:320px}
+#porte .att{animation:porte 0s 1.5s both}
+@keyframes porte{from{visibility:hidden}to{visibility:visible}}

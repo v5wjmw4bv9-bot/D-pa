@@ -98,7 +98,7 @@ async function sigSame(){try{const m=await DB.get("meta","saved");return !!(m&&m
 async function setDirty(v){if(v)CHGN++;if(v&&await sigSame())v=false;S.dirty=v;REV=uid();try{await DB.put("meta",{k:"dirty",v,r:REV})}catch(e){}saveMark()}
 /* Retour sur la page : si le classeur a été modifié dans un autre onglet, on relit tout. Sinon cet onglet garderait d'anciennes listes et écraserait les nouvelles. */
 async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
-  try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if($("#home").style.display!=="none")renderHome()}catch(e){}}
+  try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
 /* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
 function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&(S.fiches.length||phIds().length)))}
@@ -292,11 +292,24 @@ async function clSaveGo(){const files=CLS&&CLS.files;if(files&&files.length&&awa
   document.addEventListener("click",e=>{if(fired){fired=false;e.preventDefault();e.stopPropagation()}},true);
   document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;e.preventDefault();if(!fired)clSaveOpen(el.dataset.cl)});
 })();
+/* Écran affiché à la place du classeur (demandé par Gio 27/12). "" = classeur ouvert.
+   vide : aucune donnée sur l'appareil, seul « Importer » est proposé. panne / lent : stockage illisible ou qui ne répond pas, jamais confondu avec un appareil vide. */
+let PORTE="attente";
+const PORTES={vide:["Aucune donnée","Importer",()=>$("#imp").click()],
+  panne:["Les données de cet appareil n’ont pas pu être lues.","Réessayer",()=>location.reload()],
+  lent:["L’ouverture prend plus de temps que prévu.","Réessayer",()=>location.reload()]};
+function porte(e){PORTE=e;document.body.classList.toggle("ferme",!!e);const p=PORTES[e];if(!p)return;
+  const t=$("#portet"),b=$("#porteb");t.classList.remove("att");t.textContent=p[0];b.textContent=p[1];b.onclick=p[2];b.disabled=false;b.style.display=""}
+/* Appareil déjà utilisé : des fiches, des photos, un brouillon, ou au moins un changement enregistré un jour (toutes les fiches supprimées = toujours ouvert).
+   « saved » ne compte pas : il est écrit même à la première ouverture. Une erreur de lecture remonte : ce n'est pas un appareil vide. */
+async function dejaUtilise(){for(const s of ["fiches","fichiers"])if((await DB.keys(s)).length)return true;
+  return (await DB.keys("meta")).some(k=>["dirty","draft","listes"].includes(k))}
 /* « Importer » : remet une sauvegarde ZIP à la place du classeur actuel.
    Le fichier est vérifié et préparé d'abord (IMPQ) ; si le classeur n'est pas vide, on demande confirmation avant de remplacer. */
 let IMPQ=null;
 async function importFile(e){
   const f=e.target.files[0];e.target.value="";IMPQ=null;if(!f)return;
+  if(PORTE==="vide"){$("#portet").textContent="Import en cours…";$("#porteb").disabled=true}/* un gros ZIP prend du temps */
   try{
     const z=await unzip(f),
       /* ZIP refait à la main : tout peut être rangé dans un dossier */
@@ -311,6 +324,7 @@ async function importFile(e){
     $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`+(miss?` Attention : dans ce fichier, ${plural(miss,"photo")} ${miss>1?"absentes ou abîmées":"absente ou abîmée"}.`:"");
     openOv("impq");
   }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":"Fichier non reconnu.")}
+  finally{if(PORTE==="vide")porte("vide")}
 }
 function impNo(){IMPQ=null;closeOv("impq")}
 async function impGo(){
@@ -320,7 +334,7 @@ async function impGo(){
     await dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
       const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}}));
     for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
-    await load();await sigSave(clSig(S.fiches,S.listes));await setDirty(false);closeOv("menu");closeOv("restore");renderHome();toast("Classeur importé.");
+    await load();await sigSave(clSig(S.fiches,S.listes));await setDirty(false);closeOv("menu");closeOv("restore");porte("");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }
 function openMenu(){if(EXP&&!EXP.busy&&EXP.n!==CHGN)expEnd();/* fiches changées depuis : l'export est à refaire */openOv("menu")}
