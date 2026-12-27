@@ -1,6 +1,6 @@
 /* ---------- CAPTEURS : la liste des calculs du dossier « Mesures » (l'écran est dans calculs.js) ----------
    Valeurs propres à une marque (pression, jauge) : toujours tapées d'après la notice, jamais proposées ici.
-   Un calcul = { k (clé), n (nom), ti (titre proposé pour sa procédure), mo (autres mots pour la recherche), d (ce qu'il donne), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
+   Un calcul = { k (clé), do (son dossier), n (nom), ti (titre proposé pour sa procédure), mo (autres mots pour la recherche), d (ce qu'il donne), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
    champ = [clé, nom, réglages] : un = unité affichée à côté de la case ("u" = celle choisie dans le champ u), fac = facultatif, neg = valeur négative possible, opt = liste de choix, ex = exemple grisé
    genre d'une ligne : "g" = résultat en grand (|…| = la partie écrite en très grand), "w" = alerte, "" = texte simple */
 const ccR=(x,n)=>fr(+x.toFixed(n)||0);
@@ -49,15 +49,15 @@ const ccOhm=v=>{const a=v.r0,b=v.r1,ok=a!=null&&b!=null,bas=Math.min(a,b),haut=M
 const CCVS={"0-10 V":[0,10,null,11],"0-5 V":[0,5,null,5.5],"1-5 V":[1,5,.5,5.5],"0,5-4,5 V":[.5,4.5,.25,4.75]};
 const CCUN=["bar","mbar","kPa","°C","%","mm"];
 const CALC=[
-  {k:"pt100",n:"Sonde PT100",ti:"Contrôler une sonde PT100",mo:"température thermomètre résistance ohm ohmmètre bobinage",d:"Ω → °C",
+  {k:"pt100",do:"Sondes",n:"Sonde PT100",ti:"Contrôler une sonde PT100",mo:"température thermomètre résistance ohm ohmmètre bobinage",d:"Ω → °C",
     f:[["om","Valeur lue sur la sonde",{un:"Ω",ex:"107,8"}],["fil","Résistance des fils",{un:"Ω",fac:1,ex:"0,4"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],r:ccPt(1),
     aide:"Sonde débranchée, à l’ohmmètre. Pour les fils : touche les deux pointes ensemble et note la valeur.",
     fo:"Ω = 100 × (1 + 0,0039083 × T − 0,0000005775 × T²), norme IEC 60751 (sous 0 °C, la norme ajoute un petit terme). De tête, jusqu’à 100 °C : (Ω − 100) ÷ 0,385."},
-  {k:"pt1000",n:"Sonde PT1000",ti:"Contrôler une sonde PT1000",mo:"température thermomètre résistance ohm ohmmètre",d:"Ω → °C",
+  {k:"pt1000",do:"Sondes",n:"Sonde PT1000",ti:"Contrôler une sonde PT1000",mo:"température thermomètre résistance ohm ohmmètre",d:"Ω → °C",
     f:[["om","Valeur lue sur la sonde",{un:"Ω",ex:"1078"}],["fil","Résistance des fils",{un:"Ω",fac:1,ex:"0,4"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],r:ccPt(10),
     aide:"Sonde débranchée, à l’ohmmètre. Pour les fils : touche les deux pointes ensemble et note la valeur.",
     fo:"Comme une PT100, avec 10 fois plus d’ohms : Ω = 1000 × (1 + 0,0039083 × T − 0,0000005775 × T²), norme IEC 60751. De tête, jusqu’à 100 °C : (Ω − 1000) ÷ 3,85."},
-  {k:"ti",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",mo:"tc intensité ampère pince primaire secondaire automate calibre rapport étiquette",d:"Courant du groupe ↔ courant au secondaire",
+  {k:"ti",do:"Transformateurs",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",mo:"tc intensité ampère pince primaire secondaire automate calibre rapport étiquette",d:"Courant du groupe ↔ courant au secondaire",
     f:[["p","Primaire du TI",{un:"A",fac:1,ex:"160"}],["s","Secondaire du TI",{un:"A",opt:["5","1"]}],["a","Courant affiché par l’automate",{un:"A",ex:"48"}],["m","Courant mesuré au secondaire",{un:"A",ex:"1,5"}]],
     r:v=>{const L=[];if(v.p==null)return ccCal(v);if(!v.p)return [["Le primaire du TI ne peut pas être 0 : laisse la case vide si tu ne le connais pas.","w"]];
       const k=v.p/v.s,A=v.m!=null?v.m*k:null;
@@ -68,7 +68,7 @@ const CALC=[
       return L},
     aide:"Primaire connu : remplis un seul courant, ou les deux pour les comparer. Étiquette pas accessible : laisse le primaire vide et remplis les deux courants.",
     fo:"Courant au secondaire = courant du groupe × secondaire ÷ primaire. Exemple : 48 × 5 ÷ 160 = 1,5 A. Sans l’étiquette : primaire = courant de l’automate ÷ courant au secondaire × secondaire du TI. Exemple : 48 ÷ 1,5 × 5 = 160, donc un TI 160/5."},
-  {k:"tp",n:"Transformateur de tension (TP)",ti:"Contrôler un transformateur de tension (TP)",mo:"tt haute tension hta volt primaire secondaire rapport étiquette",d:"Tension du groupe ↔ tension au secondaire",
+  {k:"tp",do:"Transformateurs",n:"Transformateur de tension (TP)",ti:"Contrôler un transformateur de tension (TP)",mo:"tt haute tension hta volt primaire secondaire rapport étiquette",d:"Tension du groupe ↔ tension au secondaire",
     f:[["p","Primaire du TP",{un:"V",ex:"20000"}],["s","Secondaire du TP",{un:"V",def:"100"}],["a","Tension affichée par l’automate",{un:"V",ex:"20000"}],["m","Tension mesurée au secondaire",{un:"V",ex:"100"}]],
     r:v=>{const L=[];if(v.a==null&&v.m==null)return L;if(!v.p||!v.s)return [["Remplis le primaire et le secondaire du TP (écrits sur son étiquette).","w"]];
       const k=v.p/v.s,A=v.m!=null?v.m*k:null;
@@ -79,29 +79,29 @@ const CALC=[
       return L},
     aide:"Compare la même chose des deux côtés : entre deux phases, ou entre phase et neutre. Si l’étiquette écrit « /√3 » des deux côtés, ne le compte pas.",
     fo:"Tension au secondaire = tension du groupe × secondaire ÷ primaire. Exemple : 20 000 × 100 ÷ 20 000 = 100 V."},
-  {k:"ma",n:"Capteur 4-20 mA",ti:"Contrôler un capteur 4-20 mA",mo:"420 4/20 20 boucle courant milliampère bar pression huile",d:"mA → pression, température, niveau…",
+  {k:"ma",do:"Capteurs",n:"Capteur 4-20 mA",ti:"Contrôler un capteur 4-20 mA",mo:"420 4/20 20 boucle courant milliampère bar pression huile",d:"mA → pression, température, niveau…",
     f:[["lo","Valeur à 4 mA",{un:"u",neg:1,def:"0"}],["hi","Valeur à 20 mA",{un:"u",neg:1,ex:"10"}],["u","Unité",{opt:CCUN}],["m","Courant mesuré",{un:"mA",ex:"12"}],["vv","Valeur vraie (manomètre, thermomètre…)",{un:"u",fac:1,neg:1}]],
     r:v=>ccLin(v,4,20,"mA",m=>m<=3.6?"Courant trop bas : fil coupé, capteur mal alimenté ou en défaut.":m>=21?"Courant trop haut : court-circuit ou capteur en défaut.":"",ccEch(v)),
     aide:"Appareil en série dans la boucle, sur mA.",
     fo:"Valeur = valeur à 4 mA + (mA − 4) ÷ 16 × (valeur à 20 mA − valeur à 4 mA). Exemple 0-10 bar : 12 mA = 5 bar."},
-  {k:"volt",n:"Capteur en tension (V)",ti:"Contrôler un capteur en tension",mo:"volt 5 pression température niveau actif 3 fils",d:"0-10 V, 0,5-4,5 V… → pression, température, niveau…",
+  {k:"volt",do:"Capteurs",n:"Capteur en tension (V)",ti:"Contrôler un capteur en tension",mo:"volt 5 pression température niveau actif 3 fils",d:"0-10 V, 0,5-4,5 V… → pression, température, niveau…",
     f:[["sg","Signal du capteur",{opt:Object.keys(CCVS)}],["lo","Valeur au plus petit signal",{un:"u",neg:1,def:"0"}],["hi","Valeur au plus grand signal",{un:"u",neg:1,ex:"10"}],["u","Unité",{opt:CCUN}],["m","Tension mesurée",{un:"V",ex:"5"}],["vv","Valeur vraie (manomètre, thermomètre…)",{un:"u",fac:1,neg:1}]],
     r:v=>{const [a,b,mi,ma]=CCVS[v.sg],L=ccLin(v,a,b,"V",m=>mi!=null&&m<mi?"Tension trop basse : fil coupé, capteur pas alimenté ou en court-circuit.":m>ma?"Tension trop haute : masse coupée, court-circuit avec l’alimentation, ou mauvais type de signal.":"",ccEch(v));
       if(v.m===0&&mi==null)L.push(["0 V, c’est peut-être aussi un fil coupé ou un capteur pas alimenté : contrôle son alimentation.","w"]);
       return L},
     aide:"Capteur branché et alimenté, multimètre sur V continu entre le signal et la masse du capteur. En 0,5-4,5 V, contrôle aussi l’alimentation : elle doit être de 5 V.",
     fo:"Valeur = valeur mini + (V − V mini) ÷ (V maxi − V mini) × (valeur maxi − valeur mini). Exemple 0,5-4,5 V et 0-10 bar : 2,5 V = 5 bar."},
-  {k:"prr",n:"Capteur de pression résistif",ti:"Contrôler un capteur de pression résistif",mo:"huile ohm résistance bar manomètre sonde moteur",d:"Ω → bar (huile moteur…)",
+  {k:"prr",do:"Capteurs",n:"Capteur de pression résistif",ti:"Contrôler un capteur de pression résistif",mo:"huile ohm résistance bar manomètre sonde moteur",d:"Ω → bar (huile moteur…)",
     f:[["r0","Résistance à 0 bar",{un:"Ω"}],["r1","Résistance à la pression maxi",{un:"Ω"}],["hi","Pression maxi du capteur",{un:"bar"}],["m","Valeur lue sur le capteur",{un:"Ω"}],["vv","Pression au manomètre",{un:"bar",fac:1}]],
     r:v=>ccOhm({...v,lo:0,u:"bar"}),
     aide:"Capteur débranché, à l’ohmmètre. Chaque marque a ses valeurs : prends-les dans la notice du capteur.",
     fo:"Pression = (Ω lus − Ω à 0 bar) ÷ (Ω à la pression maxi − Ω à 0 bar) × pression maxi. Résultat approché : entre les deux bouts, certains capteurs ne vont pas tout droit."},
-  {k:"jauge",n:"Jauge de niveau (gasoil)",ti:"Contrôler une jauge de niveau",mo:"carburant fuel fioul réservoir cuve flotteur ohm résistance",d:"Ω → % du réservoir",
+  {k:"jauge",do:"Jauges",n:"Jauge de niveau (gasoil)",ti:"Contrôler une jauge de niveau",mo:"carburant fuel fioul réservoir cuve flotteur ohm résistance",d:"Ω → % du réservoir",
     f:[["r0","Résistance réservoir vide",{un:"Ω"}],["r1","Résistance réservoir plein",{un:"Ω"}],["m","Valeur lue sur la jauge",{un:"Ω"}],["vv","Niveau vrai",{un:"%",fac:1}]],
     r:v=>ccOhm({...v,lo:0,hi:100,u:"%"}),
     aide:"Jauge débranchée, à l’ohmmètre. Valeurs vide et plein : dans la notice, ou jauge sortie du réservoir, flotteur en bas puis en haut.",
     fo:"Niveau = (Ω lus − Ω vide) ÷ (Ω plein − Ω vide) × 100. C’est la hauteur du flotteur : dans une cuve ronde, ce n’est pas tout à fait le pourcentage de litres."},
-  {k:"vit",n:"Capteur de vitesse",ti:"Contrôler un capteur de vitesse",mo:"pick-up pickup magnétique volant moteur dents couronne hertz fréquence tr/min régime",d:"Hz ↔ tr/min (volant moteur)",
+  {k:"vit",do:"Capteurs",n:"Capteur de vitesse",ti:"Contrôler un capteur de vitesse",mo:"pick-up pickup magnétique volant moteur dents couronne hertz fréquence tr/min régime",d:"Hz ↔ tr/min (volant moteur)",
     f:[["z","Nombre de dents du volant",{un:"dents",fac:1}],["n","Vitesse du moteur",{un:"tr/min",ex:"1500"}],["m","Fréquence mesurée au capteur",{un:"Hz"}]],
     r:v=>{const L=[],{z,n,m}=v;
       if(z===0||(z!=null&&z%1))return [["Le nombre de dents doit être un nombre entier.","w"]];
