@@ -1,4 +1,4 @@
-/* ---------- TESTS : tuile « Tests » de l'accueil, petits calculs de contrôle (sonde PT100, TI, capteur 4-20 mA) ----------
+/* ---------- MESURES : tuile « Mesures » de l'accueil, petits calculs de contrôle (sonde PT100, TI, capteur 4-20 mA) ----------
    Le technicien tape ses mesures, le résultat s'affiche tout de suite. Les mesures ne sont pas enregistrées (gardées tant que la page est ouverte).
    Un calcul peut être lié à une fiche du classeur : S.listes.tests = { clé du calcul : id de la fiche } (compris dans l'export).
    Un calcul = { k (clé), n (nom), d (ce qu'il donne), av (danger, facultatif), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
@@ -55,8 +55,8 @@ const ccDef=k=>CALC.find(c=>c.k===k);
 const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt?o.opt[0]:o.def||""]));
 const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>same(f.id,id))};
 const openTst=()=>{openAf();S.af=false;S.tst=true;renderHome()};
-/* contenu du dossier « Tests » (appelé par renderList) */
-const ccList=()=>`<div class="dh"><button onclick="goUp('t')">‹ Accueil</button><h2>Tests</h2></div>`+CALC.map(c=>`<div class="card" style="border-left-color:${ICOL.t}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`).join("");
+/* contenu du dossier « Mesures » (appelé par renderList) */
+const ccList=()=>`<div class="dh"><button onclick="goUp('t')">‹ Accueil</button><h2>Mesures</h2></div>`+CALC.map(c=>`<div class="card" style="border-left-color:${ICOL.t}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`).join("");
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
@@ -68,8 +68,8 @@ function ccDraw(){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),
     +`<div class="g">${c.f.map(inp).join("")}</div><p class="mut">${esc(c.aide)}</p><div id="ccres" aria-live="polite"></div>
     <p class="mut"><b>Formule utilisée</b><br>${esc(c.fo)}</p>
     <div class="acts"><button onclick="ccClr()">Effacer</button></div>`
-    +(L.length||p?`<div class="fl" style="margin-top:16px"><span>Ma procédure pour ce test</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></div>${p?'<div class="acts"><button onclick="ccGo()">📘 Voir la procédure</button></div>':""}`
-      :'<p class="mut">Quand tu auras écrit ta procédure pour ce test, tu pourras la lier ici.</p>');
+    +(L.length||p?`<div class="fl" style="margin-top:16px"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></div>${p?'<div class="acts"><button onclick="ccGo()">📘 Voir la procédure</button></div>':""}`
+      :'<p class="mut">Quand tu auras écrit ta procédure pour cette mesure, tu pourras la lier ici.</p>');
   ccShow()}
 function ccShow(){const c=ccDef(CCK),V=CCV[CCK],v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&nb(V[k])==null?V[k]:nb(V[k])])),L=c.r(v);
   $("#ccres").innerHTML=L.length?L.map(([t,g])=>`<div class="cc${g}">${g==="w"?"⚠ ":""}${esc(t).replace(/ (?=[%°Ω:]|m?A\b)/g,"\u00a0")/* l’unité reste avec son chiffre */}</div>`).join(""):'<div class="mut">Le résultat s’affiche ici.</div>'}

@@ -6,7 +6,7 @@
    modeles.js   modèles de fiches, formulaires, exemples fictifs
    isolement.js contrôle d'isolement : seuils, calculs, conclusion, liste « À faire »
    annexe-isolement.js page 2 « Annexe technique » du contrôle d'isolement
-   calculs.js   dossier « Tests » : calculs de contrôle (PT100, TI, 4-20 mA)
+   calculs.js   dossier « Mesures » : calculs de contrôle (PT100, TI, 4-20 mA)
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client
