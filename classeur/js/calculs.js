@@ -82,13 +82,15 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
-function ccDraw(){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
+/* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « Changer » touché, on la remontre */
+function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
   const inp=([k,l,o={}])=>`<label class="ccf"><span>${esc(l)}${o.fac?"<small>facultatif</small>":""}</span><span class="ccn">${o.opt?`<select data-c="${k}" onchange="ccIn(this)">${o.opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}<input inputmode="decimal" autocomplete="off" data-c="${k}" value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)">`}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span></label>`;
   $("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
     +(c.av?`<div class="ccd"><b>DANGER</b> · ${esc(c.av)}</div>`:"")
     +`<div id="ccres" aria-live="polite"></div><div class="ccl">${c.f.map(inp).join("")}</div><p class="mut">${esc(c.aide)}</p>`
-    +(L.length||p?`<div class="ccl"><label class="ccf ccp"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></label>${p?'<button class="ccgo" onclick="ccGo()">Voir la procédure</button>':""}</div>`
+    +(p&&!ch?`<div class="ccl ccs"><button class="ccgo" onclick="ccGo()">Voir la procédure</button><button class="ccgo" onclick="ccDraw(true)" aria-label="Changer de procédure">Changer</button></div>`
+      :L.length||p?`<div class="ccl"><label class="ccf ccp"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></label></div>`
       :'<p class="mut">Quand tu auras écrit ta procédure pour cette mesure, tu pourras la lier ici.</p>')
     +`<details class="ccl"><summary>Formule utilisée</summary><p>${esc(c.fo)}</p></details>`;
   ccShow()}
