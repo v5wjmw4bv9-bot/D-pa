@@ -1257,16 +1257,22 @@ console.log("3. Ouverture sans Internet");
 // Appareil vide : seul « Importer » ; un appareil déjà utilisé s'ouvre toujours ; stockage en panne ≠ appareil vide
 {
   const nav = async (cx, init) => { const p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.route(/^https?:/, r => r.abort()); if (init) await p.addInitScript(init); await p.goto("file://" + page); await p.waitForTimeout(700); return p };
-  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => t.includes("Sauvegarde") && t.includes("Procédures") && !t.includes("Aucune donnée");
+  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "404 | Page introuvable", ouvert = t => t.includes("Sauvegarde") && t.includes("Procédures") && !t.includes("introuvable");
   const neuf = () => browser.newContext({ viewport: { width: 400, height: 800 } });
   const c1 = await neuf(), a = await nav(c1), r = {};
-  r.vide = await vu(a) === vide && await a.title() === "Classeur"; await a.reload(); await a.waitForTimeout(700); r.vide2 = await vu(a) === vide;
+  r.vide = await vu(a) === vide && await a.title() === "Page introuvable" && !await a.isVisible("#porteb"); await a.reload(); await a.waitForTimeout(700); r.vide2 = await vu(a) === vide;
   const zips = await a.evaluate(async () => { const f = modelOf("procedure"); f.id = "z1"; f.titre = "Ma fiche"; f.createdAt = f.updatedAt = 1; const e = x => new TextEncoder().encode(x), b = async L => [...new Uint8Array(await zip(L).arrayBuffer())];
     return { autre: await b([{ n: "photo.txt", d: e("rien") }]), ancien: await b([{ n: "Classeur/fiches.json", d: e(JSON.stringify({ fiches: [f] })) }]) } });
   const donne = async (p, buf) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.click("#porteb")]); await fc.setFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from(buf) }); await p.waitForTimeout(500) };
-  await donne(a, zips.autre); r.autreZip = (await vu(a)).startsWith(vide) && await a.isEnabled("#porteb");
+  const appui = async (p, ms) => { const q = await p.locator("#porten").boundingBox(); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down(); await p.waitForTimeout(ms); await p.mouse.up(); return p.isVisible("#porteb") };
+  r.appuiCourt = !await appui(a, 300); await a.waitForTimeout(1000); r.appuiCourt2 = !await a.isVisible("#porteb"); r.appuiLong = await appui(a, 1200);
+  /* au doigt, comme sur l'iPhone */
+  const ct = await browser.newContext({ viewport: { width: 400, height: 800 }, hasTouch: true, isMobile: true }), tp = await nav(ct), cd = await ct.newCDPSession(tp), bx = await tp.locator("#porten").boundingBox();
+  await cd.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: bx.x + bx.width / 2, y: bx.y + bx.height / 2 }] }); await tp.waitForTimeout(1200); await cd.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  r.doigt = await tp.isVisible("#porteb"); await ct.close();
+  await donne(a, zips.autre); r.autreZip = (await vu(a)).startsWith(vide + " | Importer") && await a.isEnabled("#porteb");
   await donne(a, [1, 2, 3]); r.pasUnZip = (await vu(a)).startsWith(vide);
-  const a2 = await nav(c1); await donne(a, zips.ancien); r.import = ouvert(await vu(a)) && await a.evaluate(() => S.fiches.length === 1);
+  const a2 = await nav(c1); await donne(a, zips.ancien); r.import = ouvert(await vu(a)) && await a.title() === "Classeur" && await a.evaluate(() => S.fiches.length === 1);
   await a2.evaluate(() => tabSync()); r.autreOnglet = ouvert(await vu(a2)); await a2.close();
   await a.reload(); await a.waitForTimeout(700); r.rouvert = ouvert(await vu(a));
   await a.evaluate(async () => { FM = { id: "z1" }; fmArm = true; await fmDel({}) }); await a.reload(); await a.waitForTimeout(700); r.toutSupprime = await a.evaluate(() => S.fiches.length === 0) && ouvert(await vu(a));
@@ -1275,8 +1281,8 @@ console.log("3. Ouverture sans Internet");
   const c = await nav(c2, () => { IDBFactory.prototype.open = () => { throw new Error("panne") } }); r.panne = /pas pu être lues\. \| Réessayer$/.test(await vu(c));
   const d = await nav(c2, () => { IDBObjectStore.prototype.getAllKeys = () => { throw new Error("panne") } }); r.panneLecture = /pas pu être lues\. \| Réessayer$/.test(await vu(d));
   const l = await nav(c2, () => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...x) { const q = {}; setTimeout(() => { const v = o.apply(this, x); v.onsuccess = () => { q.result = v.result; q.onsuccess() } }, 9500); return q } });
-  r.attente = !/Aucune|Importer|Sauvegarde/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
-  ok(Object.values(r).every(Boolean), "appareil vide : seulement « Importer » ; appareil déjà utilisé toujours ouvert (" + JSON.stringify(r) + ")");
+  r.attente = !/404|introuvable|Importer|Sauvegarde/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
+  ok(Object.values(r).every(Boolean), "appareil vide : page 404, « Importer » caché ; appareil déjà utilisé toujours ouvert (" + JSON.stringify(r) + ")");
   await c1.close(); await c2.close();
 }
 

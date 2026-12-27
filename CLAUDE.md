@@ -7,7 +7,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/css/style.css` : l'apparence (couleurs, tailles, mode sombre)
 - `classeur/js/outils.js` : petites fonctions communes
 - `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, sauvegarde
-  L'écran d'ouverture y est aussi (`porte`) : sur un appareil sans aucune donnée, seulement « Aucune donnée » et « Importer ». Un appareil déjà utilisé doit toujours s'ouvrir, et une erreur de stockage ne doit jamais passer pour un appareil vide. Garder le titre de la page neutre (« Classeur »)
+  L'écran d'ouverture y est aussi (`porte`) : sur un appareil sans aucune donnée, seulement une page « 404 » (« Importer » est caché, voir le commentaire de `porte`). Un appareil déjà utilisé doit toujours s'ouvrir, et une erreur de stockage ne doit jamais passer pour un appareil vide. Garder le titre de la page neutre (« Classeur »)
 - `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs
 - `classeur/js/isolement.js` : contrôle d'isolement feuille 2 (seuils constructeur, correction à 40 °C, point de rosée, assistant à l'écran)
 - `classeur/js/sondes.js` : sonde PT100 (Ω → °C) pour la température du bobinage du contrôle d'isolement
