@@ -1,5 +1,5 @@
 /* ---------- CAPTEURS : la liste des calculs du dossier « Mesures » (l'écran est dans calculs.js) ----------
-   Valeurs propres à une marque (CTN, pression, jauge) : toujours tapées d'après la notice, jamais proposées ici.
+   Valeurs propres à une marque (pression, jauge) : toujours tapées d'après la notice, jamais proposées ici.
    Un calcul = { k (clé), n (nom), ti (titre proposé pour sa procédure), mo (autres mots pour la recherche), d (ce qu'il donne), f:[champs], r (mesures → lignes [texte, genre]), fo (formule affichée) }
    champ = [clé, nom, réglages] : un = unité affichée à côté de la case ("u" = celle choisie dans le champ u), fac = facultatif, neg = valeur négative possible, opt = liste de choix, ex = exemple grisé
    genre d'une ligne : "g" = résultat en grand (|…| = la partie écrite en très grand), "w" = alerte, "" = texte simple */
@@ -28,12 +28,6 @@ const ccPt=K=>v=>{const L=[],fil=v.fil||0,ok=v.vt!=null&&v.vt>=CCPT[0]&&v.vt<=CC
   else if(v.vt!=null)L.push([`Température hors de la plage du calcul (${CCPT[0]} à ${CCPT[1]} °C).`,"w"]);
   if(ok&&t!=null)L.push([`Écart avec le thermomètre : ${ccSg(t-v.vt,1)} °C`,""]);
   return L};
-/* thermocouple K : mV à t °C (soudure froide à 0 °C), table NIST ITS-90 / IEC 60584 ; coefficients du degré 0 au plus grand */
-const TCKN=[0,.39450128025e-1,.23622373598e-4,-.32858906784e-6,-.49904828777e-8,-.67509059173e-10,-.57410327428e-12,-.31088872894e-14,-.10451609365e-16,-.19889266878e-19,-.16322697486e-22];
-const TCKP=[-.17600413686e-1,.38921204975e-1,.1855877032e-4,-.99457592874e-7,.31840945719e-9,-.56072844889e-12,.56075059059e-15,-.3202072e-18,.97151147152e-22,-.12104721275e-25];
-const TCK=[-50,1200];
-const tcMv=t=>(t<0?TCKN:TCKP).reduceRight((s,c)=>s*t+c,0)+(t<0?0:.1185976*Math.exp(-.1183432e-3*(t-126.9686)**2));
-const tcTemp=x=>{let[a,b]=TCK;if(x<tcMv(a)||x>tcMv(b))return null;while(b-a>.01){const m=(a+b)/2;if(tcMv(m)<x)a=m;else b=m}return (a+b)/2};
 /* capteur « en ligne droite » : le signal va de a (valeur v.lo) à b (valeur v.hi) ; un = unité du signal, def = défaut vu sur la mesure (texte ou rien), ech = phrase si l'échelle manque */
 const ccLin=(v,a,b,un,def,ech)=>{const L=[],u=" "+v.u,m=v.m,bas=Math.min(a,b),haut=Math.max(a,b);let x=null;
   const bon=v.lo!=null&&v.hi!=null&&v.lo!==v.hi&&a!=null&&b!=null&&a!==b,et=bon?v.hi-v.lo:0,n=Math.abs(et)<100?2:1,df=m!=null&&def(m);
@@ -51,18 +45,6 @@ const ccEch=v=>v.lo!=null&&v.lo===v.hi?"Les deux valeurs de l’échelle doivent
 const ccOhm=v=>{const a=v.r0,b=v.r1,ok=a!=null&&b!=null,bas=Math.min(a,b),haut=Math.max(a,b);
   return ccLin(v,a,b,"Ω",m=>!ok||a===b?"":m<bas*.5?"Résistance trop basse : court-circuit, ou ce n’est pas le bon capteur.":m>haut+(haut-bas)*.15?"Résistance trop haute : fil coupé, mauvais contact, ou ce n’est pas le bon capteur.":"",
     ok&&a===b?"Les deux résistances doivent être différentes.":"Remplis les valeurs du capteur (écrites dans sa notice).")};
-/* sonde CTN : loi bêta passant par deux points de la notice */
-const ccCtn=v=>{const L=[],K=273.15,{t1,r1,t2,r2,m}=v;if([t1,r1,t2,r2].some(x=>x==null))return m!=null||v.vt!=null?[["Remplis deux points de la notice : une température et sa résistance, deux fois.","w"]]:[];
-  if(!r1||!r2||t1<=-K||t2<=-K||(t1-t2)*(r1-r2)>=0)return [["Vérifie les deux points : sur une CTN, la résistance baisse quand la température monte.","w"]];
-  const B=Math.log(r1/r2)/(1/(t1+K)-1/(t2+K)),o=x=>ccR(x,x<100?1:0),hors=t=>t<Math.min(t1,t2)-.05||t>Math.max(t1,t2)+.05;let t=null;
-  if(m!=null){const y=m?1/(t1+K)+Math.log(m/r1)/B:Infinity;t=1/y-K;
-    if(!m||y<=0||t>200)L.push(["Résistance trop basse : sonde ou fils en court-circuit, ou ce n’est pas la bonne sonde.","w"]),t=null;
-    else if(t<-50)L.push(["Résistance trop haute : sonde coupée, mauvais contact, ou ce n’est pas la bonne sonde.","w"]),t=null;
-    else L.push([`|${ccR(t,1)} °C|`,"g"])}
-  if(v.vt!=null&&v.vt>-K)L.push([`À ${ccR(v.vt,1)} °C, tu dois lire environ ${o(r1*Math.exp(B*(1/(v.vt+K)-1/(t1+K))))} Ω.`,""]);
-  if(t!=null&&v.vt!=null)L.push([`Écart avec le thermomètre : ${ccSg(t-v.vt,1)} °C`,""]);
-  if((t!=null&&hors(t))||(v.vt!=null&&hors(v.vt)))L.push(["En dehors de tes deux points, le résultat est moins sûr : prends deux points qui encadrent la mesure.",""]);
-  return L};
 /* signaux des capteurs en tension : [mini, maxi, défaut en dessous de, défaut au-dessus de] en V */
 const CCVS={"0-10 V":[0,10,null,11],"0-5 V":[0,5,null,5.5],"1-5 V":[1,5,.5,5.5],"0,5-4,5 V":[.5,4.5,.25,4.75]};
 const CCUN=["bar","mbar","kPa","°C","%","mm"];
@@ -75,23 +57,6 @@ const CALC=[
     f:[["om","Valeur lue sur la sonde",{un:"Ω",ex:"1078"}],["fil","Résistance des fils",{un:"Ω",fac:1,ex:"0,4"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],r:ccPt(10),
     aide:"Sonde débranchée, à l’ohmmètre. Pour les fils : touche les deux pointes ensemble et note la valeur.",
     fo:"Comme une PT100, avec 10 fois plus d’ohms : Ω = 1000 × (1 + 0,0039083 × T − 0,0000005775 × T²), norme IEC 60751. De tête, jusqu’à 100 °C : (Ω − 1000) ÷ 3,85."},
-  {k:"tc",n:"Thermocouple K",ti:"Contrôler un thermocouple K",mo:"température échappement gaz millivolt mv sonde",d:"mV → °C (échappement)",
-    f:[["m","Tension mesurée",{un:"mV",neg:1,ex:"15,6"}],["ta","Température aux bornes, là où tu mesures",{un:"°C",neg:1,ex:"20"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],
-    r:v=>{const L=[],dans=t=>t>=TCK[0]&&t<=TCK[1];if(v.ta==null)return v.m!=null||v.vt!=null?[["Remplis la température aux bornes : le thermocouple mesure la différence avec elle.","w"]]:[];
-      if(!dans(v.ta)||(v.vt!=null&&!dans(v.vt)))return [[`Température hors de la plage du calcul (${TCK[0]} à ${ccR(TCK[1],0)} °C).`,"w"]];
-      const t=v.m!=null?tcTemp(v.m+tcMv(v.ta)):null;
-      if(t!=null)L.push([`|${ccR(t,0)} °C|`,"g"]);
-      else if(v.m!=null)L.push([v.m<0?"Tension négative trop forte : fils inversés, ou ce n’est pas un thermocouple K.":"Tension trop haute : ce n’est pas un thermocouple K, ou la mesure n’est pas en mV.","w"]);
-      if(v.vt!=null)L.push([`À ${ccR(v.vt,0)} °C, tu dois mesurer ${ccR(tcMv(v.vt)-tcMv(v.ta),2)} mV.`,""]);
-      if(t!=null&&v.vt!=null)L.push([`Écart avec le thermomètre : ${ccSg(t-v.vt,0)} °C`,""]);
-      if(t!=null&&v.m<-.05)L.push(["Tension négative : la sonde est plus froide que les bornes, ou les fils sont inversés.",""]);
-      return L},
-    aide:"Sonde débranchée, multimètre sur mV continu. Environ 0 mV moteur froid, c’est normal. Sonde coupée : à l’ohmmètre, le circuit est ouvert.",
-    fo:"mV de la sonde = mV mesurés + mV de la température aux bornes, puis table officielle du type K (IEC 60584). De tête : environ 0,041 mV par °C d’écart avec les bornes."},
-  {k:"ctn",n:"Sonde de température CTN",ti:"Contrôler une sonde de température CTN",mo:"ntc thermistance résistance ohm eau huile moteur liquide refroidissement",d:"Ω → °C (eau, huile moteur…)",
-    f:[["t1","Point 1 de la notice : température",{un:"°C",neg:1}],["r1","Point 1 : résistance",{un:"Ω"}],["t2","Point 2 de la notice : température",{un:"°C",neg:1}],["r2","Point 2 : résistance",{un:"Ω"}],["m","Valeur lue sur la sonde",{un:"Ω"}],["vt","Température au thermomètre",{un:"°C",fac:1,neg:1}]],r:ccCtn,
-    aide:"Sonde débranchée, à l’ohmmètre. Chaque marque a ses valeurs : prends deux points dans la notice de la sonde, un plus froid et un plus chaud que ta mesure. 1 kΩ = 1000 Ω.",
-    fo:"1 ÷ T = 1 ÷ T1 + ln(Ω ÷ Ω1) ÷ B, avec les températures en kelvins (°C + 273,15) et B calculé avec tes deux points. Résultat approché entre les deux points."},
   {k:"ti",n:"Transformateur de courant (TI)",ti:"Contrôler un transformateur de courant (TI)",mo:"tc intensité ampère pince primaire secondaire automate calibre rapport étiquette",d:"Courant du groupe ↔ courant au secondaire",
     f:[["p","Primaire du TI",{un:"A",fac:1,ex:"160"}],["s","Secondaire du TI",{un:"A",opt:["5","1"]}],["a","Courant affiché par l’automate",{un:"A",ex:"48"}],["m","Courant mesuré au secondaire",{un:"A",ex:"1,5"}]],
     r:v=>{const L=[];if(v.p==null)return ccCal(v);if(!v.p)return [["Le primaire du TI ne peut pas être 0 : laisse la case vide si tu ne le connais pas.","w"]];
@@ -136,15 +101,6 @@ const CALC=[
     r:v=>ccOhm({...v,lo:0,hi:100,u:"%"}),
     aide:"Jauge débranchée, à l’ohmmètre. Valeurs vide et plein : dans la notice, ou jauge sortie du réservoir, flotteur en bas puis en haut.",
     fo:"Niveau = (Ω lus − Ω vide) ÷ (Ω plein − Ω vide) × 100. C’est la hauteur du flotteur : dans une cuve ronde, ce n’est pas tout à fait le pourcentage de litres."},
-  {k:"cont",n:"Contact (pression, température, niveau)",ti:"Contrôler un capteur à contact",mo:"pressostat manocontact thermostat thermocontact flotteur tout ou rien tor no nf nc sonnette continuité",d:"Contact ouvert ou fermé : bon ou pas bon",
-    f:[["ty","Type de contact",{opt:["NO","NF"]}],["et","État du capteur",{opt:["Au repos","Actionné"]}],["m","Contact mesuré",{opt:["À choisir","Fermé (bip)","Ouvert"]}]],
-    r:v=>{const at=(v.ty==="NF")===(v.et==="Au repos")?"Fermé":"Ouvert",L=[];
-      if(v.m==="À choisir")return [[`Tu dois trouver |${at}|`,"g"]];
-      if(v.m.startsWith(at))L.push(["|Bon|","g"],[`${at} : c’est normal pour un ${v.ty} ${v.et.toLowerCase()}.`,""]);
-      else L.push([`Pas bon : un ${v.ty} ${v.et.toLowerCase()} doit être ${at.toLowerCase()}. Vérifie d’abord le type et l’état du capteur.`,"w"]);
-      return L},
-    aide:"Capteur débranché, multimètre sur le bip. Au repos = sans pression, froid ou flotteur en bas. Fais toujours les deux états : un contact collé est bon dans un état et pas dans l’autre.",
-    fo:"NO = normalement ouvert : ouvert au repos, fermé quand il est actionné. NF (ou NC) = normalement fermé : le contraire."},
   {k:"vit",n:"Capteur de vitesse",ti:"Contrôler un capteur de vitesse",mo:"pick-up pickup magnétique volant moteur dents couronne hertz fréquence tr/min régime",d:"Hz ↔ tr/min (volant moteur)",
     f:[["z","Nombre de dents du volant",{un:"dents",fac:1}],["n","Vitesse du moteur",{un:"tr/min",ex:"1500"}],["m","Fréquence mesurée au capteur",{un:"Hz"}]],
     r:v=>{const L=[],{z,n,m}=v;
