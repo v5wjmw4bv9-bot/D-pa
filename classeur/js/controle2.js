@@ -21,7 +21,7 @@ const ISOFAIT={cab:()=>"Câbles de puissance réparés ou remplacés.",cabm:()=>
 const isoFaits=L=>(L||[]).filter(a=>String(a.t||"").trim()&&(!a.k||ISOFAIT[a.k])).map(a=>({t:a.k&&!a.m?ISOFAIT[a.k](a.t):a.t,on:""})).filter(a=>a.t);
 /* nouvelle feuille : client et alternateur repris ; mesures, conditions, conclusion, date et signatures vides */
 function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd();pdfClose();S.cur=P.id;
-  const f=JSON.parse(JSON.stringify(P)),n=isoNum(P)+1;f.id=uid();f.createdAt=Date.now();["updatedAt","afinir","res"].forEach(k=>delete f[k]);
+  const f=JSON.parse(JSON.stringify(P)),n=isoNum(P)+1;f.id=uid();f.createdAt=Date.now();["updatedAt","afinir","afauto","res"].forEach(k=>delete f[k]);
   f.titre=String(P.titre||"").replace(/ – \d+e contrôle$/,"")+" – "+isoOrdN(n);f.sections=f.sections.filter(s=>s.form!=="isotrav");
   f.sections.forEach(s=>{s.id=uid();for(const x of secFiles(s))delete x.src;const D=s.data||{};
     if(s.form==="isoident")delete D.hm;
