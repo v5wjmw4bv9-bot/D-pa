@@ -151,12 +151,12 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
    Les trois grands dossiers de l'accueil (Clients, Procédures, Procédures de dépannage) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
-const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","f"]);/* t = « Tests » (calculs, voir calculs.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
+const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","f"]);/* t = « Mesures » (calculs, voir calculs.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
 /* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
 const inSub=(f,k)=>!!f.dossier&&S.listes.dossier.includes(f.dossier)&&isIn(par("d:"+f.dossier),k);
-const keyName=k=>k==="t"?"Tests":k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
+const keyName=k=>k==="t"?"Mesures":k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
 const openKey=k=>{if(k==="f")openAf();else if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAuto(AUTO.findIndex(a=>"a:"+a[0]===k));else openPdN(k.slice(2))};
 const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
 const goUp=k=>{S.ph=null;S.af=false;S.tst=false;const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
@@ -177,7 +177,7 @@ const ICO={
   "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
 /* À finir : crayon */
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
-/* Tests : multimètre (écran, bouton rond, deux bornes) */
+/* Mesures : multimètre (écran, bouton rond, deux bornes) */
 ICO.t='<rect x="27" y="17" width="46" height="66" rx="8" fill="#fff"/><rect x="34" y="25" width="32" height="14" rx="3" fill="#3a4bb0"/><circle cx="50" cy="56" r="10.5" fill="none" stroke="#3a4bb0" stroke-width="3.5"/><path d="M50 56l5-6" stroke="#3a4bb0" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="75" r="2.8" fill="#3a4bb0"/><circle cx="60" cy="75" r="2.8" fill="#3a4bb0"/>';
 /* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
 const topKey=()=>{if(S.tst)return "t";if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
@@ -189,7 +189,7 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
   AUTO.forEach((a,i)=>{const k="a:"+a[0],n=base.filter(f=>autoOf(f)===a&&!inSub(f,k)).length;FD.push([k,tile(k,a[2],cnt(n,k),`openAuto(${i})`)])});
   S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,v,cnt(n,k),`openPd(${i})`)])});
-  FD.push(["t",tile("t","Tests",plural(CALC.length,"calcul"),"openTst()")]);
+  FD.push(["t",tile("t","Mesures",plural(CALC.length,"calcul"),"openTst()")]);
   const nf=S.fiches.filter(f=>f.afinir).length;if(nf)FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* seulement s'il y a des fiches à finir */
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
@@ -279,7 +279,7 @@ function renderList(){
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.tst){el.innerHTML=ccList();return}
+  if(S.tst==="w"&&!ccTodo().length)S.tst=true;if(S.tst){el.innerHTML=S.tst==="w"?ccTodoH():ccList();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
