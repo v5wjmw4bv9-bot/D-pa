@@ -9,7 +9,7 @@ const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>sa
 const openTst=(v,k)=>{openAf();S.af=false;S.tst=v||true;S.tk=k||"t";renderHome()};
 const ccSet=()=>S.tk==="k"?GEC:CALC,ccNom=()=>S.tk==="k"?"Calculs":"Mesures",ccMot=()=>S.tk==="k"?"calcul":"mesure";
 /* contenu de « Mesures » ou « Calculs » (appelé par renderList) : « À écrire » en haut (Mesures seulement), puis les dossiers de calculs (demandés par Gio 27/12) ; pendant une recherche, seulement les calculs trouvés (nom, autres mots, titre de la procédure liée) */
-const ccFind=W=>ccSet().filter(c=>{const p=ccProc(c.k),t=" "+norm([c.n,c.ti,c.d,c.mo,c.do,p?p.titre:""].join(" ")).replace(/[(’']/g," ");return W.every(w=>t.includes(" "+w))/* début de mot : « pt » ne trouve pas « capteur » */});
+const ccFind=W=>ccSet().filter(c=>{const p=ccProc(c.k),t=" "+norm([c.n,c.ti,c.d,c.mo,p?p.titre:""].join(" ")).replace(/[(’']/g," ");return W.every(w=>t.includes(" "+w))/* début de mot : « pt » ne trouve pas « capteur » */});
 const ccCard=c=>`<div class="card" style="border-left-color:${ICOL[S.tk]}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`;
 /* dossiers = le « do » de chaque calcul, dans l'ordre de la liste */
 const ccDoss=()=>[...new Set(ccSet().map(c=>c.do))];
