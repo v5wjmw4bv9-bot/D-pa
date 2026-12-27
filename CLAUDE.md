@@ -15,6 +15,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/capteurs.js` : liste des capteurs du dossier « Mesures » et leurs calculs (sondes, TI, TP, 4-20 mA, tension, pression, jauge, vitesse). Un nouveau capteur s'ajoute ici
 - `classeur/js/calculs.js` : dossier « Mesures » de l'accueil (l'écran d'un calcul, procédure liée à chaque calcul, dossier « À écrire »)
 - `classeur/js/accueil.js` : liste, recherche, dossiers, affichage d'une fiche
+- `classeur/js/experience.js` : retours d'expérience (fiche « Expérience » à cinq questions, « Déjà vécu » sous une fiche liée)
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)

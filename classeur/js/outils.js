@@ -9,6 +9,7 @@
    capteurs.js  liste des capteurs du dossier « Mesures » et leurs calculs
    calculs.js   dossier « Mesures » : l'écran des calculs, procédures liées
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
+   experience.js retours d'expérience (« Expérience », « Déjà vécu »)
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client
    photos.js    dossiers photos du client (photos allégées)
@@ -19,6 +20,7 @@
    fiche = {id, titre, categorie, sections:[…], createdAt, updatedAt}
    section = {id, type:"texte|etapes|photos|docs|form|paliers", titre, texte, items:[{t, files, proc (id de la fiche procédure liée), wl/wt (avertissement), m + mp/ma/mc/mv/mr/mo (mesure), b + sok/snok (si OK / si NOK), c + ck/cv (contrôle « pas à pas » : comment contrôler / ce qui est bon)}], pap (étapes « pas à pas »), files:[…],
    form (clé du formulaire), data:{champ:valeur}, rows:[{palier}]}
+   retour d'expérience : exp:1, proc (id de la fiche Dépannage ou Procédure liée)
    fiche « À finir » : res:[{fid (photo d'origine), rid (miniature)}] = photos à placer
    photo = {fid (original), rid (image affichée), shapes (annotations)}
    Les images et documents sont rangés à part (magasin « fichiers »).
