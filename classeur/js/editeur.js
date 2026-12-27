@@ -170,7 +170,7 @@ function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${
   $("#ppbody").style.setProperty("--fd",PP.cat?ICOL["a:"+PP.cat]:"");$("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})">${BACKSVG}</button>`:""}<h2>${esc(t)}</h2></div>`
     +`<input id="ppq" type="search" value="${esc(PP.q)}" oninput="ppQ(this.value)" placeholder="${!a?"Rechercher dans toutes les procédures…":a[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}" spellcheck="false" autocomplete="off"><div id="ppres"></div>`;ppRes()}
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
-  return `<label>Titre *</label><input class="big" data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
+  return `<label>Titre *</label><input class="big" data-k="titre" value="${E.titre===NOTI?"":esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.categorie==="Dépannage"&&String(E.defaut||"").trim()/* case retirée (Gio met le défaut dans le titre) : seulement les anciennes fiches qui en ont un */?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
   ${eqsHtml()}
   ${s.items.map((it,j)=>`<div class="sst" data-mv="${j}"><div class="row"><b class="grow">Étape ${j+1}</b>${mvBtns(i,j,null,s.items.length)}${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
@@ -238,7 +238,7 @@ function edHtml(){
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
   $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
-  <label>Titre *</label><input data-k="titre" value="${esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
+  <label>Titre *</label><input data-k="titre" value="${E.titre===NOTI?"":esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.noEquip?"":eqsHtml()}
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
   ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
@@ -270,7 +270,7 @@ const PICSVG='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" wi
 const afHtml=()=>`<div class="afr"><label class="afc"><input type="checkbox"${E.afinir?" checked":""} onchange="afSet(this.checked)"> À finir</label>${E.afinir?`<button class="cam" aria-label="Mettre des photos de côté" onclick="rsAdd()">${CAMSVG}</button>${resOf(E).length?`<button class="cam" aria-label="Voir les photos à placer" onclick="rsOpen()">${PICSVG}<span>${resOf(E).length}</span></button>`:""}`:""}</div>`;
 function afSet(v){const n=resOf(E).length;
   if(!v&&n)toast(`Il reste ${plural(n,"photo")} à placer : mets-les dans les étapes ou retire-les.`);/* la case reste cochée */
-  else if(v)E.afinir=1;else delete E.afinir;
+  else{delete E.afauto;delete E.afok;if(v)E.afinir=1;else{delete E.afinir;if(autoOf(E))E.afok=1}}
   saveDraft();edHtml()}
 /* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature, et si elle est entourée : shapes, lg, w}].
    « Ajouter une photo » propose d'abord ces photos ; une photo placée est allégée à la qualité choisie et quitte la réserve. */
@@ -390,17 +390,17 @@ async function addPhotos(T,files,from){
 async function edSave(){
   if(ADDN){toast("Un instant : photos en cours d’ajout…");await addEnd();if(!edOn)return}
   isoFlush();
-  if(!E.titre.trim()){toast("Indique un titre.");return}
-  E.titre=E.titre.trim();if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
+  E.titre=E.titre.trim()||NOTI;const auto0=E.afauto;afAuto(E);
+  if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
-  const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,...r}=f;return JSON.stringify(r)},chg=sig(old)!==sig(E);
+  const old=await DB.get("fiches",E.id).catch(()=>null),sig=f=>{if(!f)return "";const{updatedAt,createdAt,afauto,...r}=f;if(afauto)delete r.afinir;return JSON.stringify(r)},chg=sig(old)!==sig(E);
   /* modifiée entre-temps dans un autre onglet : l'autre version est gardée à côté, rien n'est écrasé */
   const two=chg&&old&&(old.updatedAt||0)>(E.updatedAt||0);if(two)try{await DB.put("fiches",{...old,id:uid(),titre:old.titre+" (autre version)"})}catch(e){toast("Échec de l’enregistrement : "+((e&&e.name)||"erreur"));return}
   if(chg||!old){E.updatedAt=Date.now()}E.createdAt=E.createdAt||E.updatedAt||Date.now();
   try{await DB.put("fiches",E);await dropDraft();await load();if(chg)await setDirty(true);closeOv("ed");
     /* photos supprimées de la réserve, ou fiche finie : les originaux, lourds, sont effacés tout de suite */
     if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=usedIds(S.fiches);for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
-    S.cur=E.id;toast(two?"Fiche enregistrée. Elle avait aussi été modifiée dans un autre onglet : cette version est gardée sous « (autre version) ».":"Fiche enregistrée.");
+    S.cur=E.id;toast(two?"Fiche enregistrée. Elle avait aussi été modifiée dans un autre onglet : cette version est gardée sous « (autre version) ».":E.afauto?"Fiche enregistrée dans « À finir » : il manque "+afManque(E).join(" et ")+".":auto0&&!E.afinir?"Fiche enregistrée et rangée. Elle n’est plus dans « À finir ».":"Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
     await openFiche(E.id)}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}

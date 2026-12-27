@@ -377,6 +377,26 @@ const afc = await pg.evaluate(async () => { E = modelOf("essai"); edHtml(); cons
   await DB.del("fiches", f.id); await load(); openAuto(null); return { box, inAf, notCl } });
 ok(Object.values(afc).every(Boolean), "fiche client « À finir » rangée sous le nom du client dans « À finir » (" + JSON.stringify(afc) + ")");
 
+// Fiche sans client ni dossier : « À finir » se coche toute seule au retour + Enregistrer, et se décoche dès que la fiche peut se ranger
+const afa = await pg.evaluate(async () => { const r = {}, get = id => S.fiches.find(f => f.id === id), home = () => { S.back = []; closeSheet(); openAuto(null); return document.querySelector("#list").textContent };
+  const put = async (g, n) => { E = JSON.parse(JSON.stringify(g)); edOpen(); n(E); edBack(); r.ask = document.getElementById("edq").classList.contains("on"); closeOv("edq"); await edSave(); closeOv("pv") };
+  const g = modelOf("iso2"), id = g.id, ident = f => f.sections.find(s => s.form === "isoident").data; await put(g, e => { ident(e).repere = "GE auto" });
+  r.auto = get(id).afinir === 1 && get(id).afauto === 1; r.home = !home().includes("Autres fiches"); openAf(); r.inAf = document.querySelector("#list").textContent.includes("GE auto");
+  await put(get(id), e => { ident(e).client = "Client Auto" }); r.range = !get(id).afinir && !get(id).afauto; home(); openClient("client auto"); r.client = document.querySelector("#list").textContent.includes("GE auto");
+  /* cochée par Gio : reste cochée même avec un client */
+  await put(get(id), () => afSet(true)); await put(get(id), e => { ident(e).repere = "GE main" }); r.main = get(id).afinir === 1 && !get(id).afauto;
+  /* ancienne fiche déjà en bas de l'accueil : rangée à l'ouverture du classeur ; dossier supprimé : pareil */
+  const o = await DB.get("fiches", id); delete o.afinir; delete ident(o).client; await DB.put("fiches", o); await load(); r.old = get(id).afauto === 1 && !home().includes("Autres fiches");
+  await put(get(id), e => { S.listes.dossier.push("Dos auto"); e.dossier = "Dos auto" }); r.dos = !get(id).afinir;
+  const i = S.listes.dossier.indexOf("Dos auto"), b = document.createElement("button"); await dirDel(i, b); await dirDel(i, b); r.dosDel = get(id).afauto === 1 && !home().includes("Autres fiches");
+  /* procédure : il manque le titre ou l'équipement ; décochée exprès par Gio = respecté */
+  const p = modelOf("procedure"), P = () => get(p.id); await put(p, e => { e.sections[0].items[0].t = "a" }); r.titre = P().titre === "Sans titre" && P().afauto === 1 && document.getElementById("toast").textContent.includes("le titre et l’équipement");
+  E = JSON.parse(JSON.stringify(P())); edOpen(); r.vide = document.querySelector('#edbody [data-k="titre"]').value === ""; await dropDraft(); closeOv("ed");
+  await put(P(), e => { e.titre = "Proc auto" }); r.eq = P().afauto === 1; await put(P(), e => { e.automate = "APM 7" }); r.eqOk = !P().afinir;
+  await put(P(), e => { e.automate = "" }); r.eq2 = P().afauto === 1; await put(P(), () => afSet(false)); await put(P(), e => { e.titre = "Proc auto 2" }); r.force = !P().afinir;
+  await DB.del("fiches", id); await DB.del("fiches", p.id); await load(); await setDirty(false); home(); return r });
+ok(Object.values(afa).every(Boolean), "fiche sans client ni dossier : « À finir » cochée toute seule, décochée une fois rangeable (" + JSON.stringify(afa) + ")");
+
 // Photos à placer : réserve d'une fiche « À finir » (originaux intacts, placées à une étape, case bloquée tant qu'il en reste)
 const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(await DB.get("fichiers", id)), tick = () => document.querySelector("#edbody .afc input");
   const c = document.createElement("canvas"); c.width = 3200; c.height = 2400; c.getContext("2d").fillRect(0, 0, 900, 900); const b = await new Promise(k => c.toBlob(k, "image/jpeg", .95));
@@ -665,9 +685,9 @@ const xr = await pg.evaluate(async () => {
   await imp(z); const re = S.fiches.length + "," + phIds().length + "," + !!(await DB.get("fichiers", "ph1")); window.dl = d0;
   await imp(keep); return { a, stable: a.join() === b.join(), re, remis: avant === S.fiches.map(f => JSON.stringify(f)).sort().join() };
 });
-const xw = ["Autres fiches/divers.pdf", "Clients/Client photo/Photos/Armoire/photo 1.jpg", "Clients/Hôpital A-B/rapport bis.pdf", "Clients/Hôpital A-B/rapport.pdf",
+const xw = ["Clients/Client photo/Photos/Armoire/photo 1.jpg", "Clients/Hôpital A-B/rapport bis.pdf", "Clients/Hôpital A-B/rapport.pdf",
   "Dépannage/Régulateur de tension/D550/panne (2).pdf", "Dépannage/Régulateur de tension/D550/panne.pdf", "Procédures/Automate/APM 202/deux automates.pdf", "Procédures/Automate/APM 802/deux automates.pdf",
-  "Procédures/Automate/pour tous.pdf", "Procédures/Dessus/Sous/rangée.pdf", "Procédures/Moteur/Mitsubishi/S12R/vidange.pdf", "Procédures/sans rien.pdf", "À finir/Client - Hôpital A-B/rapport ter.pdf", "À finir/Procédures/brouillon.pdf"].sort();
+  "Procédures/Automate/pour tous.pdf", "Procédures/Dessus/Sous/rangée.pdf", "Procédures/Moteur/Mitsubishi/S12R/vidange.pdf", "Procédures/sans rien.pdf", "À finir/Autres fiches/divers.pdf", "À finir/Client - Hôpital A-B/rapport ter.pdf", "À finir/Procédures/brouillon.pdf"].sort();
 ok(xr.a.join() === xw.join(), "export : PDF rangés dans les mêmes dossiers que le site" + (xr.a.join() === xw.join() ? "" : "\n" + xr.a.join("\n")));
 ok(xr.stable, "export : mêmes noms de dossiers et de fichiers d'un export à l'autre");
 ok(xr.re === "12,1,true" && xr.remis, "export : le ZIP rangé se réimporte (fiches et photos) (" + xr.re + ")");

@@ -18,7 +18,7 @@ function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{i
 /* Fiche complétée : les cases manquantes (rubriques, étapes, photos…) sont ajoutées vides.
    Une fiche importée incomplète ne peut ainsi jamais bloquer le classeur. Renvoie null si ce n'est pas une fiche. */
 const arr=v=>Array.isArray(v)?v:[];
-function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return null;f.id=String(f.id);if(typeof f.titre!=="string")f.titre=String(f.titre||"Sans titre");
+function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return null;f.id=String(f.id);if(typeof f.titre!=="string")f.titre=String(f.titre||NOTI);
   f.sections=arr(f.sections).filter(s=>s&&typeof s==="object");
   f.sections.forEach(s=>{if(!s.id)s.id=uid();if(!TYPES[s.type])s.type="texte";if(s.titre==null)s.titre="";if(!s.data||typeof s.data!=="object")s.data={};
     s.rows=arr(s.rows).filter(r=>r&&typeof r==="object");s.files=arr(s.files).filter(x=>x&&x.fid);
@@ -30,6 +30,15 @@ function fixFiche(f){if(!f||typeof f!=="object"||f.id==null||f.id==="")return nu
 const resOf=f=>arr(f&&f.res),resIds=f=>resOf(f).flatMap(x=>[x.fid,x.rid]);
 /* photos d'une fiche placées depuis la réserve : src = {fid: photo d'origine, w: largeur de la photo placée}, gardé tant que la fiche est « À finir » */
 const srcPh=f=>f.sections.flatMap(secFiles).filter(x=>x&&x.src),srcIds=f=>srcPh(f).map(x=>x.src.fid);
+/* Information importante qui manque pour ranger la fiche (Gio 27/12) : la case « À finir » se coche toute seule (afauto = cochée par le classeur) à l'enregistrement,
+   et se décoche dès que l'information est là. Une case cochée par Gio n'est jamais décochée. afok = procédure ou dépannage sans équipement, décochée exprès par Gio : on n'insiste pas. */
+const NOTI="Sans titre";
+const sansPlace=f=>!clientOf(f)&&!f.dossier&&!autoOf(f);/* ni client, ni dossier, ni Procédure, ni Dépannage : resterait en bas de l'accueil */
+const afManque=f=>[f.titre===NOTI&&"le titre",sansPlace(f)&&"le client ou le dossier",autoOf(f)&&!f.dossier&&!f.afok&&!EQUIP.some(([k])=>eqVals(f,k).length)&&"l’équipement"].filter(Boolean);
+/* old : à l'ouverture du classeur, seules les fiches restées en bas de l'accueil sont déplacées */
+function afAuto(f,old){const M=afManque(f);
+  if(M.length){if(!f.afinir&&(!old||sansPlace(f)))f.afinir=f.afauto=1}
+  else if(f.afauto){delete f.afauto;if(!resOf(f).length)delete f.afinir}}
 async function load(){
   S.fiches=(await DB.all("fiches")).map(fixFiche).filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
@@ -48,6 +57,7 @@ async function load(){
   /* références connues par marque : celles de la liste gardée + celles des fiches */
   S.listes.refs={};EQUIP.forEach(([k])=>{const R=(L.refs||{})[k];if(R&&typeof R==="object")Object.keys(R).forEach(m=>arr(R[m]).forEach(r=>refAdd(k,m,String(r))));
     S.fiches.forEach(f=>{const r=refOf(f,k);if(r)refAdd(k,eqVals(f,k)[0],r)})});
+  S.fiches.forEach(f=>afAuto(f,true));
 }
 /* Équipements d'une fiche (ligne sous le titre) : clé, libellé. Génératrice et Régulateur ajoutés le 18/12/2026 (absents des anciennes fiches = vides). */
 const EQUIP=[["automate","Automate"],["generatrice","Génératrice"],["moteur","Moteur"],["regulateur","Régulateur"]];

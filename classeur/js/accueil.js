@@ -257,7 +257,7 @@ let dArm=-1;
 async function dirDel(i,btn){
   if(dArm!==i){dArm=i;btn.textContent="Confirmer ?";setTimeout(()=>{if(dArm===i){dArm=-1;btn.textContent="Supprimer"}},3000);return}
   dArm=-1;const old=S.listes.dossier[i];if(old==null)return;
-  try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;await DB.put("fiches",f)}
+  try{for(const f of S.fiches)if(f.dossier===old){delete f.dossier;afAuto(f);await DB.put("fiches",f)}
     {const P=S.listes.parent||{},up=P["d:"+old]||null;delete P["d:"+old];for(const x in P)if(P[x]==="d:"+old){if(up)P[x]=up;else delete P[x]}}
     S.listes.dossier.splice(i,1);S.listes.ordre=(S.listes.ordre||[]).filter(x=>x!=="d:"+old);if(S.pd===old)S.pd=null;
     await dirsSave();toast("Dossier supprimé (les fiches sont gardées).")}
@@ -328,7 +328,7 @@ function renderList(){
     el.innerHTML=`<div class="dh"><button onclick="goUp('c')">‹ Accueil</button><h2>Clients</h2></div>`+buildFD(base,"c")
       +(keys.length?'<div class="fgrid">'+keys.map(k=>{const v=G[k].f.map(signedOf).filter(x=>x!==null),ok=v.length&&v.every(Boolean);return ftile(esc(G[k].nom)+(ok?'<span class="okd" title="Tout est signé">✔</span>':""),plural(G[k].f.length+(phDirs(k).length?1:0),"élément"),"openClient(this.dataset.cl)",` data-cl="${esc(k)}"`)}).join("")+'</div>'
         :'<div class="empty">Aucun client pour l’instant.<br>Les rapports (essais sur banc de charge, PV…) où le nom du client est rempli se rangent ici tout seuls.</div>');return}
-  /* Accueil : les trois grands dossiers, les autres dossiers, puis les fiches rangées nulle part */
+  /* Accueil : les trois grands dossiers, les autres dossiers, puis les fiches rangées nulle part (normalement aucune, voir afAuto ; gardé pour qu'une fiche ne soit jamais invisible) */
   const loose=base.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!autoOf(f));
   el.innerHTML=buildFD(base,null)+(loose.length?'<div class="k">Autres fiches</div>'+loose.map(f=>cardHtml(f)).join(""):"")
     +(S.fiches.length?"":'<div class="empty">Ton classeur est vide.<br>Touche « + Nouvelle fiche » pour commencer.</div>');
