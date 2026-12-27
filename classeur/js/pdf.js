@@ -497,7 +497,7 @@ async function toPdf(){
       if(String(f.defaut||"").trim()){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.splitTextToSize(("Défaut : "+f.defaut).replace(/’/g,"'"),TW).forEach(l=>{y+=5.4;doc.text(l,M+TW/2,y,{align:"center"})})}
       y+=8}
     else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
-    for(const s of f.sections){
+    for(const s of expSecs(f)){
       if(!has(s))continue;
       if(s.form==="sign"){
         const D=s.data||{},BH=7+36+2;y+=4;need(BH);para(s.titre,13,true,2);
@@ -518,7 +518,7 @@ async function toPdf(){
           /* cadre fin gris autour de chaque étape (choix de Gio 19/12), coupé proprement si l'étape continue page suivante */
           const ti=String(it.ti||"").trim();doc.setFont("helvetica","normal");doc.setFontSize(11);const t0=String(it.t||"").trim(),th0=t0?doc.splitTextToSize(t0.replace(/’/g,"'"),TW).length*4.73+2.5:0;
           y+=i?5:1;need(Math.min(th0+22,PB-M));const p0=doc.internal.getCurrentPageInfo().pageNumber,y0=y;y+=1.5;
-          await sblk("Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
+          await sblk(f.exp?ti:"Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
           for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2,0,prOf(u));
           y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
           for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}

@@ -46,6 +46,7 @@ const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.item
 const MODELES={
   depannage:{nom:"Dépannage",cat:"Dépannage",simple:1,sections:[["etapes","Étapes"]]},
   procedure:{nom:"Procédure",cat:"Procédures",simple:1,sections:[["etapes","Étapes"]]},
+  experience:{nom:"Expérience",cat:"Expérience",simple:1,exp:1,sections:[["etapes","Étapes"]]},/* voir experience.js */
   presence:{nom:"Feuille de présence (formation)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:1,sections:[["form","En-tête","pres"],["paliers","Personnes présentes","stag"],["form","Formateur","fsig"]]},
   presence2:{nom:"Feuille de présence (ancien modèle)",titre:"Feuille de présence",cat:"Formation",noEquip:1,pres:2,sections:[["form","En-tête","pres"],["paliers","Stagiaires","stag2"],["form","Signature du formateur","fsig"]]},
   pv:{nom:"Procès Verbal de Réception d’installation (FORM-220)",titre:"Procès Verbal de Réception d’installation",cat:"Réception",noEquip:1,pv:1,sections:[["form","Groupe électrogène installé","pv"],["form","Signatures (Pour le client / Pour REHLKO)","sign"]]},
@@ -58,13 +59,13 @@ const MODELES={
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 /* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={depannage:"🔧",procedure:"📘",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️"};
+const TICO={depannage:"🔧",procedure:"📘",experience:"💡",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
-   Premier écran : Dépannage, Procédure, Client ; « Client » ouvre ensuite les fiches clients (TPLC). */
+   Premier écran : Dépannage, Procédure, Expérience, Client ; « Client » ouvre ensuite les fiches clients (TPLC). */
 let TPLC=false,TPLE=false;/* TPLE : la fiche en cours vient de « Fiche client » */
-const TPLP=["depannage","procedure"];
+const TPLP=["depannage","procedure","experience"];
 function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
   const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
@@ -86,7 +87,7 @@ async function tplThumbs(){
 }
 async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}await pdfRun(async()=>{PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}})}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=m.iso===2?2:true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=m.iso===2?ISOROWS2.map(([circ,seuil,on])=>({circ,ut:"500",val:"",seuil,res:"",on})):ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}]});if(m.iso===2){E.sections.find(s=>s.form==="isoident").data.constr="";E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{if(ISOK.std[isoGrp(r)])r.seuil=""})})}return E}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.exp)E.exp=1;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=m.iso===2?2:true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=m.iso===2?ISOROWS2.map(([circ,seuil,on])=>({circ,ut:"500",val:"",seuil,res:"",on})):ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}];if(m.exp)s.items=expItems()});if(m.iso===2){E.sections.find(s=>s.form==="isoident").data.constr="";E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{if(ISOK.std[isoGrp(r)])r.seuil=""})})}return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
@@ -94,8 +95,8 @@ function prefill(E){const k=S.client;if(!k||k===ALLC)return;
   const L=clientFiches(k).slice().sort((a,b)=>(b.updatedAt||b.createdAt||0)-(a.updatedAt||a.createdAt||0));if(!L.length)return;
   const V={};PREK.forEach(x=>{for(const f of L){const v=fget(f,x);if(v){V[x]=v;break}}});
   E.sections.forEach(s=>{const F=fieldsOf(s);F.forEach(([x])=>{if(!V[x])return;s.data=s.data||{};if(!String(s.data[x]||"").trim())s.data[x]=V[x]})})}
-/* Procédure ou procédure de dépannage : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
-async function orgPrep(k){if(!["procedure","depannage"].includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!eqVals(E,S.eq[0]).length){E[S.eq[0]]=S.eq[1];if(S.eq[2])E.refs={[S.eq[0]]:S.eq[2]}}/* créée dans le dossier « APM 802 » : automate déjà rempli */}
+/* Procédure, dépannage ou expérience : la fiche prend le dossier ouvert à l'accueil (ex. APM802). */
+async function orgPrep(k){if(!TPLP.includes(k)||!E)return;if(!E.dossier&&S.pd)E.dossier=S.pd;if(S.eq&&!eqVals(E,S.eq[0]).length){E[S.eq[0]]=S.eq[1];if(S.eq[2])E.refs={[S.eq[0]]:S.eq[2]}}/* créée dans le dossier « APM 802 » : automate déjà rempli */}
 /* Une seule fois : retire les dossiers créés automatiquement autrefois (Moteur, Cuve gasoil…), seulement s'ils sont vides */
 const ORGANES=["Moteur","Cuve gasoil","Alternateur","Armoire / automate","Batteries et charge"];
 async function orgCleanup(){try{const m=await DB.get("meta","orgclean");if(m&&m.v)return;
@@ -118,6 +119,8 @@ function exOf(k){
     f.sections.find(s=>s.type==="etapes").items=[st("Vérifier la protection du préchauffage, la réarmer si besoin"),st("Mesurer la résistance de préchauffage (débranchée)"),st("Vérifier le thermostat")]}
   else if(k==="procedure"){f.titre=EXN+"Capteur, remplacer une entrée automate";
     f.sections.find(s=>s.type==="etapes").items=[{t:"Couper le groupe et consigner",files:[]},{t:"Débrancher l’ancien capteur et noter le repère du fil",files:[]},{t:"Brancher le capteur sur l’entrée libre et faire un essai",files:[]}]}
+  else if(k==="experience"){f.titre=EXN+"Ne démarre pas, arrêt d’urgence affiché";
+    ["Arrêt d’urgence affiché, mais bouton relâché","Bouton et câble : bons","Connecteur desserré derrière l’armoire","Connecteur refait, 3 démarrages bons","Bouger les connecteurs avant de changer une pièce"].forEach((t,n)=>f.sections[0].items[n].t=t)}
   else if(k==="presence"||k==="presence2"){
     Object.assign(F("pres").data,{client:"Client Exemple",site:"Site Exemple",affaire:"AFF-EX-01",formation:"Formation exemple",fge:"GE Exemple 400 kVA",finst:"2 GE avec inverseur Normal/Secours",faut:"Automate Exemple",date:today});
     F("fsig").data.formateur="Formateur Exemple";

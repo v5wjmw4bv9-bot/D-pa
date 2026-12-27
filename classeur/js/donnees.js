@@ -34,7 +34,7 @@ const srcPh=f=>f.sections.flatMap(secFiles).filter(x=>x&&x.src),srcIds=f=>srcPh(
    et se décoche dès que l'information est là. Une case cochée par Gio n'est jamais décochée. afok = procédure ou dépannage sans équipement, décochée exprès par Gio : on n'insiste pas. */
 const NOTI="Sans titre";
 const sansPlace=f=>!clientOf(f)&&!f.dossier&&!autoOf(f);/* ni client, ni dossier, ni Procédure, ni Dépannage : resterait en bas de l'accueil */
-const afManque=f=>[f.titre===NOTI&&"le titre",sansPlace(f)&&"le client ou le dossier",autoOf(f)&&!f.dossier&&!f.afok&&!EQUIP.some(([k])=>eqVals(f,k).length)&&"l’équipement"].filter(Boolean);
+const afManque=f=>[f.titre===NOTI&&"le titre",sansPlace(f)&&"le client ou le dossier",autoOf(f)&&!f.exp/* retour d'expérience : équipement facultatif */&&!f.dossier&&!f.afok&&!EQUIP.some(([k])=>eqVals(f,k).length)&&"l’équipement"].filter(Boolean);
 /* old : à l'ouverture du classeur, seules les fiches restées en bas de l'accueil sont déplacées */
 function afAuto(f,old){const M=afManque(f);
   if(M.length){if(!f.afinir&&(!old||sansPlace(f)))f.afinir=f.afauto=1}

@@ -10,9 +10,10 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
   f.sections.forEach(s=>{if(!f.simple)(s.items||[]).forEach(x=>addP(x.proc));/* fiche simple : le lien est dans le PDF, à côté de l'étape */(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
   L.unshift(...ccBtns(f));const c2=isoC2Btn(f);if(c2)L.unshift(c2);
+  addP(f.proc);/* retour d'expérience : fiche liée */const dv=dvBtn(f);if(dv)L.unshift(dv);$("#pvx").innerHTML=dvHtml(f);
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
   try{await viewPdf()}catch(e){}if(!same(S.cur,id))return;/* fiche déjà refermée entre-temps */if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
-function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
+function quickEnd(){QUICK=false;$("#pvx").innerHTML="";$("#pvq").style.display="none";$("#pvEd").style.display="none"}
 function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
 function goProc(id){if(S.cur)S.back.push(S.cur);if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;/* le PDF avec annexes de la fiche quittée n'est plus à préparer */openFiche(id)}
@@ -20,7 +21,7 @@ const procBtn=x=>{const p=x.proc&&S.fiches.find(f=>same(f.id,x.proc));return p?`
 const procSel=(i,j,it)=>{const L=procList();if(!L.length)return "";return `<div class="row" style="margin-top:6px"><span class="mut" style="white-space:nowrap">Procédure :</span><select data-s="${i}" data-j="${j}" data-k="proc" onchange="ein(this)"><option value="">— aucune —</option>${L.map(f=>`<option value="${esc(f.id)}"${same(f.id,it.proc)?" selected":""}>${esc(f.titre)}${f.categorie?" ("+esc(f.categorie)+")":""}</option>`).join("")}</select></div>`};
 /* Contrôle d'isolement : bouton « Comment tester ? » par circuit, lié à une fiche du classeur (affichée par-dessus la fiche en cours) */
 /* Seulement les fiches des dossiers Procédures et Procédures de dépannage (pas d'essais en charge…), choix de Gio 19/12 */
-const procList=()=>S.fiches.filter(f=>AUTO.some(a=>norm(a[0])===norm(f.categorie||""))&&(!E||!same(f.id,E.id))).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
+const procList=()=>S.fiches.filter(f=>AUTP.some(a=>norm(a[0])===norm(f.categorie||""))&&(!E||!same(f.id,E.id))).sort((a,b)=>(b.categorie==="Procédures")-(a.categorie==="Procédures")||a.titre.localeCompare(b.titre,"fr"));
 const isoProcLbl=r=>(r.files&&r.files.length)||(r.proc&&S.fiches.some(f=>same(f.id,r.proc)))?"📘 Voir comment tester":"📘 Comment tester ?";
 let IP=null;
 function isoProcOpen(si,ri){IP=[si,ri];isoProcRender();openOv("isoproc");$("#isoproc").scrollTop=0}
@@ -82,7 +83,7 @@ function stepOpt(i,j,k,on){const it=E.sections[i].items[j];
   else{if(on)it.b=1;else{delete it.b;delete it.sok;delete it.snok}}
   edHtml()}
 function match(f,words){
-  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.dossier,f.defaut].concat(eqTags(f)).concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[x.ti,x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].concat((x.subs||[]).map(u=>u.t),[x].concat(x.subs||[]).flatMap(u=>(u.files||[]).map(q=>q.cap))).filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
+  const t=norm([f.titre,clientOf(f),geOf(f),f.categorie,f.dossier,f.defaut].concat(eqTags(f)).concat(f.sections.map(s=>[s.titre,s.texte].concat(s.items.map(x=>[f.exp?"":x.ti/* questions, les mêmes partout */,x.t,x.ck,x.cv,x.wt,x.mp,x.ma,x.mc,x.mv,x.sok,x.snok].concat((x.subs||[]).map(u=>u.t),[x].concat(x.subs||[]).flatMap(u=>(u.files||[]).map(q=>q.cap))).filter(Boolean).join(" ")),s.files.map(x=>x.name||""),fdata(s).map(x=>x.join(" ")),frows(s).map(r=>colsOf(s).map(([k])=>r[k]||"").join(" "))).join(" "))).join(" "));
   return words.every(w=>t.includes(w)||eqHas(f,w));
 }
 /* « s12r » trouve aussi un moteur écrit « S12 R », « apm802 » un automate écrit « APM 802 » */
@@ -113,7 +114,8 @@ const pdfBase=f=>fileTxt([geOf(f),lowTitle(f.titre)].filter(t=>String(t||"").tri
 const pdfName=f=>pdfBase(f)+".pdf";
 const ALLC="__clients__";
 /* Dossiers automatiques : toutes les procédures de contrôle / de dépannage (sans client), rangées par automate */
-const AUTO=[["Procédures","📘","Procédures"],["Dépannage","🔧","Dépannage"]];
+const AUTO=[["Procédures","📘","Procédures"],["Dépannage","🔧","Dépannage"],["Expérience","💡","Expérience"]];
+const AUTP=AUTO.slice(0,2);/* fiches qu'on peut lier : pas les retours d'expérience */
 const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Appui long sur un dossier de l'accueil, puis glisser pour le déplacer (comme sur l'écran d'accueil de l'iPhone) */
 (()=>{let T=null,D=null,sx=0,sy=0,gx=0,gy=0,justDragged=false;
@@ -149,7 +151,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
   document.addEventListener("contextmenu",e=>{if(e.target.closest&&e.target.closest("#flds"))e.preventDefault()});
 })();
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
-   Les trois grands dossiers de l'accueil (Clients, Procédures, Procédures de dépannage) restent toujours à l'accueil. */
+   Les grands dossiers de l'accueil (FIXK) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
 const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","f"]);/* t = « Mesures » (calculs, voir calculs.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
@@ -168,13 +170,15 @@ const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient i
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
-const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B",t:"#4C8C5A",f:"#C48835"};
+const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",f:"#C48835"};
 /* même famille que l'icône « carnet » de Gio : carré bleu, dessin blanc */
 const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><path d="M50 30c8-6 19-8 30-6v46c-11-2-22 0-30 6z" fill="#fff" opacity=".92"/><path d="M50 30v46" stroke="#3a4bb0" stroke-width="2.5"/>';
 const ICO={
   c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
   "a:Procédures":BOOK,
   "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
+/* Expérience : ampoule */
+ICO["a:Expérience"]='<path d="M50 17a24 24 0 0 0-14 43.5c3 2.3 4 4.5 4 7.5h20c0-3 1-5.2 4-7.5A24 24 0 0 0 50 17z" fill="#fff"/><path d="M42 47l8 7 8-7M50 54v13" fill="none" stroke="#3a4bb0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="40" y="71" width="20" height="5" rx="2.5" fill="#fff"/><rect x="43" y="79" width="14" height="5" rx="2.5" fill="#fff"/>';
 /* À finir : crayon */
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
 /* Mesures : multimètre (écran, bouton rond, deux bornes) */
@@ -278,7 +282,7 @@ function renderList(){
   /* Barre de recherche seulement dans Procédures, Procédures de dépannage (choix de Gio 19/12) et Mesures (27/12) : elle cherche dans ce dossier */
   if(S.tst==="w"&&!ccTodo().length)S.tst=true;
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
-  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder="Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
+  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder="Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
   if(S.tst){el.innerHTML=qm?ccList(words):ccTodoH();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
@@ -358,7 +362,7 @@ function secView(s){
 function renderSheet(){
   const f=cur();if(!f){closeSheet();return}
   $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()">${BACKSVG}</button><h2></h2></div>
-  <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${f.sections.map(secView).join("")}</div>
+  <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${expSecs(f).map(secView).join("")}${procBtn(f)}</div>${dvHtml(f)}
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>${isoC2Btn(f)?`<div class="acts">${isoC2Btn(f)}</div>`:""}
   <div class="acts"><button class="p" onclick="viewPdf()">Voir le PDF</button><button onclick="savePdf()">Enregistrer le PDF</button></div>
   <div class="acts"><button class="d" onclick="delSheet(this)">Supprimer</button></div>`;

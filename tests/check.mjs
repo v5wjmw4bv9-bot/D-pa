@@ -585,10 +585,10 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage,t" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Mesures, sans filtres (" + acc.big + ")");
+ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, sans filtres (" + acc.big + ")");
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
-ok(acc.back && acc.cl && acc.home === 4, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+ok(acc.back && acc.cl && acc.home === 5, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const eg = document.querySelector("#list .fold[data-eqf]"); if (eg) eg.click(); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
@@ -784,17 +784,35 @@ const orth = await pg.evaluate(async () => {
   const r = n + "|" + E.sections[0].items[0].t + "|" + /corrigé/.test($("#orthb").innerText); closeOv("orth"); await dropDraft(); edOn = false; closeOv("ed"); E = null; return r });
 ok(orth === "2|Vérifier le AVR et la tension|true", "correcteur d'orthographe : corrige, garde les sigles (" + orth + ")");
 
-// Nouvelle fiche : 3 boutons (dépannage, procédure, Client), « Client » ouvre les fiches clients
+// Nouvelle fiche : 4 boutons (dépannage, procédure, expérience, Client), « Client » ouvre les fiches clients
 const tp = await pg.evaluate(() => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl");
   const a = [...document.querySelectorAll("#tplbtns .nm")].map(b => b.textContent); document.getElementById("tplcl").click();
-  const b = [...document.querySelectorAll("#tplbtns .nm")].length, ok = !!document.querySelector("#tplbtns .nm[onclick*=presence]"); closeOv("tpl"); return [a.length, a[2], b, ok] });
-ok(tp[0] === 3 && tp[1] === "Client" && tp[2] === Object.values(await pg.evaluate(() => MODELES)).filter(m => !m.anc).length - 2 && tp[3], "Nouvelle fiche : 3 boutons puis les fiches clients (" + tp.join("|") + ")");
+  const b = [...document.querySelectorAll("#tplbtns .nm")].length, ok = !!document.querySelector("#tplbtns .nm[onclick*=presence]"); closeOv("tpl"); return [a.length, a[3], b, ok] });
+ok(tp[0] === 4 && tp[1] === "Client" && tp[2] === Object.values(await pg.evaluate(() => MODELES)).filter(m => !m.anc).length - 3 && tp[3], "Nouvelle fiche : 4 boutons puis les fiches clients (" + tp.join("|") + ")");
 // Nouvelle fiche laissée vide : la flèche retour revient au choix (Nouvelle fiche, ou Fiche client)
 const vb = await pg.evaluate(async () => { const on = i => document.getElementById(i).classList.contains("on"), n = S.fiches.length;
   openOv("tpl"); await useModel("depannage"); edBack(); const a = on("tpl") && !on("ed") && !on("edq") && !TPLC;
   document.getElementById("tplcl").click(); await useModel("essai"); edBack(); const b = on("tpl") && TPLC && !on("ed");
   closeOv("tpl"); return a && b && S.fiches.length === n });
 ok(vb, "fiche vide + retour : revient à Nouvelle fiche / Fiche client sans rien enregistrer");
+// Retours d'expérience : fiche à cinq questions, lien facultatif, « Déjà vécu » à l'écran seulement, export et import
+const xp = await pg.evaluate(async () => { const r = {}, off = () => document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")), q = x => document.querySelector(x), n0 = S.fiches.length; off();
+  const d = modelOf("depannage"); d.titre = "Zz ne démarre pas"; d.automate = "APM 802"; d.sections[0].items[0].t = "Contrôler"; d.updatedAt = 1; await DB.put("fiches", d); await load(); const avant = JSON.stringify(S.fiches.find(f => f.id === d.id));
+  openAuto(null); openAuto(2); r.dossier = q("#htitle").textContent === "Expérience" && q("#q").style.display === "";
+  await useModel("experience"); const id = E.id, T = [...document.querySelectorAll("#edbody .sst textarea")]; r.cinq = T.length === 5 && !/Étape/.test(q("#edbody").textContent);
+  E.titre = "Zz panne vécue"; T[0].value = "Arrêt d’urgence affiché"; ein(T[0]); T[2].value = "Connecteur desserré"; ein(T[2]); await edSave(); await load(); off();
+  const x = () => S.fiches.find(f => f.id === id); r.sansEquip = !!x() && !x().afinir && !x().proc;
+  S.cur = null; S.back = []; openAuto(2); r.liste = q("#list").textContent.includes("Zz panne vécue"); S.q = "desserre"; renderHome(); r.cherche = document.querySelectorAll("#list .card").length === 1; S.q = "retiens"; renderHome(); r.questions = document.querySelectorAll("#list .card").length === 0; qClear();
+  await openFiche(d.id); r.rien = !q("#pvx").textContent && !/Déjà vécu/.test(q("#pvq").textContent); pdfClose();
+  E = JSON.parse(JSON.stringify(x())); edOpen(); ppOpen(-1, ""); r.pasExp = !/Expérience/.test(q("#ppick").textContent); ppQ("panne vecue"); r.pasLiable = !q("#ppres .card"); ppQ("zz ne demarre"); q("#ppres .card").click(); r.choisi = E.proc === d.id && q("#edbody").textContent.includes("Zz ne démarre pas"); await edSave(); await load(); off();
+  S.cur = null; S.back = []; window.__txt = []; await openFiche(d.id); r.vecu = /Déjà vécu.*Zz panne vécue.*Connecteur desserré/.test(q("#pvx").textContent) && /Déjà vécu \(1\)/.test(q("#pvq").textContent); r.pdfSans = !window.__txt.some(t => /vécu|Connecteur/.test(t));
+  window.__txt = []; q("#pvx .card").click(); await new Promise(k => setTimeout(k, 300)); r.ouvre = S.cur === id && q("#pvq").textContent.includes("Zz ne démarre pas") && !q("#pvx").textContent;
+  r.pdf = window.__txt.includes("Ce que j'ai vu") && window.__txt.includes("La vraie cause") && !window.__txt.some(t => /cherché|Étape|Zz ne démarre|annexe/i.test(t)); pdfClose(); await new Promise(k => setTimeout(k, 300)); r.retour = S.cur === d.id && /Déjà vécu/.test(q("#pvx").textContent); pdfClose(); await new Promise(k => setTimeout(k, 100)); r.ferme = !q("#pvx").textContent;
+  r.depIntact = JSON.stringify(S.fiches.find(f => f.id === d.id)) === avant; r.rangement = ficheDirs(x()).join() === "Expérience";
+  const d0 = dl; let z = null; window.dl = async (n, b) => CAP ? d0(n, b) : (z = b, true); await exportAll(); window.dl = d0; r.zip = !!z && Object.keys(await unzip(z)).some(n => n.startsWith("PDF/Expérience/") && n.endsWith(".pdf"));
+  const N = S.fiches.length, ref = JSON.stringify(S.fiches.map(f => f.id).sort()), X = JSON.stringify(x()); await DB.del("fiches", id); await load(); await importFile({ target: { files: [new File([z], "c.zip")], value: "" } }); if (IMPQ) await impGo(); r.import = S.fiches.length === N && JSON.stringify(S.fiches.map(f => f.id).sort()) === ref && JSON.stringify(x()) === X;
+  await DB.del("fiches", d.id); await load(); await openFiche(id); r.lienPerdu = !q("#pvq").textContent && q("#pv").classList.contains("on"); pdfClose(); await DB.del("fiches", id); await load(); openAuto(null); off(); r.net = S.fiches.length === n0; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(xp).every(v => v === true), "retours d'expérience : fiche, lien, « Déjà vécu », recherche, PDF, export et import (" + JSON.stringify(xp) + ")");
 // Relecture 21/12 : un seul PDF à la fois, dossier avec virgule, brouillon inutile évité
 const au = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); const r = {};
   const f = modelOf("procedure"); f.titre = "Série PDF"; await DB.put("fiches", f); await load();

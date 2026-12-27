@@ -142,9 +142,11 @@ function secEditor(s,i){
 }
 /* Fiche procédure simple (terrain) : titre, équipements, puis des étapes (texte + photos). Pas de rubriques ni de catégorie à gérer. */
 /* Lier une procédure à une étape ou une sous-étape (j = "2" ou "2.0", voir itemOf) : on la choisit en parcourant les dossiers (Procédures → Automate → APM 802 → fiche), comme dans le classeur */
+/* i = -1 : la fiche liée à un retour d'expérience (la fiche elle-même porte le lien, voir experience.js) */
+const ppObj=(i,j)=>i<0?E:itemOf(i,j);
 const procPick=(i,j,it)=>{const p=it.proc&&S.fiches.find(f=>same(f.id,it.proc));
   return p?`<div class="row" style="margin-top:6px"><button class="grow" onclick="ppOpen(${i},'${j}')">📘 ${esc(p.titre)}</button><button class="d" onclick="ppDel(${i},'${j}')" aria-label="Enlever le lien">×</button></div>`
-    :`<div class="acts"><button onclick="ppOpen(${i},'${j}')">📘 Lier une procédure</button></div>`};
+    :`<div class="acts"><button onclick="ppOpen(${i},'${j}')">📘 ${i<0?"Lier une fiche":"Lier une procédure"}</button></div>`};
 let PP=null;
 const ppCard=(f,sub)=>`<div class="card ppc" data-id="${esc(f.id)}" onclick="ppSet(this.dataset.id)"><h2>${esc(f.titre)}</h2>${sub||""}</div>`;
 function ppOpen(i,j){PP={i,j,cat:null,ek:null,ev:null,q:""};ppDraw();openOv("ppick")}
@@ -153,13 +155,13 @@ function ppGo(o){Object.assign(PP,o);ppDraw()}
 function ppQ(v){PP.q=v;ppRes()}
 function ppRes(){const words=norm(PP.q).split(/\s+/).filter(Boolean),el=$("#ppres");if(!el)return;
   if(!words.length){el.innerHTML=PP.h;return}
-  const A=AUTO.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],byTitle(procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words)),words)]).filter(g=>g[1].length);
+  const A=AUTP.filter(a=>!PP.cat||a[0]===PP.cat).map(a=>[a[2],byTitle(procList().filter(f=>norm(f.categorie||"")===norm(a[0])&&match(f,words)),words)]).filter(g=>g[1].length);
   el.innerHTML=A.length?A.map(([t,L])=>(PP.cat?"":`<div class="k">${esc(t)}</div>`)+L.map(f=>ppCard(f,eqSub(f))).join("")).join(""):'<div class="empty">Aucune procédure ne correspond.</div>'}
-function ppDel(i,j){delete itemOf(i,j).proc;edHtml()}
-function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)itemOf(PP.i,PP.j).proc=p.id;PP=null;closeOv("ppick");edHtml()}
+function ppDel(i,j){delete ppObj(i,j).proc;edHtml()}
+function ppSet(id){const p=S.fiches.find(f=>same(f.id,id));if(p&&PP)ppObj(PP.i,PP.j).proc=p.id;PP=null;closeOv("ppick");edHtml()}
 function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${t}</div>`:"")+L.map(f=>ppCard(f)).join(""):"";
   let t="Choisir une procédure",back=null,h="";
-  if(!PP.cat)h=`<div class="fgrid">${AUTO.map(a=>ftile(esc(a[2]),plural(F.filter(f=>norm(f.categorie||"")===norm(a[0])).length,"fiche"),`ppGo({cat:'${a[0]}'})`,` data-pc="${a[0]}" style="--fd:${ICOL["a:"+a[0]]}"`)).join("")}</div>`;
+  if(!PP.cat)h=`<div class="fgrid">${AUTP.map(a=>ftile(esc(a[2]),plural(F.filter(f=>norm(f.categorie||"")===norm(a[0])).length,"fiche"),`ppGo({cat:'${a[0]}'})`,` data-pc="${a[0]}" style="--fd:${ICOL["a:"+a[0]]}"`)).join("")}</div>`;
   else{const a=AUTO.find(x=>x[0]===PP.cat),L=F.filter(f=>norm(f.categorie||"")===norm(a[0])),G=eqGroups(L),gr=PP.ek&&G.find(x=>x[0]===PP.ek);
     if(!gr){t=a[2];back="{cat:null}";const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3])));
       h=(G.length?`<div class="fgrid">${G.map(([ek,l,V,T])=>ftile(esc(l),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`ppGo({ek:'${ek}',ev:null})`,` data-pe="${ek}"`)).join("")}</div>`:"")+cards(G.length?"Autres fiches":"",L.filter(f=>!inF.has(f)))}
@@ -170,9 +172,9 @@ function ppDraw(){const F=procList(),cards=(t,L)=>L.length?(t?`<div class="k">${
   $("#ppbody").style.setProperty("--fd",PP.cat?ICOL["a:"+PP.cat]:"");$("#ppbody").innerHTML=`<div class="fh">${back?`<button class="hback" aria-label="Retour" onclick="ppGo(${back})">${BACKSVG}</button>`:""}<h2>${esc(t)}</h2></div>`
     +`<input id="ppq" type="search" value="${esc(PP.q)}" oninput="ppQ(this.value)" placeholder="${!a?"Rechercher dans toutes les procédures…":a[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}" spellcheck="false" autocomplete="off"><div id="ppres"></div>`;ppRes()}
 function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sections[i];
-  return `<label>Titre *</label><input class="big" data-k="titre" value="${E.titre===NOTI?"":esc(E.titre)}" oninput="ein(this)" placeholder="Ex : Remplacer une entrée automate" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
+  return `<label>Titre *</label><input class="big" data-k="titre" value="${E.titre===NOTI?"":esc(E.titre)}" oninput="ein(this)" placeholder="${E.exp?"Ex : Ne démarre pas, arrêt d’urgence":"Ex : Remplacer une entrée automate"}" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.categorie==="Dépannage"&&String(E.defaut||"").trim()/* case retirée (Gio met le défaut dans le titre) : seulement les anciennes fiches qui en ont un */?`<label>Défaut affiché sur l’automate</label><input data-k="defaut" value="${esc(E.defaut||"")}" oninput="ein(this)" placeholder="Ex : Manque préchauffage" spellcheck="true" lang="fr">`:""}
-  ${eqsHtml()}
+  ${eqsHtml()}`+(E.exp?expHtml(i,s):`
   ${s.items.map((it,j)=>`<div class="sst" data-mv="${j}"><div class="row"><b class="grow">Étape ${j+1}</b>${mvBtns(i,j,null,s.items.length)}${s.items.length>1?`<button class="d" onclick="delItem(${i},${j})" aria-label="Supprimer l’étape">×</button>`:""}</div>
     <input class="stt" data-s="${i}" data-j="${j}" data-k="ti" value="${esc(it.ti||"")}" oninput="ein(this)" placeholder="Titre de l’étape (facultatif)" spellcheck="true" lang="fr">
     ${blkHtml(i,String(j),it)}${procPick(i,j,it)/* lien vers une autre fiche (« Procédure : X » à côté de l'étape dans le PDF) */}
@@ -182,7 +184,7 @@ function simpleHtml(){const i=E.sections.findIndex(s=>s.type==="etapes"),s=E.sec
   <div class="acts"><button onclick="this.parentNode.nextElementSibling.style.display='block';this.parentNode.remove()">📋 Coller un texte (remplit les étapes)</button></div>
   <div class="pst" style="display:none"><p class="mut">Colle le texte. « Étape 2 – Titre » commence une étape, « 3.1 … » une sous-étape, le reste va dans le texte. Les photos restent à leur étape.</p>
     <textarea id="pstx" rows="10" placeholder="Étape 1 – Titre&#10;– ce qu’il faut faire&#10;1.1 Sous-étape"></textarea>
-    <div class="acts"><button class="p" onclick="pasteSteps(${i},$('#pstx').value)">Remplacer les étapes par ce texte</button></div></div>`}
+    <div class="acts"><button class="p" onclick="pasteSteps(${i},$('#pstx').value)">Remplacer les étapes par ce texte</button></div></div>`)}
 /* Texte collé → étapes : « Étape N – titre » (avec ou sans **), « N.M texte » = sous-étape, autres lignes = texte.
    Les photos et les procédures liées déjà là restent : étape N garde celles de l'ancienne étape N (sous-étapes aussi) ; les photos en trop vont à la dernière étape.
    Une étape n'a qu'une procédure liée : si sa place est déjà prise, le lien en trop est signalé. */
