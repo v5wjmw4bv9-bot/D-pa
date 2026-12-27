@@ -55,7 +55,7 @@ function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
     if(isoNb(r.val)&&isoNb(r.val10)!=null)put("ip",fr(isoIp(r)));
     if(!r._rm)put("res",isoSt(E,r));
     const m=document.getElementById(`r40-${si}-${ri}`);if(m)m.textContent=isoR40T(E,r)})});
-  const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH()}
+  const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH();ptShow()}
 const isoR40T=(f,r)=>{const x=isoR40(f,r);return x==null?"":"Valeur à 40 °C : "+isoF(x)+" MΩ"};
 /* Saisie dont la conclusion n'est pas encore recalculée. L'iPhone peut laisser le champ ouvert quand on touche « Enregistrer » : le calcul est alors fait à ce moment-là (isoFlush) */
 let ISOP=null;
@@ -83,7 +83,7 @@ const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchang
 function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e);isoFlush()}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
 function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="row"><input class="grow" style="min-width:0" inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
-  return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${t("tbob","Température du bobinage (°C)")}${fl[2]}</div><p class="mut">Bobinage : à remplir surtout à chaud. À froid, laissé vide = même température que l’air.</p>`}
+  return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${fl[2]}${ptH(i,D,t("tbob","Température du bobinage (°C)"))}</div><p class="mut">Bobinage : à remplir surtout à chaud. À froid, laissé vide = même température que l’air.</p>`}
 /* ligne « Phase U / (V+W à la masse) », ou « Phase U / Masse (…) » dans les fiches d'avant */
 const isoPh=q=>new RegExp("phase "+q+" \\/ (masse|\\()","i");
 /* lignes de diagnostic proposées si le stator principal est en défaut */

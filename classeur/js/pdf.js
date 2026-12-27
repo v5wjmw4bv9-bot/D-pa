@@ -123,7 +123,7 @@ function isoDoc(f,dn,doc0,nf){
     y+=bh};
   /* client et mesure en haut, groupe et alternateur dessous (Gio 26/12) */
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";
-  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
+  box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],...(NW?ptPdf(MS):[]),["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
   y+=P(5,4,3,2.5,2);
   box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],["Moteur",ID.moteur],["Heures moteur",hh(ID.hm)]],[...(NW?[["Constructeur",CT?CT.n:""]]:[]),["Marque / Type",ID.type],["N° de série",ID.serie],["Puissance / Tension",ID.pt]]);
   /* listes numérotées dans un cadre (travaux faits, à faire, précautions), chaque ligne en entier */
