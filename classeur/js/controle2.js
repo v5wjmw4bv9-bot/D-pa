@@ -32,9 +32,9 @@ function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd
   const T=newSection("form","Travaux réalisés après le "+isoOrdN(n-1),"isotrav");T.data={src:P.id,num:n,w:isoFaits(isoD(P,"isoconcl").td)};
   f.sections.splice(f.sections.findIndex(s=>s.form==="isoident")+1,0,T);
   E=f;edOpen();toast("Client et alternateur repris. Coche les travaux faits, puis refais les mesures.")}
-/* mesure du même circuit dans la feuille d'avant : {t: valeur, res} (valeur à 40 °C quand elle est calculée) */
+/* mesure du même circuit dans la feuille d'avant : {t: valeur, res, lu: valeur lue} (t : valeur à 40 °C quand elle est calculée) */
 function isoAv(f,r){const P=isoPrec(f),n=r.c1||r.circ,x=P&&n&&P.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).find(x=>rowOn(x)&&x.circ===n&&isoNb(x.val)!=null);if(!x)return null;
-  const v=isoR40(P,x);return {t:v!=null?isoF(v):String(x.val).trim(),c:v!=null,res:x.res||""}}
+  const v=isoR40(P,x);return {t:v!=null?isoF(v):String(x.val).trim(),c:v!=null,lu:String(x.val).trim(),res:x.res||""}}
 const isoAvH=(f,r)=>{const a=isoAv(f,r);return a?`<div class="mut fl w">${isoOrdN(isoNum(f)-1)} : ${esc(a.t)} MΩ${a.c?" à 40 °C":""}${a.res?" – "+esc(a.res):""}</div>`:""};
 /* circuits en défaut à la feuille d'avant et absents de celle-ci */
 function isoOubli(f){const P=isoPrec(f);if(!P)return [];const R=f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn);

@@ -10,7 +10,7 @@ const ANXB=[
 "**Méthode de mesure stator :** Neutre ouvert lorsque accessible (chaque phase testée par rapport à la carcasse avec les deux autres phases reliées à la masse, contrôlant simultanément l'isolement terre et entre bobinages). Si neutre couplé en interne, mesure globale U+V+W / Masse.",
 "**Décharge capacitive** systématique des enroulements à la masse après chaque mesure, pendant au moins 4 fois la durée de l'essai."]],
 ["Influence de la température et de l'hygrométrie",[
-"**Correction de température (Base 40 °C) :** La résistance d'isolement baisse quand la température monte (environ divisée par 2 tous les 10 °C). Les relevés sont ramenés à 40 °C selon l'IEEE 43 ; au-dessus de 40 °C, le coefficient le plus sévère est retenu.",
+"**Correction de température (Base 40 °C) :** La résistance d'isolement baisse quand la température monte (environ divisée par 2 tous les 10 °C). Le résultat est calculé avec la valeur ramenée à 40 °C selon l'IEEE 43 ; au-dessus de 40 °C, le coefficient le plus sévère est retenu.",
 "**Point de rosée :** La température des bobinages doit rester au-dessus du point de rosée ambiant, avec une marge pratique d'au moins 3 °C, pour écarter tout risque de condensation."]],
 ["Interprétation de l'Indice de Polarisation (IP = R10min / R1min)",[
 "**IP < 1,0 (Non conforme) :** Dégradation de l'isolement ou forte humidité. Consignation et étuvage obligatoires.",

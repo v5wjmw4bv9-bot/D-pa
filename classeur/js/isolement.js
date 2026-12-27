@@ -101,6 +101,10 @@ const isoNom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").
 /* nom court, dans les alertes à l'écran */
 const isoNom0=c=>String(c||"").replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"");
 const isoOk=r=>!r||r==="Conforme";
+/* phrase d'Observations : valeurs à 40 °C, seulement si l'isolement est trop bas, ou si la valeur lue semble trop basse alors que le résultat est bon (mesure à chaud). Un IP faible seul n'en a pas besoin */
+function isoT40(f,B){const C=isoCt(f),T=new Map();B.forEach(r=>{const x=isoR40(f,r),v=isoNb(r.val),L=isoLim(C,r);if(x==null||r._sm||isoF(x)===isoF(v))return;const bas=y=>L[2]?y<=L[1]:y<L[1];if(!bas(x)&&!bas(v))return;
+    const k=(L[2]?"plus de ":"au moins ")+fr(L[1])+" MΩ",n=isoNom0(r.circ).replace(/\s*\/\s*Masse.*/i,"");T.set(k,(T.get(k)||[]).concat(n+" "+isoF(x)+" MΩ"))});
+  return T.size?"\nIsolement ramené à 40 °C : "+[...T].map(([k,L])=>L.join(", ")+" (il faut "+k+")").join(" ; ")+".":""}
 function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn),fait=R.filter(r=>isoNb(r.val)!=null),B=fait.filter(r=>C[isoGrp(r)]),A=fait.filter(r=>!C[isoGrp(r)]),
     pire=L=>L.some(r=>r.res==="Non conforme")?2:L.some(r=>r.res==="À surveiller")?1:0,x=r=>isoR40(f,r)??isoNb(r.val),st=B.filter(r=>isoGrp(r)==="st"),ro=B.filter(r=>isoGrp(r)==="ro"),p=pire(B),N=[],mq=R.length-fait.length;
   const tM=B.length&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([,L,n])=>{const l=L.filter(r=>!isoOk(r.res)).map(r=>isoLim(C,r)).sort((a,b)=>b[1]-a[1])[0];return (l[2]?"plus de ":"au moins ")+fr(l[1])+" MΩ ("+n+")"}).join(", ");let c="",t="",v="";
@@ -133,7 +137,7 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   const et=isoD(f,"isomes").etat,G=[];if(st.length)G.push("stator principal "+mot(st));if(ro.length)G.push("rotor / excitation "+mot(ro));if(A.length)G.push("câbles / auxiliaires "+mot(A));
   /* dans Observations : le constat seul, les actions sont dans la liste « À faire » */
   const ct=c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":c==="nc"&&p===1?"NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"Bobinages à surveiller, humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
-  const txt=(isoNum(f)>1?isoOrdN(isoNum(f)):"Contrôle")+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+uni(ct.trim()):"")+(V.cond?" Risque de condensation sur les bobinages.":"");
+  const txt=(isoNum(f)>1?isoOrdN(isoNum(f)):"Contrôle")+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+uni(ct.trim()):"")+(V.cond?" Risque de condensation sur les bobinages.":"")+(c?isoT40(f,B):"");
   return {C,V,N,c,v,t,txt,fait,p,seuil,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
   const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);

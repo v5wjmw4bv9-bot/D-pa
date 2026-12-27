@@ -133,11 +133,11 @@ function isoDoc(f,dn,doc0,nf){
   if(isoNum(f)>1)liste(String(sec("isotrav").titre||"").trim()||"Travaux réalisés",isoFait(f));
   // 4. tableau des relevés
   const s=sec("iso"),R0=(s&&s.rows?s.rows:[]).filter(rowOn),rows=f.iso===2?isoOrd(R0):R0;
-  const AV=rows.map(r=>isoAv(f,r)).filter(Boolean),AVC=AV.some(a=>a.c),COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26],R4=!!CT&&rows.some(r=>isoR40(f,r)!=null),FC=P(8.5,8.5,8.5,8,8),
-    val=(r,k)=>k==="av"?(a=>a?a.t+(AVC&&!a.c?" mesuré":""):"–")(isoAv(f,r)):k==="r40"?isoF(isoR40(f,r))||(isoNb(r.val)!=null?"–":""):r[k];
-  if(R4){COLS.splice(3,0,["r40","Valeur à 40 °C (MΩ)"]);W.splice(0,6,64,17,20,20,20,19,26)}/* valeur corrigée : celle qui donne le résultat */
+  const AV=rows.map(r=>isoAv(f,r)).filter(Boolean),COLS=[["circ","Circuit testé"],["ut","Tension d'essai (V DC)"],["val","Isolement 1 min (MΩ)"],["val10","Isolement 10 min (MΩ)"],["ip","IP (10 min / 1 min)"],["res","Résultat"]],W=[72,18,24,24,22,26],FC=P(8.5,8.5,8.5,8,8),
+    val=(r,k)=>k==="av"?(isoAv(f,r)||{lu:"–"}).lu:r[k];
+  /* valeurs lues seulement (Gio 27/12) : la valeur à 40 °C est écrite dans Observations quand elle explique le résultat (isoT40) */
   /* 2e contrôle : valeur et résultat du contrôle d'avant, juste après le circuit */
-  if(AV.length){COLS.splice(1,0,["av",isoOrdN(isoNum(f)-1)+(AVC?" (MΩ à 40 °C)":" (MΩ)")]);W.splice(0,W.length,...(R4?[64,18,14,17,17,17,14,25]:[66,20,16,20,20,18,26]))}
+  if(AV.length){COLS.splice(1,0,["av",isoOrdN(isoNum(f)-1)+" (MΩ)"]);W.splice(0,W.length,66,20,16,20,20,18,26)}
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,8)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,8,"center"));xx+=W[i]});y+=h};
   const TI=f.iso===2&&(rows.length>9||dn>0);/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
