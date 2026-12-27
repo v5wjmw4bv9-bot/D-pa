@@ -12,7 +12,7 @@ const ptOn=D=>D.bsd==="pt";
 function ptMsg(f){const D=isoD(f,"isomes"),r=nb(D.om),t=ptTemp(r);if(r==null)return "La température s’affiche ici.";
   if(t==null)return "⚠ "+(r<100?"Valeur trop basse : sonde en court-circuit, ou ce n’est pas une PT100.":"Valeur trop haute : sonde coupée, mauvais contact, ou ce n’est pas une PT100.")+" La température du bobinage reste vide.";
   const V=isoEnv(f),d=V.T==null?0:t-V.T;
-  return "Bobinage : "+fr(t)+" °C"+(d<-10||(d>10&&!V.chaud)?". ⚠ L’air est à "+fr(V.T)+" °C : "+(d>0?"si le groupe n’a pas tourné, ":"")+"vérifie que c’est bien une PT100 et refais la mesure.":"")}
+  return "Bobinage : "+fr(t)+" °C"+(d<-10||(d>10&&!V.chaud)?". ⚠ L’air est à "+fr(V.T)+" °C : "+(d>0?"si le groupe n’a pas tourné et que le moteur n’est pas préchauffé, ":"")+"vérifie que c’est bien une PT100 et refais la mesure.":"")}
 /* partie « bobinage » de la rubrique : choix de l'appareil, puis °C ou Ω */
 const ptH=(i,D,tbobH)=>`<div class="fl w"><span>Température du bobinage lue avec</span><select data-s="${i}" data-d="1" data-k="bsd" onchange="ptSet(this)"><option value="">Un thermomètre (°C)</option><option value="pt"${ptOn(D)?" selected":""}>Une sonde PT100 (Ω)</option></select></div>
   <div id="ptno"${ptOn(D)?` style="display:none"`:""}>${tbobH}</div>
