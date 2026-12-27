@@ -1190,6 +1190,15 @@ ok(Object.values(cal).every(v => v === true), "dossier « Mesures » : calculs P
 const isU = await pg3.evaluate(async () => { const r = {}; document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl"); tplButtons(); document.getElementById("tplcl").click(); r.menu = [...document.querySelectorAll("#tplbtns .nm")].filter(b => /isolement/i.test(b.textContent)).map(b => b.textContent).join() === MODELES.iso2.nom && !document.querySelector("#th-iso"); closeOv("tpl");
   E = exOf("iso"); const id = E.id; edOpen(); await edSave(); closeOv("pv"); const f = S.fiches.find(x => x.id === id); r.gardee = !!f && f.iso === true; E = JSON.parse(JSON.stringify(f)); edOpen(); const e = document.querySelector('#edbody [data-k="val"][data-r="0"]'); e.value = "0,5"; ein(e); r.calcul = E.sections.find(s => s.form === "iso").rows[0].res === "Non conforme" && !document.getElementById("isoassist"); closeOv("ed"); E = null; S.cur = null; return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(isU).every(v => v === true), "une seule feuille d'isolement au menu, anciennes fiches gardées (" + JSON.stringify(isU) + ")");
+// Relecture du 27/12 : retour depuis « À écrire », avertissement avant de supprimer un 1er contrôle
+const r27 = await pg3.evaluate(async () => { const r = {}, off = () => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")), q = s => document.querySelector(s);
+  off(); const k = ccTodo()[0].k; openTst("w"); await ccWrite(k); edBack(); r.ecrire = !q(".ov.on") && q("#htitle").textContent === "À écrire"; await load();
+  await useModel("procedure"); edBack(); r.modele = q("#tpl").classList.contains("on"); off();
+  const f = exOf("iso2"); await DB.put("fiches", f); await load(); isoC2(f.id); const id2 = E.id; await edSave(); off();
+  const b = q("#fmdel"), arme = async id => { FM = { id }; fmArm = false; await fmDel(b); fmArm = false; return b.textContent };
+  r.averti = /rapport du 2e contrôle/.test(await arme(f.id)); r.normal = (await arme(id2)) === "Toucher encore pour confirmer"; r.garde = S.fiches.some(x => x.id === f.id);
+  FM = null; for (const i of [f.id, id2]) await DB.del("fiches", i); S.cur = null; await load(); renderHome(); return r });
+ok(Object.values(r27).every(Boolean), "retour à « À écrire », avertissement avant de supprimer une feuille du rapport (" + JSON.stringify(r27) + ")");
 
 // ---------- 3. Ouverture sans Internet (sw.js) ----------
 console.log("3. Ouverture sans Internet");

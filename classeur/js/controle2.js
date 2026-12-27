@@ -7,6 +7,8 @@ const isoOrdN=n=>(n===1?"1er":n+"e")+" contrôle";
 const isoNum=f=>isoTrv(f).num||1;
 const isoPrec=f=>{const s=isoTrv(f).src;return s&&S.fiches.find(x=>same(x.id,s)&&x.iso===2&&!same(x.id,f.id))||null};
 const isoSuiv=f=>S.fiches.find(x=>x.iso===2&&isoTrv(x).src&&same(isoTrv(x).src,f.id)&&!same(x.id,f.id));
+/* avertissement avant de supprimer une feuille reprise dans le rapport du contrôle suivant ("" sinon) */
+const isoSort=f=>{const n=f&&f.iso===2&&isoSuiv(f);return n?"Confirmer ? Elle sortira du rapport du "+isoOrdN(isoNum(n)):""};
 /* toutes les feuilles du rapport : 1er contrôle, 2e… jusqu'à celle-ci */
 function isoChain(f){const L=[f];for(let p=isoPrec(f);p&&!L.some(x=>same(x.id,p.id));p=isoPrec(p))L.unshift(p);return L}
 const isoRate=f=>[isoD(f,"isoconcl").verdict].concat(f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(rowOn).map(r=>r.res)).some(v=>v==="Non conforme"||v==="À surveiller");

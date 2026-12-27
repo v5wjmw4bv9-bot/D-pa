@@ -18,7 +18,7 @@ function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.tit
    sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
 /* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12 */
 function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");addEnd().then(()=>{if(edOn)edBack()});return}
-  if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu&&!isoPrec(E)){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
+  if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu&&!isoPrec(E)&&!ccBtns(E).length/* ouverte depuis « À écrire » : retour à cette liste */){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */

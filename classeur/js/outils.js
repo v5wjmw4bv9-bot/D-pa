@@ -5,7 +5,9 @@
    donnees.js   stockage sur le téléphone (IndexedDB), export / import
    modeles.js   modèles de fiches, formulaires, exemples fictifs
    isolement.js contrôle d'isolement : seuils, calculs, conclusion, liste « À faire »
+   sondes.js    sonde PT100 (Ω → °C) pour la température du bobinage
    annexe-isolement.js page 2 « Annexe technique » du contrôle d'isolement
+   controle2.js 2e contrôle d'isolement après travaux
    capteurs.js  liste des capteurs du dossier « Mesures » et leurs calculs
    calculs.js   dossier « Mesures » : l'écran des calculs, procédures liées
    accueil.js   liste, recherche, dossiers, affichage d'une fiche

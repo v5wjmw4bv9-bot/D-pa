@@ -225,7 +225,7 @@ async function fmOpen(id){const f=S.fiches.find(x=>same(x.id,id));if(!f)return;c
 function fmClose(){FM=null;closeOv("fmenu")}
 async function fmShare(){const f=FM&&FM.file;if(f&&await shareFiles([f]))fmClose()}
 async function fmDel(btn){if(!FM)return;
-  if(!fmArm){fmArm=true;btn.textContent="Toucher encore pour confirmer";setTimeout(()=>{if(fmArm){fmArm=false;btn.textContent="Supprimer la fiche"}},4000);return}
+  if(!fmArm){fmArm=true;btn.textContent=isoSort(S.fiches.find(f=>same(f.id,FM.id)))||"Toucher encore pour confirmer";setTimeout(()=>{if(fmArm){fmArm=false;btn.textContent="Supprimer la fiche"}},4000);return}
   fmArm=false;const id=FM.id;fmClose();
   try{await DB.del("fiches",id);await load();await cleanup();await setDirty(true);renderHome();toast("Fiche supprimée.")}catch(e){toast("Échec de la suppression.")}}
 (()=>{let t=null,x=0,y=0,fired=false;
@@ -372,7 +372,7 @@ function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
 async function docDl(fid){const r=await DB.get("fichiers",fid);if(r)await dl(r.name||"document",r.blob)}
 let armed=null;
 async function delSheet(btn){
-  const id=S.cur;if(armed!==id){armed=id;const f0=cur(),n=f0&&f0.iso===2&&isoSuiv(f0);btn.textContent=n?"Confirmer ? Elle sortira du rapport du "+isoOrdN(isoNum(n)):"Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
+  const id=S.cur;if(armed!==id){armed=id;btn.textContent=isoSort(cur())||"Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
   armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
 /* la copie utilise les mêmes photos que la fiche d'origine, sans les enregistrer une 2e fois ; une photo n'est effacée que quand plus aucune fiche ne s'en sert (usedIds) */
