@@ -4,9 +4,9 @@
 /* PT100 selon la norme IEC 60751 : R = 100 × (1 + A·t + B·t²), et sous 0 °C un terme de plus : C·(t − 100)·t³ */
 const PTA=3.9083e-3,PTB=-5.775e-7,PTC=-4.183e-12;
 const ptOhm=t=>100*(1+PTA*t+PTB*t*t+(t<0?PTC*(t-100)*t*t*t:0));
-/* Ω → °C, au dixième. Hors de −40 à 200 °C : impossible pour un bobinage, donc null */
+/* Ω → °C, au dixième. Hors de −40 à 200 °C : impossible pour un bobinage, donc null (calculs.js donne une plage plus large) */
 const PTMIN=-40,PTMAX=200;
-function ptTemp(r){if(r==null||r<ptOhm(PTMIN)||r>ptOhm(PTMAX))return null;let a=PTMIN,b=PTMAX;while(b-a>.001){const m=(a+b)/2;if(ptOhm(m)<r)a=m;else b=m}return Math.round((a+b)*5)/10||0}
+function ptTemp(r,a=PTMIN,b=PTMAX){if(r==null||r<ptOhm(a)||r>ptOhm(b))return null;while(b-a>.001){const m=(a+b)/2;if(ptOhm(m)<r)a=m;else b=m}return Math.round((a+b)*5)/10||0}
 const ptOn=D=>D.bsd==="pt";
 /* message sous les Ω : la température trouvée, ou ce qui ne va pas */
 function ptMsg(f){const D=isoD(f,"isomes"),r=nb(D.om),t=ptTemp(r);if(r==null)return "La température s’affiche ici.";
