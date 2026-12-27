@@ -25,5 +25,3 @@ function ptSet(el){const D=E.sections[el.dataset.s].data,on=el.value==="pt";if(o
 function ptIn(el){const v=el.value.replace(/[^0-9.,]/g,"").replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==el.value)el.value=v;const D=E.sections[el.dataset.s].data;D.om=v;ptPut(D);ein(el)}
 /* l'air ou l'état de la machine change aussi le message */
 function ptShow(){const e=document.getElementById("ptmsg");if(e)e.textContent=ptMsg(E)}
-/* ligne du PDF, sous la température : la valeur lue */
-const ptPdf=D=>ptOn(D)&&D.tbob?[["Sonde PT100 (bobinage)",fr(String(D.om).trim())+" Ω"]]:[];

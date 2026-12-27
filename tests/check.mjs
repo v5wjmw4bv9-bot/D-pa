@@ -1018,12 +1018,12 @@ const isP = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   r.impossible = [null, 0, .5, 80, 180, 1078].every(o => ptTemp(o) === null);
   E = modelOf("iso2"); edOpen(); const M = isoD(E, "isomes"), W = E.sections.find(s => s.form === "iso"), q = k => document.querySelector(`#edbody [data-k="${k}"]`), vu = id => document.getElementById(id).style.display !== "none", msg = () => document.getElementById("ptmsg").textContent;
   const ch = (k, v) => { const e = q(k); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })) };
-  ch("constr", "stam"); ch("tamb", "18"); ch("hum", "50"); ch("tbob", "25"); ch("val", "64"); r.depart = vu("ptno") && !vu("ptoui") && !ptPdf(M).length;
+  ch("constr", "stam"); ch("tamb", "18"); ch("hum", "50"); ch("tbob", "25"); ch("val", "64"); r.depart = vu("ptno") && !vu("ptoui");
   ch("bsd", "pt"); r.choix = !vu("ptno") && vu("ptoui") && M.tbob === ""; ch("om", "107.8"); r.calcul = M.tbob === "20" && msg() === "Bobinage : 20 °C" && isoR40(E, W.rows[0]) === 16 && document.getElementById("r40-" + E.sections.indexOf(W) + "-0").textContent.includes("16 MΩ") && isoDiag(E).txt.includes("bobinage 20 °C");
-  const c40 = isoR40(E, W.rows[0]); ch("bsd", ""); r.retour = M.tbob === "25" && q("tbob").value === "25" && !ptPdf(M).length; ch("tbob", "20"); r.memeCalcul = isoR40(E, W.rows[0]) === c40; ch("bsd", "pt"); r.garde = M.tbob === "20" && M.om === "107.8";
+  const c40 = isoR40(E, W.rows[0]); ch("bsd", ""); r.retour = M.tbob === "25" && q("tbob").value === "25"; ch("tbob", "20"); r.memeCalcul = isoR40(E, W.rows[0]) === c40; ch("bsd", "pt"); r.garde = M.tbob === "20" && M.om === "107.8";
   ch("om", "0,3"); r.court = M.tbob === "" && msg().includes("court-circuit"); ch("om", "1078"); r.coupee = M.tbob === "" && msg().includes("coupée"); ch("om", ""); r.vide = M.tbob === "" && !msg().includes("⚠");
   ch("om", "138,5"); r.doute = M.tbob === "100" && msg().includes("n’a pas tourné"); ch("etat", ISOETAT[1]); r.chaud = msg() === "Bobinage : 100 °C"; ch("om", "96,1"); r.froid = msg().includes("vérifie que c’est bien une PT100"); ch("om", "123,2");
-  edHtml(); r.rouvre = q("om").value === "123,2" && vu("ptoui") && msg() === "Bobinage : 59,9 °C"; const [n, t] = await lire(E); r.pdf = (n === 1 && /bobinage 59,9 °C Sonde PT100 \(bobinage\) : 123,2/.test(t)) || t.slice(0, 600);
+  edHtml(); r.rouvre = q("om").value === "123,2" && vu("ptoui") && msg() === "Bobinage : 59,9 °C"; const [n, t] = await lire(E); r.pdf = (n === 1 && /Température air : 18 °C Température bobinage : 59,9 °C/.test(t) && !/PT100|123,2/.test(t)) || t.slice(0, 600);
   closeOv("ed"); E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(isP).every(v => v === true), "contrôle d'isolement 2 : sonde PT100 (" + JSON.stringify(isP) + ")");
 
