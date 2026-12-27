@@ -413,7 +413,7 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
     const sw = async (a, z) => { for (const [t, x] of [["pointerdown", a], ["pointermove", z], ["pointerup", z]]) g.dispatchEvent(new PointerEvent(t, { isPrimary: true, clientX: x, clientY: 300, bubbles: true })); g.click(); await w() };
     await rsZoom(0); const s = [n()], u = [document.getElementById("bigimg").src]; await sw(300, 100); s.push(n()); u.push(document.getElementById("bigimg").src); await sw(300, 100); s.push(n()); await sw(300, 100); s.push(n()); await sw(100, 300); s.push(n());
     r.swipe = s.join() === "1 / 3,2 / 3,3 / 3,3 / 3,2 / 3" && u[0] !== u[1] && g.style.display === "flex"; await sw(200, 200); r.tapClose = g.style.display === "none" && !ZG }
-  await annOpen("res", 0); await new Promise(k => setTimeout(k, 400)); const W = A.im.width; A.shapes.push({ t: "e", x: W / 2, y: 600, rx: 200, ry: 100, c: "Borne" }); const rid0 = A1.rid; await annClose(true);
+  await annOpen("res", 0); for (let k = 0; k < 100 && !A; k++) await new Promise(r => setTimeout(r, 50)); const W = A.im.width; A.shapes.push({ t: "e", x: W / 2, y: 600, rx: 200, ry: 100, c: "Borne" }); const rid0 = A1.rid; await annClose(true);
   r.ann = W === 2000 && E.res[0].shapes.length === 1 && E.res[0].rid !== rid0 && (await DB.get("fichiers", A1.fid)).blob.size === b.size && document.getElementById("rsv").classList.contains("on"); closeOv("rsv");
   { const o = E; E = JSON.parse(JSON.stringify(E)); galGo(0, "0"); rsPick(0); await qualGo(85); const q = E.sections[0].items[0].files[0]; r.follow = q.shapes[0].x === 1500 && q.shapes[0].rx === 300 && q.shapes[0].c === "Borne" && q.rid !== q.fid; E = o; edHtml() }
   tick().checked = false; afSet(false); r.lock = E.afinir === 1 && tick().checked;
@@ -428,7 +428,7 @@ const rsv = await pg.evaluate(async () => { const r = {}, has = async id => !!(a
     await edSave(); closeOv("pv"); await cleanup(); S.cur = id; editSheet(); I()[0].shapes = [{ t: "e", x: 1000, y: 600, rx: 200, ry: 100 }]; const f0 = I()[0].src.fid;
     delFile(0, 0, "0"); await T(); const z = E.res[E.res.length - 1]; r.back = E.res.length === 2 && I().length === 1 && z.fid === f0 && (await DB.get("fichiers", f0)).blob.size === b.size && await has(z.rid);
     galGo(0, "0"); rsPick(1); await qualGo(85); r.again = I()[1].shapes[0].x === 1500 && I()[1].src.w === 3000;
-    delFile(0, 1, "0"); await T(); await annOpen("res", 1); await T(); r.scale = Math.round(A.shapes[0].x) === 1000; await annClose(false);
+    delFile(0, 1, "0"); await T(); await annOpen("res", 1); for (let k = 0; k < 100 && !A; k++) await new Promise(r => setTimeout(r, 50)); r.scale = Math.round(A.shapes[0].x) === 1000; await annClose(false);
     addItem(0); delItem(0, 0); await T(); r.step = E.res.length === 3;
     galGo(0, "0"); PICK.q = 0; closeOv("qual"); await give([mk("e.jpg")]); delFile(0, 0, "0"); await T(); r.direct = E.res.length === 4 && await has(E.res[3].fid);
     await dropDraft(); E = JSON.parse(keepE); E.updatedAt = Date.now(); E.sections[0].items[0].files = []; E.res = [A1, B1, C1]; await edSave(); closeOv("pv"); r.orig3 = await has(A1.fid) && await has(B1.fid);
@@ -837,9 +837,9 @@ const rl = await pg.evaluate(async () => { document.querySelectorAll(".ov.on").f
   const z = { t: "r", x: 300, y: 300, rx: 60, ry: 50, c: "Borne" }, P = o => Object.assign({ fid: id, rid: id, lg: "num", shapes: [JSON.parse(JSON.stringify(z))] }, o || {});
   E = modelOf("procedure"); E.titre = "Relecture"; const it = E.sections[0].items[0];
   it.files = [P({ pl: "c" }), P(), P({ pl: "c" })]; edOpen(); const avant = JSON.stringify(E);
-  await annOpen(0, 2, "0"); await T(200); r.n0 = A.n0; r.lg = document.getElementById("anlg").style.display === "";
+  await annOpen(0, 2, "0"); for (let k = 0; k < 100 && !A; k++) await new Promise(r => setTimeout(r, 50)); r.n0 = A.n0; r.lg = document.getElementById("anlg").style.display === "";
   A.shapes[0].np = { x: 1, y: 1 }; A.shapes[0].c = "Autre"; await annClose(false); r.ign = JSON.stringify(E) === avant;
-  await annOpen(0, 1, "0"); await T(200); A.shapes[0].c = "Autre"; const a = annClose(true), b = annClose(true); await a; await b;
+  await annOpen(0, 1, "0"); for (let k = 0; k < 100 && !A; k++) await new Promise(r => setTimeout(r, 50)); A.shapes[0].c = "Autre"; const a = annClose(true), b = annClose(true); await a; await b;
   r.term = it.files[1].shapes[0].c === "Autre" && it.files[1].rid !== id && !document.getElementById("ann").classList.contains("on");
   // photo illisible (HEIC sur PC) : refusée ; déjà dans une fiche : sautée dans le PDF
   PICK = { i: 0, j: "0" }; await onFiles({ target: { files: [new File([new Uint8Array(50)], "a.heic", { type: "image/heic" })], value: "" } }); r.heic = it.files.length === 3 && /illisible/.test(document.getElementById("toast").textContent);
@@ -1187,8 +1187,8 @@ ok(Object.values(capt).every(v => v === true), "dossier « Mesures » : les autr
 ok(Object.values(calw).every(v => v === true), "dossier « Mesures » : procédures à écrire (" + JSON.stringify(calw) + ")");
 ok(Object.values(cal).every(v => v === true), "dossier « Mesures » : calculs PT100, TI, 4-20 mA et procédure liée (" + JSON.stringify(cal) + ")");
 
-// Icône « Calculs » : un calcul choisi dans la liste, triphasé au départ, valeurs gardées d'un calcul à l'autre
-const gec = await pg3.evaluate(() => { const r = {}, res = () => document.getElementById("ccres").textContent.replace(/\u00a0/g, " "), ch = (c, v) => { const e = document.querySelector(`#calc [data-c="${c}"]`); e.value = v; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })) }, set = (k, o) => { delete CCV.ge; ccOpen("ge", k); Object.entries(o).forEach(([c, v]) => ch(c, v)); return res() };
+// Icône « Calculs » : une fiche par calcul, rangées en dossiers, triphasé au départ
+const gec = await pg3.evaluate(() => { const r = {}, res = () => document.getElementById("ccres").textContent.replace(/\u00a0/g, " "), ch = (c, v) => { const e = document.querySelector(`#calc [data-c="${c}"]`); e.value = v; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })) }, set = (k, o) => { ccOpen(k); ccClr(); Object.entries(o).forEach(([c, v]) => ch(c, v)); return res() };
   const T = { p: [[{ I: "100" }, /^55,4 kWPuissance apparente : 69,3 kVAPuissance réactive : 41,6 kvar$/], [{ ty: "Monophasé", I: "10", co: "1" }, /^2,3 kW/], [{ I: "100", co: "" }, /^69,3 kVA/], [{ I: "100", co: "1,2" }, /entre 0 et 1/], [{ I: "10", U: "0" }, /à 0/]],
     i: [[{ Pn: "200" }, /^288,7 ASoit 160 kW$/], [{ Pn: "160", pu: "kW" }, /^288,7 ASoit 200 kVA$/], [{ ty: "Monophasé", Pn: "2,3" }, /^10 A/]],
     ch: [[{ S: "200", I: "288,68" }, /diesel : 100 %.*160 kW sur 160 kW.*alternateur : 100 %/], [{ S: "200", I: "288,68", co: "1" }, /diesel : 125 %.*diesel en surcharge/], [{ S: "200", I: "40" }, /encrasse/]],
@@ -1203,11 +1203,13 @@ const gec = await pg3.evaluate(() => { const r = {}, res = () => document.getEle
     bat: [[{ ah: "180", ic: "2" }, /3,8 jours/], [{ ah: "100", ig: "10" }, /environ 12 h/]], cou: [[{ pt: "300", g1: "200", g2: "200" }, /à 75 %Groupe 1 : 150 kW.*ne suffisent pas\.$/], [{ pt: "500", g1: "200", g2: "200" }, /pour cette charge/]],
     ohm: [[{ oU: "230", oP: "1000" }, /^4,35 A52,9 Ω$/], [{ oU: "24", oI: "2" }, /^12 Ω48 W$/], [{ oI: "2", oR: "12" }, /^24 V48 W$/], [{ oR: "12", oP: "48" }, /^24 V2 A$/], [{ oI: "2", oP: "48" }, /^24 V12 Ω$/], [{ oU: "24", oR: "12" }, /^2 A48 W$/], [{ oU: "1", oI: "1", oR: "1" }, /seulement deux/]] };
   const faux = []; for (const k in T) T[k].forEach(([o, m], i) => { const t = set(k, o); if (!m.test(t)) faux.push(k + i + " " + t) }); r.calculs = faux.length ? faux : true;
-  r.tousTestes = GEC.every(g => T[g.k]) && GEC.length === Object.keys(T).length; r.vides = GEC.every(g => set(g.k, {}) === "Le résultat s’affiche ici.");
-  r.tri = set("p", {}) && CCV.ge.ty === "Triphasé" && CCV.ge.U === "400"; ch("ty", "Monophasé"); r.mono = CCV.ge.U === "230"; ch("U", "240"); ch("ty", "Triphasé"); r.tapee = CCV.ge.U === "240";
-  ch("I", "50"); const s = document.getElementById("ccsub"); s.value = "cab"; s.dispatchEvent(new Event("change")); r.gardees = document.querySelector('#calc [data-c="I"]').value === "50"; ccClr(); r.efface = document.getElementById("ccsub").value === "cab" && CCV.ge.I === ""; r.sansProc = !document.getElementById("ccproc");
-r.choix = document.querySelectorAll("#ccsub optgroup option").length === GEC.length;
-  closeOv("calc"); goUp("t"); delete CCV.ge; document.querySelector('#flds [data-key="k"]').click(); r.icone = document.getElementById("calc").classList.contains("on") && document.querySelector("#calcb h2").textContent === "Calculs"; closeOv("calc"); r.accueil = document.getElementById("htitle").textContent === "Classeur"; r.separe = !CALC.some(c => c.k === "ge"); delete CCV.ge; goUp("t"); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+  r.tousTestes = GEC.every(g => T[g.k] && g.d && g.do) && GEC.length === Object.keys(T).length; r.vides = GEC.every(g => set(g.k, {}) === "Le résultat s’affiche ici.");
+  set("p", {}); r.tri = CCV.p.ty === "Triphasé" && CCV.p.U === "400"; ch("ty", "Monophasé"); r.mono = CCV.p.U === "230"; ch("U", "240"); ch("ty", "Triphasé"); r.tapee = CCV.p.U === "240"; r.sansProc = !document.getElementById("ccproc") && !document.getElementById("ccvoir");
+  const K = CALC.concat(GEC).map(c => c.k); r.cles = new Set(K).size === K.length; closeOv("calc"); goUp("t");
+  const H = () => [...document.querySelectorAll("#list .card h2")].map(x => x.textContent), t = () => document.getElementById("htitle").textContent, back = () => document.getElementById("hback").click();
+  document.querySelector('#flds [data-key="k"]').click(); const D = [...document.querySelectorAll("#list [data-do]")].map(x => x.dataset.do); r.icone = t() === "Calculs" && D.join() === "Électricité,Groupe,Câbles et moteurs,Gasoil et batterie" && !document.getElementById("cctodo");
+  let n = 0; for (const d of D) { document.querySelector(`#list [data-do="${d}"]`).click(); if (t() === d) n += H().length; back() } r.fiches = n === GEC.length && t() === "Calculs";
+  const q = document.getElementById("q"), f = v => { q.value = v; q.dispatchEvent(new Event("input", { bubbles: true })); return H().join() }; r.cherche = q.style.display === "" && f("gasoil").startsWith("Autonomie en gasoil") && f("PT100") === "" && /Aucun calcul/.test(document.getElementById("list").textContent); f("gasoil"); document.querySelector("#list .card").click(); r.ouvre = document.querySelector("#calcb h2").textContent === "Autonomie en gasoil"; closeOv("calc"); back(); r.efface = t() === "Calculs" && q.value === ""; back(); r.accueil = t() === "Classeur"; openTst(); r.separe = t() === "Mesures" && f("gasoil") === "Jauge de niveau (gasoil)"; goUp("t"); GEC.forEach(g => delete CCV[g.k]); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(gec).every(v => v === true), "icône « Calculs » (" + JSON.stringify(gec) + ")");
 // Une seule feuille d'isolement dans le menu ; une fiche faite avec l'ancienne s'ouvre et se modifie toujours
 const isU = await pg3.evaluate(async () => { const r = {}; document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl"); tplButtons(); document.getElementById("tplcl").click(); r.menu = [...document.querySelectorAll("#tplbtns .nm")].filter(b => /isolement/i.test(b.textContent)).map(b => b.textContent).join() === MODELES.iso2.nom && !document.querySelector("#th-iso"); closeOv("tpl");

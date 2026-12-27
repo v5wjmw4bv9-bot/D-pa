@@ -14,7 +14,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/annexe-isolement.js` : page 2 « Annexe technique » en option du contrôle d'isolement (textes et dessin)
 - `classeur/js/controle2.js` : 2e contrôle d'isolement après travaux (bouton, travaux cochés, valeurs d'avant)
 - `classeur/js/capteurs.js` : liste des capteurs du dossier « Mesures » et leurs calculs (sondes, TI, TP, 4-20 mA, tension, pression, jauge, vitesse). Un nouveau capteur s'ajoute ici
-- `classeur/js/groupe.js` : icône « Calculs » de l'accueil, séparée de « Mesures » : une liste de calculs (puissance, courant, charge, câble, gasoil…). Un nouveau calcul s'ajoute ici
+- `classeur/js/groupe.js` : icône « Calculs » de l'accueil, séparée de « Mesures » : une fiche par calcul (puissance, courant, charge, câble, gasoil…), rangées en dossiers. Un nouveau calcul s'ajoute ici
 - `classeur/js/calculs.js` : dossier « Mesures » de l'accueil (l'écran d'un calcul, procédure liée à chaque calcul, dossier « À écrire »)
 - `classeur/js/accueil.js` : liste, recherche, dossiers, affichage d'une fiche
 - `classeur/js/experience.js` : retours d'expérience (fiche « Expérience » à cinq questions, « Déjà vécu » sous une fiche liée)
