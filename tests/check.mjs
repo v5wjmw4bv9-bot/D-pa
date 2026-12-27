@@ -55,6 +55,7 @@ await pg.addInitScript(mock);
 // les vrais modules PDF sont testés à part, à la fin
 await pg.route(/^https?:|jspdf\.umd/, r => r.abort());
 await pg.goto("file://" + page); await pg.waitForTimeout(800);
+await pg.evaluate(() => porte(""));/* appareil vide : on ouvre le classeur pour la suite (écran testé à part, plus bas) */
 await pg.evaluate(() => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")));
 // aperçu : version de test qui ouvre juste la fenêtre (le vrai est testé à la fin)
 await pg.evaluate(() => { window.showPdf = async (blob, name) => { PV = { blob, name }; openOv("pv") } });
@@ -1242,6 +1243,32 @@ console.log("3. Ouverture sans Internet");
   N.mode = "ok"; const m6 = await visite(copie("C")); ok(m6.v === "C" && m6.f && m6.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify(m6) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();
+}
+
+// Appareil vide : seul « Importer » ; un appareil déjà utilisé s'ouvre toujours ; stockage en panne ≠ appareil vide
+{
+  const nav = async (cx, init) => { const p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.route(/^https?:/, r => r.abort()); if (init) await p.addInitScript(init); await p.goto("file://" + page); await p.waitForTimeout(700); return p };
+  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => t.includes("Sauvegarde") && t.includes("Procédures") && !t.includes("Aucune donnée");
+  const neuf = () => browser.newContext({ viewport: { width: 400, height: 800 } });
+  const c1 = await neuf(), a = await nav(c1), r = {};
+  r.vide = await vu(a) === vide && await a.title() === "Classeur"; await a.reload(); await a.waitForTimeout(700); r.vide2 = await vu(a) === vide;
+  const zips = await a.evaluate(async () => { const f = modelOf("procedure"); f.id = "z1"; f.titre = "Ma fiche"; f.createdAt = f.updatedAt = 1; const e = x => new TextEncoder().encode(x), b = async L => [...new Uint8Array(await zip(L).arrayBuffer())];
+    return { autre: await b([{ n: "photo.txt", d: e("rien") }]), ancien: await b([{ n: "Classeur/fiches.json", d: e(JSON.stringify({ fiches: [f] })) }]) } });
+  const donne = async (p, buf) => { const [fc] = await Promise.all([p.waitForEvent("filechooser"), p.click("#porteb")]); await fc.setFiles({ name: "x.zip", mimeType: "application/zip", buffer: Buffer.from(buf) }); await p.waitForTimeout(500) };
+  await donne(a, zips.autre); r.autreZip = (await vu(a)).startsWith(vide) && await a.isEnabled("#porteb");
+  await donne(a, [1, 2, 3]); r.pasUnZip = (await vu(a)).startsWith(vide);
+  const a2 = await nav(c1); await donne(a, zips.ancien); r.import = ouvert(await vu(a)) && await a.evaluate(() => S.fiches.length === 1);
+  await a2.evaluate(() => tabSync()); r.autreOnglet = ouvert(await vu(a2)); await a2.close();
+  await a.reload(); await a.waitForTimeout(700); r.rouvert = ouvert(await vu(a));
+  await a.evaluate(async () => { FM = { id: "z1" }; fmArm = true; await fmDel({}) }); await a.reload(); await a.waitForTimeout(700); r.toutSupprime = await a.evaluate(() => S.fiches.length === 0) && ouvert(await vu(a));
+  /* appareil d'avant cette version : des fiches seulement, aucune autre trace */
+  const c2 = await neuf(), b = await nav(c2); await b.evaluate(async () => { const f = modelOf("procedure"); f.id = "o1"; f.titre = "Ancienne"; await DB.clr("meta"); await DB.put("fiches", f) }); await b.reload(); await b.waitForTimeout(700); r.appareilActuel = ouvert(await vu(b));
+  const c = await nav(c2, () => { IDBFactory.prototype.open = () => { throw new Error("panne") } }); r.panne = /pas pu être lues\. \| Réessayer$/.test(await vu(c));
+  const d = await nav(c2, () => { IDBObjectStore.prototype.getAllKeys = () => { throw new Error("panne") } }); r.panneLecture = /pas pu être lues\. \| Réessayer$/.test(await vu(d));
+  const l = await nav(c2, () => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...x) { const q = {}; setTimeout(() => { const v = o.apply(this, x); v.onsuccess = () => { q.result = v.result; q.onsuccess() } }, 9500); return q } });
+  r.attente = !/Aucune|Importer|Sauvegarde/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
+  ok(Object.values(r).every(Boolean), "appareil vide : seulement « Importer » ; appareil déjà utilisé toujours ouvert (" + JSON.stringify(r) + ")");
+  await c1.close(); await c2.close();
 }
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
