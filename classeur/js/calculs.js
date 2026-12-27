@@ -9,13 +9,13 @@ const ccSg=(x,n)=>(+x.toFixed(n)>0?"+":"")+ccR(x,n);
 /* courant : 3 chiffres après la virgule sous 1 A (secondaire d'un TI), 2 sinon */
 const ccA=x=>ccR(x,Math.abs(x)<1?3:2);
 const CCPT=[-50,600];/* plage acceptée pour une PT100, plus large que pour un bobinage (échappement…) */
-/* calibres courants de TI (primaire, en A) ; à 6 % près = « calibre courant proche » */
+/* calibres standard de TI (primaire, en A) ; à 6 % près = « calibre standard proche » (pas répété s’il est égal au résultat) */
 const CCTI=[50,60,75,80,100,120,125,150,160,200,250,300,400,500,600,750,800,1000,1200,1250,1500,1600,2000,2500,3000,4000,5000];
 /* étiquette du TI pas accessible (demandé par Gio 27/12) : calibre retrouvé avec le courant de l'automate et celui du secondaire */
 const ccCal=v=>{if(v.a==null||v.m==null)return v.a!=null||v.m!=null?[["Sans le primaire du TI, remplis les deux courants pour retrouver son calibre.",""]]:[];
   if(!v.a||!v.m)return [["Il faut du courant : fais la mesure avec le groupe en charge.","w"]];
   const x=v.a/v.m*v.s,P=CCTI.filter(c=>Math.abs(x-c)/c<=.06),L=[[`Calibre retrouvé : |${ccR(x,0)}/${v.s}|`,"g"]];
-  L.push([P.length?`Calibre courant proche : ${P.map(c=>ccR(c,0)+"/"+v.s).join(" ou ")}`:"Aucun calibre courant proche : vérifie les deux mesures (même phase, même moment).",P.length?"":"w"]);
+  if(P.length!==1||P[0]!==Math.round(x))L.push([P.length?`Calibre standard proche : ${P.map(c=>ccR(c,0)+"/"+v.s).join(" ou ")}`:"Aucun calibre standard proche : vérifie les deux mesures (même phase, même moment).",P.length?"":"w"]);
   L.push(["C’est le calibre réglé dans l’automate, pas forcément celui du TI monté. Pour vérifier : pince sur le câble de puissance de la même phase, tu dois trouver le courant de l’automate.",""]);
   if(v.m<v.s*.1)L.push(["Courant faible : résultat peu précis. Refais la mesure avec plus de charge.","w"]);
   if(v.m>v.s*1.2)L.push([`Plus de ${v.s} A au secondaire : vérifie la mesure, ou choisis l’autre secondaire (5 ou 1).`,"w"]);
