@@ -1,0 +1,4 @@
+# Fichiers de travail à ne pas publier sur le site (GitHub Pages en faisait des pages visibles)
+exclude:
+  - CLAUDE.md
+  - tests
