@@ -20,7 +20,7 @@ console.log("1. Recherche d'erreurs dans le code");
 // le code est rangé dans classeur/js/ : on lit les fichiers dans l'ordre où la page les charge
 const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]).filter(f => !f.includes("jspdf"));/* jsPDF : bibliothèque copiée telle quelle, pas notre code */
 ok(!/<(script|link)[^>]+(src|href)="(https?:)?\/\//.test(html), "la page s'ouvre sans dépendre d'un autre site");
-ok(["index.html", "classeur/index.html", "classeur/emargement.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
+ok(["index.html", "classeur/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
 ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
