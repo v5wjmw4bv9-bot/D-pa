@@ -12,6 +12,18 @@ const geBad=(v,...K)=>K.some(k=>v[k]===0)?[["Une des valeurs est à 0 : vérifie
 const geA=x=>ccR(x,x<1?3:x<10?2:1);
 const geVide=(v,...K)=>K.some(k=>v[k]==null);
 const geH=h=>h>=48?`${ccR(h/24,1)} jours`:`${ccR(h,1)} h`;
+/* SECTION DU CÂBLE (demandé par Gio 27/12 : câbles provisoires dehors, banc de charge ou groupe de secours, H07RN-F, un conducteur par câble, un câble ou plus par phase).
+   Valeurs relevées dans des tableaux de fabricants, ne pas les changer sans source :
+   - GSI : intensité d'un câble H07RN-F à 1 conducteur, cuivre, triphasé, à l'air libre à 30 °C, usage mobile (âme à 60 °C). La Triveneta Cavi (tables_EN.pdf) et Top Cable (Xtrem H07RN-F, colonne « mobile ») donnent les mêmes.
+     Les tableaux « installation fixe » (âme à 85 °C, ex. Nexans Titanex 50 mm² = 203 A) sont plus hauts : pas pour des câbles posés au sol.
+   - GST : correction selon la température de l'air ; GSN : 1 à 6 câbles par phase, tous en contact (La Triveneta Cavi)
+   - GSR : câble laissé sur touret ventilé, selon le nombre de couches (BS 7671, tableau 4F1A) */
+const GSI=[[4,30],[6,38],[10,53],[16,71],[25,94],[35,117],[50,148],[70,185],[95,222],[120,260],[150,300],[185,341],[240,407]];
+const GST={"≤ 30":1,35:.91,40:.82,45:.71,50:.58},GSN=[1,.8,.7,.65,.6,.57],GSR={"Non":1,"1 couche":.85,"2 couches":.65,"3 couches":.45,"4 couches":.35};
+/* plus petite section qui convient avec n câbles par phase : courant, puis chute de tension */
+const geSec=(v,I,n)=>{const k=GSN[n-1]*GST[v.ta]*GSR[v.tr]*n,tient=GSI.find(x=>x[1]*k>=I);
+  const du=s=>(v.ty==="Monophasé"?2:Math.sqrt(3))*I*(v.lg||0)*(.023/s*v.co+.00008*Math.sqrt(1-v.co*v.co))/n;
+  const x=GSI.find(x=>x[1]*k>=I&&du(x[0])<=v.U*v.dm/100);return x?{n,s:x[0],iz:x[1]*k,du:du(x[0]),long:x!==tient,t:(n>1?n+" × ":"")+x[0]+" mm²"}:null};
 const GEC=[
   {k:"p",do:"Puissance et courant",d:"U et I → kW, kVA, kvar",n:"Puissance (P = U × I)",mo:"kw kva kvar watt apparente active réactive triphasé monophasé",f:[geTY,geU,geI,geC],
     r:v=>{if(geVide(v,"U","I"))return [];const b=geBad(v,"U","co");if(b)return b;
@@ -35,6 +47,18 @@ const GEC=[
       if(m>100.5)L.push(["Moteur diesel en surcharge.","w"]);if(a>100.5)L.push(["Alternateur en surcharge.","w"]);
       if(m<30)L.push(["Charge faible : longtemps sous 30 % environ, un moteur diesel s’encrasse.",""]);return L},
     aide:geAU+" Le moteur diesel est limité en kW, l’alternateur en kVA.",fo:"Moteur : kW mesurés ÷ (kVA de la plaque × cos φ de la plaque) × 100. Alternateur : kVA mesurés ÷ kVA de la plaque × 100."},
+  {k:"sec",do:"Tension et câbles",d:"Puissance et longueur → mm² par phase",n:"Section du câble",mo:"dimensionnement dimensionner câbles h07rn-f souple banc de charge secours extérieur provisoire touret intensité admissible",
+    f:[geTY,geU,["Pn","Puissance ou courant",{ex:"200"}],["pu","Donné en",{opt:["kVA","kW","A"]}],geC,["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["ta","Température de l’air",{un:"°C",opt:["≤ 30","35","40","45","50"]}],["tr","Câble laissé sur touret",{opt:Object.keys(GSR)}],["dm","Chute de tension maxi",{un:"%",def:"5"}]],
+    r:v=>{if(geVide(v,"U","Pn"))return [];const b=geBad(v,"U","Pn","co","dm");if(b)return b;if(geVide(v,"co","dm"))return [["Remplis le cos φ et la chute de tension maxi.","w"]];
+      const I=v.pu==="A"?v.Pn:(v.pu==="kW"?v.Pn/v.co:v.Pn)*1000/geK(v)/v.U,C=GSN.map((_,i)=>i+1).map(n=>geSec(v,I,n)).filter(Boolean),c=C[0];
+      if(!c)return [[`Courant : ${geA(I)} A. Même 6 câbles de 240 mm² par phase ne suffisent pas dans ces conditions.`,"w"]];
+      const L=[[`Par phase : |${c.t}|`,"g"],[`Courant : ${geA(I)} A. Ce câblage supporte ${ccR(Math.floor(c.iz),0)} A : règle la protection entre les deux.`,""]];
+      L.push(v.lg?[`Chute de tension : ${ccR(c.du/v.U*100,1)} % (${ccR(c.du,1)} V)${c.long?". C’est la longueur qui impose cette section.":""}`,""]:["Remplis la longueur pour vérifier la chute de tension.","w"]);
+      if(C[1])L.push([`Autre possibilité : ${C[1].t} par phase`,""]);
+      if(v.tr!=="Non")L.push(["Déroule tout le câble si tu peux : enroulé, il chauffe beaucoup plus.","w"]);
+      L.push(["Aide au choix : le tableau du fabricant de ton câble passe avant. Le court-circuit et le déclenchement de la protection ne sont pas vérifiés.",""]);return L},
+    aide:"Pour du H07RN-F en cuivre, un conducteur par câble, posé au sol à l’air libre. En plein soleil, choisis une température plus haute. Plusieurs câbles par phase : même longueur et même section. Câble de terre non calculé.",
+    fo:"Intensités de tableaux de fabricants (La Triveneta Cavi, Top Cable) : câble en usage mobile, 30 °C, âme à 60 °C maximum. Elles sont réduites selon la température, le nombre de câbles par phase (2 : × 0,8 ; 3 : × 0,7 ; 4 : × 0,65 ; 5 : × 0,6 ; 6 : × 0,57) et le touret (1 à 4 couches : × 0,85 à 0,35, norme BS 7671). La section doit supporter le courant et respecter la chute de tension maxi, calculée comme dans « Chute de tension dans le câble »."},
   {k:"uv",do:"Tension et câbles",d:"400 V ↔ 230 V",n:"Tension entre phases ↔ phase-neutre",mo:"400 230 simple composée volt racine",f:[["Uc","Tension entre phases",{un:"V",ex:"400"}],["Vs","Tension phase-neutre",{un:"V",ex:"230"}]],
     r:v=>{const L=[];if(v.Uc!=null)L.push([`Phase-neutre : |${ccR(v.Uc/Math.sqrt(3),1)} V|`,"g"]);
       if(v.Vs!=null)L.push([`Pour ${ccR(v.Vs,1)} V phase-neutre : |${ccR(v.Vs*Math.sqrt(3),1)} V| entre phases`,L.length?"":"g"]);return L},
