@@ -9,7 +9,7 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
   QUICK=true;$("#pvEd").style.display="";
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
   f.sections.forEach(s=>{if(!f.simple)(s.items||[]).forEach(x=>addP(x.proc));/* fiche simple : le lien est dans le PDF, à côté de l'étape */(s.rows||[]).forEach(r=>addP(r.proc));if(s.type==="docs")(s.files||[]).forEach(x=>L.push(`<button onclick="docDl('${esc(x.fid)}')">📎 ${esc(x.name||"Document")}</button>`))});
-  const c2=isoC2Btn(f);if(c2)L.unshift(c2);
+  L.unshift(...ccBtns(f));const c2=isoC2Btn(f);if(c2)L.unshift(c2);
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
   try{await viewPdf()}catch(e){}if(!same(S.cur,id))return;/* fiche déjà refermée entre-temps */if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
 function quickEnd(){QUICK=false;$("#pvq").style.display="none";$("#pvEd").style.display="none"}
@@ -136,7 +136,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
   const end=async()=>{stop();if(!D)return;const c=D;D=null;c.classList.remove("drag");c.style.transform="";justDragged=true;setTimeout(()=>justDragged=false,400);
     const into=TG;tgt(null);const u=document.getElementById("fup");if(u)u.style.display="none";
     const L=list();if(!L)return;S.listes.parent=S.listes.parent||{};const k=c.dataset.key;
-    if(into){const dest=into.id==="fup"?par(into.dataset.lvl):into.dataset.key;if(dest&&isIn(dest,k)){toast("Impossible : ce dossier est déjà dedans.");renderHome();return}if(dest)S.listes.parent[k]=dest;else delete S.listes.parent[k];
+    if(into){const dest=into.id==="fup"?par(into.dataset.lvl):into.dataset.key;if(dest&&!okKey(dest)){toast("On ne peut pas ranger un dossier ici.");renderHome();return}if(dest&&isIn(dest,k)){toast("Impossible : ce dossier est déjà dedans.");renderHome();return}if(dest)S.listes.parent[k]=dest;else delete S.listes.parent[k];
       try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(dest?"Rangé dans « "+keyName(dest)+" ».":"Remis à l’accueil.")}catch(e){toast("Échec de l’enregistrement.")}
       renderHome();return}
     const O=(S.listes.ordre||[]).slice(),cur=[...L.children].map(x=>x.dataset.key);
@@ -151,15 +151,15 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
    Les trois grands dossiers de l'accueil (Clients, Procédures, Procédures de dépannage) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
-const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["f"]);/* f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
+const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","f"]);/* t = « Tests » (calculs, voir calculs.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
 /* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
 const inSub=(f,k)=>!!f.dossier&&S.listes.dossier.includes(f.dossier)&&isIn(par("d:"+f.dossier),k);
-const keyName=k=>k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
+const keyName=k=>k==="t"?"Tests":k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
 const openKey=k=>{if(k==="f")openAf();else if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAuto(AUTO.findIndex(a=>"a:"+a[0]===k));else openPdN(k.slice(2))};
 const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
-const goUp=k=>{S.ph=null;S.af=false;const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
+const goUp=k=>{S.ph=null;S.af=false;S.tst=false;const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
 const upLbl=k=>{const p=par(k);return "‹ "+(p?esc(keyName(p)):"Accueil")};
 const plural=(n,m)=>`${n} ${m}${n>1?"s":""}`;
 /* Dossier comme dans l'appli Fichiers : icône de dossier bleue, nom, nombre de fiches (en grille) */
@@ -168,7 +168,7 @@ const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient i
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
-const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B",f:"#C48835"};
+const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B",t:"#4C8C5A",f:"#C48835"};
 /* même famille que l'icône « carnet » de Gio : carré bleu, dessin blanc */
 const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><path d="M50 30c8-6 19-8 30-6v46c-11-2-22 0-30 6z" fill="#fff" opacity=".92"/><path d="M50 30v46" stroke="#3a4bb0" stroke-width="2.5"/>';
 const ICO={
@@ -177,9 +177,11 @@ const ICO={
   "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
 /* À finir : crayon */
 ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
+/* Tests : multimètre (écran, bouton rond, deux bornes) */
+ICO.t='<rect x="27" y="17" width="46" height="66" rx="8" fill="#fff"/><rect x="34" y="25" width="32" height="14" rx="3" fill="#3a4bb0"/><circle cx="50" cy="56" r="10.5" fill="none" stroke="#3a4bb0" stroke-width="3.5"/><path d="M50 56l5-6" stroke="#3a4bb0" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="75" r="2.8" fill="#3a4bb0"/><circle cx="60" cy="75" r="2.8" fill="#3a4bb0"/>';
 /* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
-const topKey=()=>{if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
-const openAf=()=>{S.ph=null;S.af=true;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
+const topKey=()=>{if(S.tst)return "t";if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
+const openAf=()=>{S.ph=null;S.af=true;S.tst=false;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
 const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 const tile=(k,nm,info,click)=>ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm).concat(phKeys())).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
@@ -187,6 +189,7 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
   AUTO.forEach((a,i)=>{const k="a:"+a[0],n=base.filter(f=>autoOf(f)===a&&!inSub(f,k)).length;FD.push([k,tile(k,a[2],cnt(n,k),`openAuto(${i})`)])});
   S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,v,cnt(n,k),`openPd(${i})`)])});
+  FD.push(["t",tile("t","Tests",plural(CALC.length,"calcul"),"openTst()")]);
   const nf=S.fiches.filter(f=>f.afinir).length;if(nf)FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* seulement s'il y a des fiches à finir */
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
@@ -202,9 +205,9 @@ const eqGroups=L=>EQUIP.map(([k])=>{const l=eqLbl(k);const V=[...new Set(L.flatM
   return [k,l,V.map(v=>[v,L.filter(f=>{const X=eqVals(f,k);return X.includes(v)||X.includes("Tous")})]),T]}).filter(x=>x[2].length||x[3].length);
 const EQTOUS={automate:"Tous les automates",generatrice:"Toutes les génératrices",moteur:"Tous les moteurs",regulateur:"Tous les régulateurs"};
 const openEq=(k,v,r)=>{S.eq=k?[k,v,r]:null;/* équipement, marque, référence */renderHome();window.scrollTo(0,0)};
-const openAuto=i=>{S.ph=null;S.af=false;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
-const openPd=i=>{S.ph=null;S.af=false;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
-const openClient=k=>{S.ph=null;S.af=false;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
+const openAuto=i=>{S.ph=null;S.af=false;S.tst=false;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
+const openPd=i=>{S.ph=null;S.af=false;S.tst=false;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
+const openClient=k=>{S.ph=null;S.af=false;S.tst=false;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
 /* barre à gauche de la carte = couleur du grand dossier (Procédures turquoise, Dépannage corail), demandé par Gio 21/12 */
 const cardHtml=(f,sub)=>{const ge=geOf(f),a=autoOf(f),bc=a&&ICOL["a:"+a[0]];return `<div class="card${signedOf(f)?" done":""}"${bc?` style="border-left-color:${bc}"`:""} data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><h2>${esc(ge||f.titre)}</h2>${ge?`<div class="sub">${esc(f.titre)}</div>`:""}${sub||""}${okBadge(f)}<span class="mut">${new Date(f.createdAt||f.updatedAt||Date.now()).toLocaleDateString("fr-FR")}</span></div>`};
 /* Appui long sur une fiche d'une liste : menu « Partager » (le PDF, par le partage de l'iPhone) et « Supprimer » (avec confirmation).
@@ -276,6 +279,7 @@ function renderList(){
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   if(qi){qi.style.display=qa?"":"none";if(!qa&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
+  if(S.tst){el.innerHTML=ccList();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);

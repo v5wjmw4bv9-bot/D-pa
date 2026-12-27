@@ -563,10 +563,10 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, sans filtres (" + acc.big + ")");
+ok(acc.big === "c,a:Procédures,a:Dépannage,t" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Tests, sans filtres (" + acc.big + ")");
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
-ok(acc.back && acc.cl && acc.home === 3, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+ok(acc.back && acc.cl && acc.home === 4, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const eg = document.querySelector("#list .fold[data-eqf]"); if (eg) eg.click(); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
@@ -1103,6 +1103,24 @@ const is2c = await pg3.evaluate(async () => { const r = {}, w = ms => new Promis
   isoRchR(E)[0].on = "";r.ouvrir = /Ouvrir le 2e contrôle/.test(isoC2Btn(S.fiches.find(f => f.id === A.id))); R(); const m = B.sections.find(s => s.form === "iso").rows[0]; m.on = ""; r.oubli = isoDiag(B).N.some(n => /pas remesuré : Phase U/.test(n)); pdfClose();
   for (const f of [A, B]) await DB.del("fiches", f.id); await load(); r.sansAvant = isoChain(B).length === 1; E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(is2c).every(v => v === true), "contrôle d'isolement 2 : 2e contrôle après travaux (" + JSON.stringify(is2c) + ")");
+
+// Dossier « Tests » : calculs PT100, TI, 4-20 mA, valeurs impossibles, procédure liée dans les deux sens
+const cal = await pg3.evaluate(async () => { const r = {}, w = ms => new Promise(x => setTimeout(x, ms)); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); goUp("t");
+  const res = () => document.getElementById("ccres").textContent.replace(/\u00a0/g, " "), ch = (k, v) => { const e = document.querySelector(`#calc [data-c="${k}"]`); e.value = v; e.dispatchEvent(new Event(e.tagName === "SELECT" ? "change" : "input", { bubbles: true })) }, set = o => { ccClr(); Object.entries(o).forEach(([k, v]) => ch(k, v)); return res() };
+  document.querySelector('#flds [data-key="t"]').click(); r.dossier = document.getElementById("htitle").textContent === "Tests" && document.querySelectorAll("#list .card").length === 3 && document.getElementById("q").style.display === "none";
+  document.querySelector("#list .card").click(); r.vide = res() === "Le résultat s’affiche ici.";
+  r.pt = set({ om: "107,8" }).startsWith("20 °C") && set({ om: "108.2", fil: "0,4" }).startsWith("20 °C") && set({ om: "313,7" }).startsWith("600 °C") && set({ om: "92,16" }).startsWith("-20 °C");
+  r.ptNon = /court-circuit/.test(set({ om: "0,3" })) && /coupée/.test(set({ om: "1078" })) && /Écart avec le thermomètre : \+4,9 °C/.test(set({ om: "109,7", vt: "20" })) && /tu dois lire 107,8 Ω/.test(set({ vt: "20" })) && /hors de la plage/.test(set({ vt: "900" }));
+  ccOpen("ti"); r.ti = /Au secondaire, tu dois trouver 1,5 A/.test(set({ p: "160", a: "48" })) && /1,5 A au secondaire = 48 A dans le câble/.test(set({ p: "160", m: "1,5" })) && /Écart.* : 0 %/.test(set({ p: "160", a: "48", m: "1,5" })) && /trouver 0,3 A/.test(set({ p: "160", s: "1", a: "48" }));
+  r.tiNon = /Remplis d’abord/.test(set({ a: "48" })) && /plus que le calibre/.test(set({ p: "160", m: "6" })) && /DANGER/.test($("#calc").textContent);
+  ccOpen("ma"); r.ma = set({ hi: "10", m: "12" }) === "5 bar" && set({ hi: "150", u: "°C", lo: "-50", m: "4" }) === "-50 °C" && /tu dois mesurer 12 mA/.test(set({ hi: "10", vv: "5" })) && /Écart avec la valeur vraie : -0,5 bar/.test(set({ hi: "10", m: "11,2", vv: "5" }));
+  r.maNon = /fil coupé/.test(set({ hi: "10", m: "0" })) && /trop haut/.test(set({ hi: "10", m: "22" })) && /Remplis l’échelle/.test(set({ m: "12" })) && /différentes/.test(set({ hi: "0", m: "12" })) && /sort de l’échelle/.test(set({ hi: "10", m: "3,8" })) && /en dehors/.test(set({ hi: "10", vv: "12" }));
+  set({ hi: "10", vv: "5" }); document.querySelector('#calc [data-c="vv"]').parentNode.querySelector("button").click(); r.signe = CCV.ma.vv === "-5"; ch("m", "1a2,,5"); r.saisie = CCV.ma.m === "12,5";
+  const s0 = clSig(S.fiches, S.listes), f = modelOf("procedure"); f.titre = "Tester une PT100"; await DB.put("fiches", f); await load(); r.sig = s0 === clSig(S.fiches.filter(x => x.id !== f.id), S.listes);
+  ccOpen("pt100"); set({ om: "107,8" }); await ccLink(f.id); await load(); r.lien = S.listes.tests.pt100 === f.id && clSig(S.fiches, S.listes) !== clSig(S.fiches, { ...S.listes, tests: {} }); ccGo(); await w(1200);
+  const b = [...document.querySelectorAll("#pvq button")].find(x => /Faire le calcul/.test(x.textContent)); r.fiche = !!b && $("#pv").classList.contains("on") && !$("#calc").classList.contains("on"); b.click(); r.retour = $("#calc").classList.contains("on") && res() === "20 °C"; ccGo(); r.dessous = $("#pv").classList.contains("on") && !$("#calc").classList.contains("on");
+  pdfClose(); r.tests = document.getElementById("htitle").textContent === "Tests"; await DB.del("fiches", f.id); await load(); ccOpen("pt100"); r.supprimee = !ccProc("pt100") && !/Voir la procédure/.test($("#calc").textContent); await ccLink(""); closeOv("calc"); goUp("t"); r.accueil = document.getElementById("htitle").textContent === "Classeur"; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(cal).every(v => v === true), "dossier « Tests » : calculs PT100, TI, 4-20 mA et procédure liée (" + JSON.stringify(cal) + ")");
 
 // Une seule feuille d'isolement dans le menu ; une fiche faite avec l'ancienne s'ouvre et se modifie toujours
 const isU = await pg3.evaluate(async () => { const r = {}; document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); openOv("tpl"); tplButtons(); document.getElementById("tplcl").click(); r.menu = [...document.querySelectorAll("#tplbtns .nm")].filter(b => /isolement/i.test(b.textContent)).map(b => b.textContent).join() === MODELES.iso2.nom && !document.querySelector("#th-iso"); closeOv("tpl");
