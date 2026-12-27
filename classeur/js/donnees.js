@@ -293,13 +293,20 @@ async function clSaveGo(){const files=CLS&&CLS.files;if(files&&files.length&&awa
   document.addEventListener("contextmenu",e=>{const el=e.target.closest&&e.target.closest("[data-cl]");if(!el)return;e.preventDefault();if(!fired)clSaveOpen(el.dataset.cl)});
 })();
 /* Écran affiché à la place du classeur (demandé par Gio 27/12). "" = classeur ouvert.
-   vide : aucune donnée sur l'appareil, seul « Importer » est proposé. panne / lent : stockage illisible ou qui ne répond pas, jamais confondu avec un appareil vide. */
-let PORTE="attente";
-const PORTES={vide:["Aucune donnée","Importer",()=>$("#imp").click()],
+   vide : aucune donnée sur l'appareil, page « 404 » ; « Importer » n'apparaît qu'après un appui d'une seconde sur le 404 (doigt ou souris).
+   panne / lent : stockage illisible ou qui ne répond pas, jamais confondu avec un appareil vide. */
+let PORTE="attente",PORTEB=false;/* PORTEB : « Importer » affiché */
+const PORTES={vide:["Page introuvable","Importer",()=>$("#imp").click()],
   panne:["Les données de cet appareil n’ont pas pu être lues.","Réessayer",()=>location.reload()],
   lent:["L’ouverture prend plus de temps que prévu.","Réessayer",()=>location.reload()]};
-function porte(e){PORTE=e;document.body.classList.toggle("ferme",!!e);const p=PORTES[e];if(!p)return;
-  const t=$("#portet"),b=$("#porteb");t.classList.remove("att");t.textContent=p[0];b.textContent=p[1];b.onclick=p[2];b.disabled=false;b.style.display=""}
+function porte(e){PORTE=e;document.body.classList.toggle("ferme",!!e);document.title=e==="vide"?"Page introuvable":"Classeur";const p=PORTES[e];if(!p)return;
+  const t=$("#portet"),b=$("#porteb");t.classList.remove("att");t.textContent=p[0];b.textContent=p[1];b.onclick=p[2];b.disabled=false;
+  const v=e==="vide";$("#porten").style.display=v?"":"none";b.style.display=v&&!PORTEB?"none":""}
+(function(){const n=$("#porten");let t=null,x=0,y=0;const stop=()=>{clearTimeout(t);t=null};
+  n.addEventListener("pointerdown",e=>{if(e.button)return;stop();x=e.clientX;y=e.clientY;t=setTimeout(()=>{t=null;PORTEB=true;if(PORTE==="vide")porte("vide")},1000)});
+  n.addEventListener("pointermove",e=>{if(Math.hypot(e.clientX-x,e.clientY-y)>25)stop()});
+  for(const k of ["pointerup","pointercancel","pointerleave"])n.addEventListener(k,stop);
+  n.addEventListener("contextmenu",e=>e.preventDefault())})();
 /* Appareil déjà utilisé : des fiches, des photos, un brouillon, ou au moins un changement enregistré un jour (toutes les fiches supprimées = toujours ouvert).
    « saved » ne compte pas : il est écrit même à la première ouverture. Une erreur de lecture remonte : ce n'est pas un appareil vide. */
 async function dejaUtilise(){for(const s of ["fiches","fichiers"])if((await DB.keys(s)).length)return true;

@@ -184,5 +184,6 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .ferme>header,.ferme>main,.ferme>.fab{display:none!important}
 .ferme>#porte{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:75vh;padding:20px;text-align:center;color:var(--mut)}
 #porte p{margin:0;max-width:320px}
+#porten{font-size:5rem;line-height:1.1;color:var(--ink);padding:10px 24px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #porte .att{animation:porte 0s 1.5s both}
 @keyframes porte{from{visibility:hidden}to{visibility:visible}}
