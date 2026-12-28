@@ -1,7 +1,11 @@
 /* ---------- Démarrage ---------- */
+/* Compteur d'inconnus (demandé par Gio 28/12) : seul un appareil sans aucune donnée est compté, jamais ceux où le classeur est ouvert.
+   Rien du classeur n'est envoyé : juste « /appareil-sans-donnees » au compte GoatCounter ci-dessous. Vide = compteur éteint. Sans réseau, rien ne se passe. */
+const VISITES="";
+function visite(c=VISITES){if(!c||PORTE!=="vide")return;const i=new Image();i.referrerPolicy="no-referrer";i.src="https://"+c+".goatcounter.com/count?p=/appareil-sans-donnees&rnd="+Date.now()}
 (async()=>{
   const lent=setTimeout(()=>{if(PORTE==="attente")porte("lent")},8000);
-  try{db=await openDb();await load();porte(await dejaUtilise()?"":"vide");const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);REV=(m&&m.r)||null;await svtLoad();await cleanup().catch(()=>{});/* le ménage peut attendre la prochaine ouverture */await orgCleanup();
+  try{db=await openDb();await load();porte(await dejaUtilise()?"":"vide");visite();const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);REV=(m&&m.r)||null;await svtLoad();await cleanup().catch(()=>{});/* le ménage peut attendre la prochaine ouverture */await orgCleanup();
     if(!S.dirty&&!await DB.get("meta","saved"))await sigSave(clSig(S.fiches,S.listes));/* classeur déjà sauvegardé avant l'arrivée des empreintes */
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null;porte("panne")}
   clearTimeout(lent);

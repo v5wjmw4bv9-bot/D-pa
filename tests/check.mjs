@@ -1342,6 +1342,17 @@ console.log("3. Ouverture sans Internet");
   await c1.close(); await c2.close();
 }
 
+// Compteur d'inconnus : un appareil vide est compté, sans rien du classeur ; un classeur ouvert ne l'est jamais ; éteint sans nom de compte
+{
+  const cx = await browser.newContext(), p = await cx.newPage(), R = [], r = {}; p.on("pageerror", e => pageErrors.push(String(e)));
+  await p.route(/^https?:/, q => { R.push(q.request()); return q.abort() }); await p.goto("file://" + page); await p.waitForTimeout(700);
+  const compte = async c => { R.length = 0; await p.evaluate(c => visite(c), c); await p.waitForTimeout(200); return R.filter(q => q.url().includes("goatcounter")) };
+  const v = await compte("essai"); r.vide = v.length === 1 && /^https:\/\/essai\.goatcounter\.com\/count\?p=\/appareil-sans-donnees&rnd=\d+$/.test(v[0].url()) && !v[0].headers().referer;
+  r.eteint = (await compte("")).length === 0; await p.evaluate(() => porte("")); r.ouvert = (await compte("essai")).length === 0;
+  await p.evaluate(() => porte("panne")); r.panne = (await compte("essai")).length === 0;
+  ok(Object.values(r).every(Boolean), "compteur d'inconnus : seulement un appareil sans données (" + JSON.stringify(r) + ")"); await cx.close();
+}
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

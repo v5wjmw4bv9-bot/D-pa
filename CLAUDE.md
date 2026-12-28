@@ -24,7 +24,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
 - `classeur/js/jspdf.umd.min.js` : bibliothèque PDF jsPDF 2.5.1, copiée telle quelle (ne pas modifier). Elle est dans le dépôt pour que l'ouverture du site ne dépende d'aucun autre site
 - `classeur/js/pdfjs/` : bibliothèque pdf.js 3.11.174 (aperçu des PDF à l'écran), copiée telle quelle (ne pas modifier), préparée en arrière-plan après l'ouverture (pjLoad dans pdf.js)
-- `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
+- `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier). Compteur d'inconnus (`visite`) : ne compte que les appareils sans aucune donnée, n'envoie jamais rien du classeur
 - `classeur/sw.js` : ouverture sans Internet (la copie du site gardée sur l'appareil s'ouvre toujours en premier ; la nouvelle version est cherchée derrière et s'affiche à l'ouverture suivante). Il lit la liste des fichiers dans `index.html` ; un fichier chargé autrement (comme `js/pdfjs/`) doit être ajouté à sa liste `EN_PLUS`. Ne jamais le supprimer ni le renommer : les appareils garderaient l'ancien
 
 Règles :
