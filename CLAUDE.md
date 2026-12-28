@@ -6,7 +6,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/index.html` : la page (boutons, fenêtres) et la liste des fichiers chargés. Garder la ligne `noindex` : Gio ne veut pas que son site apparaisse dans Google (ne pas ajouter de robots.txt, il empêcherait Google de la lire)
 - `classeur/css/style.css` : l'apparence (couleurs, tailles, mode sombre)
 - `classeur/js/outils.js` : petites fonctions communes
-- `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, sauvegarde
+- `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, badge de sauvegarde (vert « À jour », orange « Sauvegarder », appui long = Exporter / Importer)
   L'écran d'ouverture y est aussi (`porte`) : sur un appareil sans aucune donnée, seulement « Aucune donnée » et « Importer ». Un appareil déjà utilisé doit toujours s'ouvrir, et une erreur de stockage ne doit jamais passer pour un appareil vide. Garder le titre de la page neutre (« Classeur »)
 - `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs
 - `classeur/js/isolement.js` : contrôle d'isolement feuille 2 (seuils constructeur, correction à 40 °C, point de rosée, assistant à l'écran)
@@ -16,7 +16,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/capteurs.js` : liste des capteurs du dossier « Mesures » et leurs calculs (sondes, TI, TP, 4-20 mA, tension, pression, jauge, vitesse). Un nouveau capteur s'ajoute ici
 - `classeur/js/groupe.js` : icône « Calculs » de l'accueil, séparée de « Mesures » : une fiche par calcul (puissance, courant, charge, câble, gasoil…), rangées sous des titres qui s’ouvrent sur place, sans dossiers (choix de Gio). Un nouveau calcul s'ajoute ici
 - `classeur/js/calculs.js` : dossier « Mesures » de l'accueil (l'écran d'un calcul, procédure liée à chaque calcul, dossier « À écrire »)
-- `classeur/js/accueil.js` : liste, recherche, dossiers, affichage d'une fiche
+- `classeur/js/accueil.js` : accueil en cartes (icônes au trait : `LICO`, couleurs : `ICOL`), liste, recherche, dossiers, affichage d'une fiche
 - `classeur/js/experience.js` : retours d'expérience (fiche « Expérience » à cinq questions, « Déjà vécu » sous une fiche liée)
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client

@@ -656,6 +656,25 @@ await pg.evaluate(async () => { await setDirty(true) });
 await pg.reload(); await wait(800);
 const sv = await pg.evaluate(async () => { const due = () => document.getElementById("svb").classList.contains("due"), a = due(), d0 = dl; window.dl = async () => false; await exportAll(); await new Promise(z => setTimeout(z, 100)); const b = due(); window.dl = async () => true; await exportAll(); await new Promise(z => setTimeout(z, 100)); window.dl = d0; return [a, b, due()].join() });
 ok(sv === "true,true,false", "Sauvegarde en orange après rechargement et export annulé, normal après l'export (" + sv + ")");
+// Accueil en cartes et badge de sauvegarde (28/12)
+const hc = await pg.evaluate(async () => {
+  const z = t => new Promise(k => setTimeout(k, t)), r = {}, B = document.getElementById("svb"), vis = id => document.getElementById(id).classList.contains("on"), h = () => document.getElementById("svt"), d0 = dl, p0 = allPdfs, l0 = S.listes.dossier.slice();
+  const ev = (t, o) => B.dispatchEvent(new PointerEvent(t, Object.assign({ bubbles: true, cancelable: true }, o))); let n = 0;
+  window.allPdfs = async () => Object.assign([], { bad: [] }); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); closeSheet(); openAuto(null);
+  r.cartes = [...document.querySelectorAll("#flds .hc")].slice(0, 6).map(c => c.dataset.key + getComputedStyle(c.querySelector(".hi svg")).stroke).join() === ["c", "a:Procédures", "a:Dépannage", "a:Expérience", "t", "k"].map(k => { const v = parseInt(ICOL[k].slice(1), 16); return k + `rgb(${v >> 16}, ${v >> 8 & 255}, ${v & 255})` }).join();
+  await sigSave(clSig(S.fiches, S.listes)); await setDirty(false); r.vert = B.textContent === "À jour" && h().style.display === "none"; B.click(); r.vertRien = !vis("menu");
+  ev("pointerdown"); await z(650); ev("pointerup"); B.click(); r.long = vis("menu"); menuClose(); ev("contextmenu"); r.droit = vis("menu"); menuClose(); ev("pointerdown"); ev("pointerup");
+  S.listes.dossier.push("Badge"); await dirsSave(); r.orange = B.textContent === "Sauvegarder" && B.classList.contains("due");
+  ev("pointerdown"); await z(650); ev("pointerup"); B.click(); r.longOrange = vis("menu") && B.classList.contains("due"); menuClose(); ev("pointerdown"); ev("pointerup");
+  window.dl = async () => { n++; return n > 1 }; B.click(); await z(300); r.refus = n === 1 && vis("expq") && B.classList.contains("due") && !SVT; closeOv("expq"); menuClose();
+  B.click(); await z(300); r.fait = n === 2 && B.textContent === "À jour" && !vis("menu") && /^Dernière sauvegarde : \d\d:\d\d$/.test(h().textContent) && h().style.display === "" && (await DB.get("meta", "saved")).t === SVT;
+  const t = SVT; SVT = null; await svtLoad(); r.relu = SVT === t; SVT = new Date(2026, 0, 5, 9, 7).getTime(); svtShow(); r.date = h().textContent === "Dernière sauvegarde : le 05/01 à 09:07"; SVT = t;
+  openAuto(0); r.dedans = h().style.display === "none" && !document.body.classList.contains("acc") && getComputedStyle(document.getElementById("fab")).position === "fixed"; openAuto(null);
+  const f = modelOf("procedure"); f.id = "hcf"; f.titre = "x"; f.afinir = true; S.fiches.push(f); renderHome(); window.scrollTo(0, 1e6); await z(50);
+  const c = document.querySelector("#flds .hf"), g = document.getElementById("flds").getBoundingClientRect(); r.finir = c === document.getElementById("flds").lastElementChild && c.textContent.includes("À traiter") && Math.abs(c.getBoundingClientRect().width - g.width) < 1;
+  const bar = document.getElementById("fabz").getBoundingClientRect(); r.barre = Math.abs(bar.bottom - innerHeight) < 1 && document.getElementById("list").getBoundingClientRect().bottom <= bar.top;
+  S.fiches.pop(); renderHome(); r.sansFinir = !document.querySelector("#flds .hf"); window.scrollTo(0, 0); S.listes.dossier = l0; await dirsSave(); await setDirty(false); window.dl = d0; window.allPdfs = p0; return r });
+ok(Object.values(hc).every(Boolean), "accueil en cartes, « À finir » jamais cachée, badge et heure de sauvegarde (" + JSON.stringify(hc) + ")");
 // Partage vers un raccourci : l'iPhone répond « annulé » même si c'est réussi => question, seul « Oui » enlève l'orange
 const expR = await pg.evaluate(async () => {
   const due = () => document.getElementById("svb").classList.contains("due"), vis = id => document.getElementById(id).classList.contains("on"), btn = t => [...document.querySelectorAll("#expq button")].find(b => b.textContent.startsWith(t));
@@ -1300,7 +1319,7 @@ console.log("3. Ouverture sans Internet");
 // Appareil vide : seul « Importer » ; un appareil déjà utilisé s'ouvre toujours ; stockage en panne ≠ appareil vide
 {
   const nav = async (cx, init) => { const p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.route(/^https?:/, r => r.abort()); if (init) await p.addInitScript(init); await p.goto("file://" + page); await p.waitForTimeout(700); return p };
-  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => t.includes("Sauvegarde") && t.includes("Procédures") && !t.includes("Aucune donnée");
+  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => /À jour|Sauvegarder/.test(t) && t.includes("Procédures") && !t.includes("Aucune donnée");
   const neuf = () => browser.newContext({ viewport: { width: 400, height: 800 } });
   const c1 = await neuf(), a = await nav(c1), r = {};
   r.vide = await vu(a) === vide && await a.title() === "Classeur"; await a.reload(); await a.waitForTimeout(700); r.vide2 = await vu(a) === vide;
@@ -1318,7 +1337,7 @@ console.log("3. Ouverture sans Internet");
   const c = await nav(c2, () => { IDBFactory.prototype.open = () => { throw new Error("panne") } }); r.panne = /pas pu être lues\. \| Réessayer$/.test(await vu(c));
   const d = await nav(c2, () => { IDBObjectStore.prototype.getAllKeys = () => { throw new Error("panne") } }); r.panneLecture = /pas pu être lues\. \| Réessayer$/.test(await vu(d));
   const l = await nav(c2, () => { const o = IDBFactory.prototype.open; IDBFactory.prototype.open = function (...x) { const q = {}; setTimeout(() => { const v = o.apply(this, x); v.onsuccess = () => { q.result = v.result; q.onsuccess() } }, 9500); return q } });
-  r.attente = !/Aucune|Importer|Sauvegarde/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
+  r.attente = !/Aucune|Importer|Sauvegarde|À jour|Nouvelle fiche/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
   ok(Object.values(r).every(Boolean), "appareil vide : seulement « Importer » ; appareil déjà utilisé toujours ouvert (" + JSON.stringify(r) + ")");
   await c1.close(); await c2.close();
 }
