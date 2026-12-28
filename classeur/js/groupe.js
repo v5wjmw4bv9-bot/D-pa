@@ -1,5 +1,5 @@
 /* ---------- CALCULS : icône « Calculs » de l'accueil, séparée de « Mesures » (Mesures = contrôler un équipement, Calculs = calculer ; choix de Gio 27/12) ----------
-   Une fiche par calcul, rangée dans un dossier (do) ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
+   Une fiche par calcul, rangée sous un titre (do) qui s’ouvre ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
    Même forme qu'un calcul de capteurs.js ; les clés (k) ne doivent pas exister déjà dans capteurs.js.
    Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours).
    us = champ qui donne l'unité, choisie à droite du chiffre (ce champ-là porte dans:1) ; nom = {unité : nom de la case} ; si = la case ne se montre que si c'est vrai. */
