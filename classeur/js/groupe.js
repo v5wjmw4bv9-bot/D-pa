@@ -2,7 +2,8 @@
    Une fiche par calcul, rangée sous un titre (do) qui s’ouvre ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
    Même forme qu'un calcul de capteurs.js ; les clés (k) ne doivent pas exister déjà dans capteurs.js.
    Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours).
-   us = champ qui donne l'unité, choisie à droite du chiffre (ce champ-là porte dans:1) ; nom = {unité : nom de la case} ; si = la case ne se montre que si c'est vrai. */
+   us = champ qui donne l'unité, choisie à droite du chiffre (ce champ-là porte dans:1) ; nom = {unité : nom de la case} ; si = la case ne se montre que si c'est vrai.
+   avec = [champs] posés sur la même ligne, dessous le nom (ces champs-là portent dans:1). Résultat "t" = un tableau [lignes], la 1re = les titres. */
 const geK=v=>v.ty==="Monophasé"?1:Math.sqrt(3);/* √3 en triphasé */
 const geTY=["ty","Réseau",{opt:["Triphasé","Monophasé"],sw:["U",{"Triphasé":"400","Monophasé":"230"}]}],geU=["U","Tension",{un:"V",def:"400"}],geUP=["U","Tension entre phases",{un:"V",def:"400"}],
   geI=["I","Courant",{un:"A",ex:"100"}],geC=["co","cos φ",{def:"0,8"}],geS=["S","Puissance du groupe (plaque)",{un:"kVA",ex:"200"}],geCP=["cp","cos φ de la plaque",{def:"0,8"}],geP=["Pk","Puissance",{un:"kW",ex:"100"}];
@@ -25,6 +26,35 @@ const GST={"≤ 30":1,35:.91,40:.82,45:.71,50:.58},GSN=[1,.8,.7,.65,.6,.57],GSR=
 const geSec=(v,I,n)=>{const k=GSN[n-1]*GST[v.ta]*GSR[v.tr]*n,tient=GSI.find(x=>x[1]*k>=I);
   const du=s=>(v.ty==="Monophasé"?2:Math.sqrt(3))*I*(v.lg||0)*(v.pu==="kW"?.023/s*v.co+.00008*Math.sqrt(1-v.co*v.co):Math.hypot(.023/s,.00008))/n;/* en A ou kVA, cos φ pas demandé (Gio 28/12) : le cas le plus défavorable */
   const x=GSI.find(x=>x[1]*k>=I&&du(x[0])<=v.U*v.dm/100);return x?{n,s:x[0],iz:x[1]*k,du:du(x[0]),long:x!==tient,t:(n>1?n+" × ":"")+x[0]+" mm²"}:null};
+/* PARTAGE DES KVAR entre groupes couplés (demandé par Gio 28/12, centrales jusqu'à 6 groupes ; 8 possibles).
+   Écart = kvar du groupe ÷ ses kvar de plaque − la même chose pour toute la centrale (définition ISO 8528-5, pareil pour les kW).
+   Limites ISO 8528-5, classes G2 et G3, de 20 à 100 % de charge : kvar ±10 % ; kW ±5 % au-dessus de 80 %, sinon ±10 %.
+   Ce n'est pas le courant qui circule entre les groupes : seulement ce que chacun fournit en trop ou en moins. */
+const GQN=[1,2,3,4,5,6,7,8],GQF=GQN.flatMap(i=>{const si=V=>i<=V.ng,u={dans:1,si};return [["p"+i,"Groupe "+i,{un:"kW",si,avec:["q"+i,"s"+i]}],["q"+i,"kvar",{un:"kvar",neg:1,...u}],["s"+i,"Plaque",{un:"kVA",dans:1,si:V=>i<=V.ng&&V.tg==="Différents"}]]});
+function geQ(v){const N=GQN.slice(0,v.ng),dif=v.tg==="Différents",K=N.flatMap(i=>["p"+i,"q"+i].concat(dif?"s"+i:[]));
+  if(K.every(k=>v[k]==null))return [];
+  if(geVide(v,"cp")||!dif&&v.sn==null)return [["Remplis la plaque des groupes.",""]];
+  const b=geBad(v,"cp",...(dif?N.map(i=>"s"+i):["sn"]));if(b)return b;if(v.cp===1)return [["Avec un cos φ de plaque de 1, le groupe n’est pas prévu pour fournir des kvar. C’est souvent 0,8.","w"]];
+  const M=N.filter(i=>geVide(v,"p"+i,"q"+i,...(dif?["s"+i]:[])));if(M.length)return [[`Il manque des valeurs : groupe ${M.join(", ")}.`,""]];
+  const sp=Math.sqrt(1-v.cp*v.cp),D=N.map(i=>({i,P:v["p"+i],Q:v["q"+i],S:dif?v["s"+i]:v.sn})),som=k=>D.reduce((a,g)=>a+g[k],0),P=som("P"),Q=som("Q"),S=som("S"),A=Math.hypot(P,Q),
+    tp=P/S/v.cp,tq=Q/S/sp,lp=tp>=.8?5:10,cos=(p,q)=>p||q?ccR(p/Math.hypot(p,q),2)+(q<0?" cap.":""):"—",
+    le=L=>(L.length>1?"les groupes ":"le groupe ")+L.map(g=>g.i).join(", ").replace(/, (\d)$/," et $1");
+  D.forEach(g=>{g.t=tq*g.S*sp;g.e=g.Q-g.t;g.eq=g.e/g.S/sp*100;g.ep=(g.P/g.S/v.cp-tp)*100;g.c=Math.hypot(g.P,g.Q)/g.S*100});
+  const mal=(k,l)=>{const T=D.filter(g=>g[k]>l+.01),Z=D.filter(g=>g[k]<-l-.01);return T.length||Z.length?[T.length?"trop sur "+le(T):"",Z.length?"pas assez sur "+le(Z):""].filter(Boolean).join(", "):""};
+  const mq=mal("eq",10),mp=mal("ep",lp),x=D.reduce((a,g)=>Math.abs(g.eq)>Math.abs(a.eq)?g:a),L=[];
+  L.push([mq?`Groupe ${x.i} : |${ccR(Math.abs(x.e),0)} kvar| ${x.e>0?"de trop":"de moins que sa part"}`:"|kvar OK| bien partagés","g"]);
+  L.push([[["Groupe","kvar voulus","Écart","Charge","cos φ"]].concat(D.map(g=>[g.i,ccR(g.t,0),ccSg(g.e,0),ccR(g.c,0)+" %",cos(g.P,g.Q)])),"t"]);
+  L.push([`Centrale : ${ccR(P,0)} kW, ${ccR(Q,0)} kvar, ${ccR(A,0)} kVA, cos φ ${cos(P,Q)}, charge ${ccR(A/S*100,0)} %`,""]);
+  if(A/S<.2)L.push(["Moins de 20 % de charge : la norme ne donne pas de limite ici, l’écart est une indication.",""]);
+  if(mq)L.push([`kvar mal partagés : ${mq}. Regarde la tension : réglage du régulateur, statisme, TI de statisme.`,"w"]);
+  if(mp)L.push([`kW mal partagés : ${mp}. Regarde la vitesse : régulation du moteur, répartition de charge.`,"w"]);
+  const R=D.filter(g=>g.Q<0),F=D.filter(g=>g.c>100.5);
+  if(Q>0&&R.length)L.push([`${le(R).replace("l","L")} ${R.length>1?"reçoivent":"reçoit"} ${ccR(-R.reduce((a,g)=>a+g.Q,0),0)} kvar des autres groupes. Ces kvar tournent entre les groupes, le client ne s’en sert pas.`,"w"]);
+  if(Q<0)L.push(["L’installation renvoie des kvar vers les groupes (cos φ capacitif). Regarde les batteries de condensateurs.","w"]);
+  if(A/S>1.005)L.push(["La centrale est en surcharge, même avec un bon partage : il faut un groupe de plus ou moins de charge.","w"]);
+  else if(F.length)L.push([`Surcharge sur ${le(F)}. Avec un bon partage, chaque groupe serait à ${ccR(A/S*100,0)} %.`,"w"]);
+  if(tq>1.005)L.push([`L’installation demande plus de kvar que la plaque des groupes (${ccR(S*sp,0)} kvar). Mieux partager ne suffira pas.`,"w"]);
+  return L}
 /* DÉMARRAGE D'UN MOTEUR (kVA de groupe conseillés, demandé par Gio 28/12) : { mode : [courant de démarrage ÷ normal, kW demandés au diesel ÷ kW du moteur, kVA à prévoir en marche ÷ kVA du moteur] }
    Sources : STAMFORD AGN 032 (6 en direct, 2,5 en étoile-triangle, 3 avec démarreur) et AGN 068 (diesel : 2 / 1,6 / 1 au démarrage, 1,25 en marche ; chute de 25 %) ; Cummins T-030 (variateur : groupe deux fois plus gros).
    x′d : dans la notice de l'alternateur ; 20 % proposé = ordre de grandeur. */
@@ -120,6 +150,9 @@ const GEC=[
       if(x>1.005)return L.concat([["Les groupes ne suffisent pas pour cette charge.","w"]]);
       const r=t-Math.max(...G.map(i=>v["g"+i]));if(G.length>1)L.push([v.pt<=r?"Si le plus gros groupe s’arrête, les autres suffisent.":"Si le plus gros groupe s’arrête, les autres ne suffisent pas.",""]);return L},
     aide:"Bon partage : tous les groupes au même pourcentage de leur puissance.",fo:"Charge de chaque groupe = charge totale ÷ somme des puissances × puissance du groupe. Exemple : 300 kW sur deux groupes de 200 kW = 75 %, soit 150 kW chacun."},
+  {k:"cq",do:"Essais et réglages",d:"kW et kvar de chaque groupe → écarts",n:"Couplage : partage des kvar",mo:"parallèle répartition centrale groupes réactif réactive tension statisme régulateur excitation surcharge kva cos phi",
+    f:[["ng","Nombre de groupes",{opt:["2","3","4","5","6","7","8"]}],["tg","Puissance des groupes",{opt:["Tous pareils","Différents"]}],["sn","Un groupe (plaque)",{un:"kVA",ex:"1000",si:V=>V.tg==="Tous pareils"}],geCP].concat(GQF),r:geQ,
+    aide:"Lis les kW et les kvar de tous les groupes au même moment. Si l’automate affiche des kvar négatifs ou un cos φ capacitif, touche ±.",fo:"Bon partage : chaque groupe fournit la même part de ses kvar de plaque (kvar de plaque = kVA × √(1 − cos φ²), soit 600 kvar pour 1000 kVA à 0,8). Limites de la norme ISO 8528-5 (classes G2 et G3) : ± 10 % des kvar de plaque ; pour les kW, ± 5 % au-dessus de 80 % de charge et ± 10 % en dessous. L’écart n’est pas exactement le courant qui circule entre les groupes."},
   {k:"mot",do:"Moteur et gasoil",d:"kW électriques → kW moteur, ch, N·m",n:"Puissance et couple du moteur diesel",mo:"mécanique kwm chevaux cv newton mètre",f:[["Pk","Puissance électrique",{un:"kW",ex:"160"}],["re","Rendement de l’alternateur",{un:"%",def:"92"}],["n","Vitesse du moteur",{un:"tr/min",ex:"1500"}]],
     r:v=>{if(geVide(v,"Pk","re"))return [];const b=geBad(v,"re","n");if(b)return b;if(v.re>100)return [["Le rendement ne dépasse pas 100 %.","w"]];
       const m=v.Pk*100/v.re,L=[[`|${ccR(m,1)} kW| au moteur`,"g"],[`Soit ${ccR(m*1.35962,0)} ch`,""]];
