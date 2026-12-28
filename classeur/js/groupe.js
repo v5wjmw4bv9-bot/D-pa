@@ -1,7 +1,8 @@
 /* ---------- CALCULS : icône « Calculs » de l'accueil, séparée de « Mesures » (Mesures = contrôler un équipement, Calculs = calculer ; choix de Gio 27/12) ----------
    Une fiche par calcul, rangée dans un dossier (do) ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
    Même forme qu'un calcul de capteurs.js ; les clés (k) ne doivent pas exister déjà dans capteurs.js.
-   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours). */
+   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours).
+   us = champ qui donne l'unité, choisie à droite du chiffre (ce champ-là porte dans:1) ; nom = {unité : nom de la case} ; si = la case ne se montre que si c'est vrai. */
 const geK=v=>v.ty==="Monophasé"?1:Math.sqrt(3);/* √3 en triphasé */
 const geTY=["ty","Réseau",{opt:["Triphasé","Monophasé"],sw:["U",{"Triphasé":"400","Monophasé":"230"}]}],geU=["U","Tension",{un:"V",def:"400"}],geUP=["U","Tension entre phases",{un:"V",def:"400"}],
   geI=["I","Courant",{un:"A",ex:"100"}],geC=["co","cos φ",{def:"0,8"}],geS=["S","Puissance du groupe (plaque)",{un:"kVA",ex:"200"}],geCP=["cp","cos φ de la plaque",{def:"0,8"}],geP=["Pk","Puissance",{un:"kW",ex:"100"}];
@@ -22,7 +23,7 @@ const GSI=[[4,30],[6,38],[10,53],[16,71],[25,94],[35,117],[50,148],[70,185],[95,
 const GST={"≤ 30":1,35:.91,40:.82,45:.71,50:.58},GSN=[1,.8,.7,.65,.6,.57],GSR={"Non":1,"1 couche":.85,"2 couches":.65,"3 couches":.45,"4 couches":.35};
 /* plus petite section qui convient avec n câbles par phase : courant, puis chute de tension */
 const geSec=(v,I,n)=>{const k=GSN[n-1]*GST[v.ta]*GSR[v.tr]*n,tient=GSI.find(x=>x[1]*k>=I);
-  const du=s=>(v.ty==="Monophasé"?2:Math.sqrt(3))*I*(v.lg||0)*(.023/s*v.co+.00008*Math.sqrt(1-v.co*v.co))/n;
+  const du=s=>(v.ty==="Monophasé"?2:Math.sqrt(3))*I*(v.lg||0)*(v.pu==="kW"?.023/s*v.co+.00008*Math.sqrt(1-v.co*v.co):Math.hypot(.023/s,.00008))/n;/* en A ou kVA, cos φ pas demandé (Gio 28/12) : le cas le plus défavorable */
   const x=GSI.find(x=>x[1]*k>=I&&du(x[0])<=v.U*v.dm/100);return x?{n,s:x[0],iz:x[1]*k,du:du(x[0]),long:x!==tient,t:(n>1?n+" × ":"")+x[0]+" mm²"}:null};
 /* DÉMARRAGE D'UN MOTEUR (kVA de groupe conseillés, demandé par Gio 28/12) : { mode : [courant de démarrage ÷ normal, kW demandés au diesel ÷ kW du moteur, kVA à prévoir en marche ÷ kVA du moteur] }
    Sources : STAMFORD AGN 032 (6 en direct, 2,5 en étoile-triangle, 3 avec démarreur) et AGN 068 (diesel : 2 / 1,6 / 1 au démarrage, 1,25 en marche ; chute de 25 %) ; Cummins T-030 (variateur : groupe deux fois plus gros).
@@ -34,7 +35,7 @@ const GEC=[
       const s=geK(v)*v.U*v.I/1000;if(v.co==null)return [[`|${ccR(s,1)} kVA|`,"g"],["Remplis le cos φ pour avoir les kW.",""]];
       return [[`|${ccR(s*v.co,1)} kW|`,"g"],[`Puissance apparente : ${ccR(s,1)} kVA`,""],[`Puissance réactive : ${ccR(s*Math.sqrt(1-v.co*v.co),1)} kvar`,""]]},
     aide:geAU,fo:"Triphasé : kW = 1,732 × U × I × cos φ ÷ 1000. Monophasé : kW = U × I × cos φ ÷ 1000. Sans le cos φ, on obtient les kVA. Exemple triphasé : 1,732 × 400 × 100 × 0,8 ÷ 1000 = 55,4 kW."},
-  {k:"i",do:"Puissance et courant",d:"kVA ou kW → A",n:"Courant (avec les kVA ou kW)",mo:"intensité ampère nominal disjoncteur in triphasé monophasé",f:[geTY,geU,["Pn","Puissance",{ex:"200"}],["pu","Puissance donnée en",{opt:["kVA","kW"]}],geC],
+  {k:"i",do:"Puissance et courant",d:"kVA ou kW → A",n:"Courant (avec les kVA ou kW)",mo:"intensité ampère nominal disjoncteur in triphasé monophasé",f:[geTY,geU,["Pn","Puissance",{ex:"200",us:"pu"}],["pu","Unité",{opt:["kVA","kW"],dans:1}],geC],
     r:v=>{if(geVide(v,"U","Pn"))return [];const b=geBad(v,"U","co");if(b)return b;const kw=v.pu==="kW";
       if(kw&&v.co==null)return [["Remplis le cos φ pour partir des kW.","w"]];
       const s=kw?v.Pn/v.co:v.Pn,L=[[`|${geA(s*1000/geK(v)/v.U)} A|`,"g"]];
@@ -51,10 +52,10 @@ const GEC=[
       if(m>100.5)L.push(["Moteur diesel en surcharge.","w"]);if(a>100.5)L.push(["Alternateur en surcharge.","w"]);
       if(m<30)L.push(["Charge faible : longtemps sous 30 % environ, un moteur diesel s’encrasse.",""]);return L},
     aide:geAU+" Le moteur diesel est limité en kW, l’alternateur en kVA.",fo:"Moteur : kW mesurés ÷ (kVA de la plaque × cos φ de la plaque) × 100. Alternateur : kVA mesurés ÷ kVA de la plaque × 100."},
-  {k:"sec",do:"Tension et câbles",d:"Puissance et longueur → mm² par phase",n:"Section du câble",mo:"dimensionnement dimensionner câbles h07rn-f souple banc de charge secours extérieur provisoire touret intensité admissible",
-    f:[geTY,geU,["Pn","Puissance ou courant",{ex:"200"}],["pu","Donné en",{opt:["kVA","kW","A"]}],geC,["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["ta","Température de l’air",{un:"°C",opt:["≤ 30","35","40","45","50"]}],["tr","Câble laissé sur touret",{opt:Object.keys(GSR)}],["dm","Chute de tension maxi",{un:"%",def:"5"}]],
-    r:v=>{if(geVide(v,"U","Pn"))return [];const b=geBad(v,"U","Pn","co","dm");if(b)return b;if(geVide(v,"co","dm"))return [["Remplis le cos φ et la chute de tension maxi.","w"]];
-      const I=v.pu==="A"?v.Pn:(v.pu==="kW"?v.Pn/v.co:v.Pn)*1000/geK(v)/v.U,C=GSN.map((_,i)=>i+1).map(n=>geSec(v,I,n)).filter(Boolean),c=C[0];
+  {k:"sec",do:"Tension et câbles",d:"Courant et longueur → mm² par phase",n:"Section du câble",mo:"dimensionnement dimensionner câbles h07rn-f souple banc de charge secours extérieur provisoire touret intensité admissible",
+    f:[geTY,geU,["Pn","Courant",{ex:"100",us:"pu",nom:{A:"Courant",kVA:"Puissance",kW:"Puissance"}}],["pu","Unité",{opt:["A","kVA","kW"],dans:1}],["co","cos φ",{def:"0,8",si:V=>V.pu==="kW"}],["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["ta","Température de l’air",{un:"°C",opt:["≤ 30","35","40","45","50"]}],["tr","Câble laissé sur touret",{opt:Object.keys(GSR)}],["dm","Chute de tension maxi",{un:"%",def:"5"}]],
+    r:v=>{if(geVide(v,"U","Pn"))return [];const kw=v.pu==="kW",b=geBad(v,"U","Pn","dm",...(kw?["co"]:[]));if(b)return b;if(geVide(v,"dm")||(kw&&v.co==null))return [[`Remplis ${kw&&v.co==null?"le cos φ":"la chute de tension maxi"}.`,"w"]];
+      const I=v.pu==="A"?v.Pn:(kw?v.Pn/v.co:v.Pn)*1000/geK(v)/v.U,C=GSN.map((_,i)=>i+1).map(n=>geSec(v,I,n)).filter(Boolean),c=C[0];
       if(!c)return [[`Courant : ${geA(I)} A. Même 6 câbles de 300 mm² par phase ne suffisent pas dans ces conditions.`,"w"]];
       const L=[[`Par phase : |${c.t}|`,"g"],[`Courant : ${geA(I)} A. Ce câblage supporte ${ccR(Math.floor(c.iz),0)} A : règle la protection entre les deux.`,""]];
       L.push(v.lg?[`Chute de tension : ${ccR(c.du/v.U*100,1)} % (${ccR(c.du,1)} V)${c.long?". C’est la longueur qui impose cette section.":""}`,""]:["Remplis la longueur pour vérifier la chute de tension.","w"]);
@@ -62,7 +63,7 @@ const GEC=[
       if(v.tr!=="Non")L.push(["Déroule tout le câble si tu peux : enroulé, il chauffe beaucoup plus.","w"]);
       L.push(["Aide au choix : le tableau du fabricant de ton câble passe avant. Le court-circuit et le déclenchement de la protection ne sont pas vérifiés.",""]);return L},
     aide:"Pour du H07RN-F en cuivre, un conducteur par câble, posé au sol à l’air libre. En plein soleil, choisis une température plus haute. Plusieurs câbles par phase : même longueur et même section. Câble de terre non calculé.",
-    fo:"Intensités de tableaux de fabricants (La Triveneta Cavi, Top Cable) : câble en usage mobile, 30 °C, âme à 60 °C maximum. Elles sont réduites selon la température, le nombre de câbles par phase (2 : × 0,8 ; 3 : × 0,7 ; 4 : × 0,65 ; 5 : × 0,6 ; 6 : × 0,57) et le touret (1 à 4 couches : × 0,85 à 0,35, norme BS 7671). La section doit supporter le courant et respecter la chute de tension maxi, calculée comme dans « Chute de tension dans le câble »."},
+    fo:"Intensités de tableaux de fabricants (La Triveneta Cavi, Top Cable) : câble en usage mobile, 30 °C, âme à 60 °C maximum. Elles sont réduites selon la température, le nombre de câbles par phase (2 : × 0,8 ; 3 : × 0,7 ; 4 : × 0,65 ; 5 : × 0,6 ; 6 : × 0,57) et le touret (1 à 4 couches : × 0,85 à 0,35, norme BS 7671). La section doit supporter le courant et respecter la chute de tension maxi, calculée comme dans « Chute de tension dans le câble ». En A ou en kVA, le cos φ n’est pas demandé : la chute de tension est comptée dans le cas le plus défavorable. En kW, il sert à trouver le courant."},
   {k:"uv",do:"Tension et câbles",d:"400 V ↔ 230 V",n:"Tension entre phases ↔ phase-neutre",mo:"400 230 simple composée volt racine",f:[["Uc","Tension entre phases",{un:"V",ex:"400"}],["Vs","Tension phase-neutre",{un:"V",ex:"230"}]],
     r:v=>{const L=[];if(v.Uc!=null)L.push([`Phase-neutre : |${ccR(v.Uc/Math.sqrt(3),1)} V|`,"g"]);
       if(v.Vs!=null)L.push([`Pour ${ccR(v.Vs,1)} V phase-neutre : |${ccR(v.Vs*Math.sqrt(3),1)} V| entre phases`,L.length?"":"g"]);return L},
