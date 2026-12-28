@@ -180,10 +180,12 @@ const topKey=()=>{if(S.tst)return S.tk;if(S.auto!=null)return "a:"+S.auto;if(S.c
 const openAf=()=>{S.ph=null;S.af=true;S.tst=false;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
 const icoSvg=k=>{const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 /* Accueil en cartes (demandé par Gio 28/12) : dessins au trait dans la couleur du dossier (tracés Lucide, licence ISC). */
+/* Procédures = livre ; Dépannage = le même livre avec une clé devant (choix de Gio 28/12), détourée de la couleur de la carte */
+const LIVRE='<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>';
 const LICO={
   c:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
-  "a:Procédures":'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-  "a:Dépannage":'<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  "a:Procédures":LIVRE,
+  "a:Dépannage":LIVRE+['style="stroke:var(--card);fill:var(--card);stroke-width:7.6"','style="stroke-width:2.74"'].map(a=>`<path transform="translate(9.6 9.2) scale(.62)" ${a} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>`).join(""),
   "a:Expérience":'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   t:'<path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/>',
   k:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
