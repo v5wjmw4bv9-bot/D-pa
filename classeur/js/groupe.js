@@ -18,7 +18,7 @@ const geH=h=>h>=48?`${ccR(h/24,1)} jours`:`${ccR(h,1)} h`;
      Les tableaux « installation fixe » (âme à 85 °C, ex. Nexans Titanex 50 mm² = 203 A) sont plus hauts : pas pour des câbles posés au sol.
    - GST : correction selon la température de l'air ; GSN : 1 à 6 câbles par phase, tous en contact (La Triveneta Cavi)
    - GSR : câble laissé sur touret ventilé, selon le nombre de couches (BS 7671, tableau 4F1A) */
-const GSI=[[4,30],[6,38],[10,53],[16,71],[25,94],[35,117],[50,148],[70,185],[95,222],[120,260],[150,300],[185,341],[240,407]];
+const GSI=[[4,30],[6,38],[10,53],[16,71],[25,94],[35,117],[50,148],[70,185],[95,222],[120,260],[150,300],[185,341],[240,407],[300,468]];
 const GST={"≤ 30":1,35:.91,40:.82,45:.71,50:.58},GSN=[1,.8,.7,.65,.6,.57],GSR={"Non":1,"1 couche":.85,"2 couches":.65,"3 couches":.45,"4 couches":.35};
 /* plus petite section qui convient avec n câbles par phase : courant, puis chute de tension */
 const geSec=(v,I,n)=>{const k=GSN[n-1]*GST[v.ta]*GSR[v.tr]*n,tient=GSI.find(x=>x[1]*k>=I);
@@ -55,7 +55,7 @@ const GEC=[
     f:[geTY,geU,["Pn","Puissance ou courant",{ex:"200"}],["pu","Donné en",{opt:["kVA","kW","A"]}],geC,["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["ta","Température de l’air",{un:"°C",opt:["≤ 30","35","40","45","50"]}],["tr","Câble laissé sur touret",{opt:Object.keys(GSR)}],["dm","Chute de tension maxi",{un:"%",def:"5"}]],
     r:v=>{if(geVide(v,"U","Pn"))return [];const b=geBad(v,"U","Pn","co","dm");if(b)return b;if(geVide(v,"co","dm"))return [["Remplis le cos φ et la chute de tension maxi.","w"]];
       const I=v.pu==="A"?v.Pn:(v.pu==="kW"?v.Pn/v.co:v.Pn)*1000/geK(v)/v.U,C=GSN.map((_,i)=>i+1).map(n=>geSec(v,I,n)).filter(Boolean),c=C[0];
-      if(!c)return [[`Courant : ${geA(I)} A. Même 6 câbles de 240 mm² par phase ne suffisent pas dans ces conditions.`,"w"]];
+      if(!c)return [[`Courant : ${geA(I)} A. Même 6 câbles de 300 mm² par phase ne suffisent pas dans ces conditions.`,"w"]];
       const L=[[`Par phase : |${c.t}|`,"g"],[`Courant : ${geA(I)} A. Ce câblage supporte ${ccR(Math.floor(c.iz),0)} A : règle la protection entre les deux.`,""]];
       L.push(v.lg?[`Chute de tension : ${ccR(c.du/v.U*100,1)} % (${ccR(c.du,1)} V)${c.long?". C’est la longueur qui impose cette section.":""}`,""]:["Remplis la longueur pour vérifier la chute de tension.","w"]);
       if(C[1])L.push([`Autre possibilité : ${C[1].t} par phase`,""]);
