@@ -220,4 +220,6 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 body.acc{padding-bottom:80px}.acc #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.acc main{padding-top:0}.acc .hb{min-height:54px;padding-top:10px}
 .acc #fabz{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px))}
 /* moins haut, bleu foncé proche de celui de Clients, sans trait au-dessus (retour de Gio 28/12) */
-.acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:14px;padding:11px;background:#3f51b0;border-color:#3f51b0;box-shadow:none}
+.acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:14px;padding:11px;box-shadow:none}
+/* même bleu foncé sur toutes les pages (Gio 28/12) */
+button.fab{background:#3f51b0;border-color:#3f51b0}
