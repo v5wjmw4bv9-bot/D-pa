@@ -195,7 +195,8 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 #porte p{margin:0;max-width:320px}
 #porte .att{animation:porte 0s 1.5s both}
 @keyframes porte{from{visibility:hidden}to{visibility:visible}}
-/* « Calculs » : une grande ligne par titre, qui s'ouvre sur ses calculs (Gio 28/12) ; .ccrows seul = calculs trouvés par la recherche */
+/* « Mesures » et « Calculs » : une grande ligne par titre, qui s'ouvre dessous (Gio 28/12) ; .ccrows seul = trouvés par la recherche ; .ccaf = « À écrire » */
+.ccrows.ccaf{margin-top:12px;border-left:4px solid #C48835}.ccrows button i{margin-left:auto;font-size:.95rem;font-style:normal;font-weight:500;color:var(--mut)}
 .ccx,.ccrows{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.ccx{margin:12px 0}.ccx .ccrows{border:0;border-radius:0}
 .cct,.ccrows button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:12px 16px;border:0;border-radius:0;background:none;color:var(--ink);font-size:1.12rem;font-weight:600;line-height:1.25;text-align:left}
 .cct{min-height:68px;font-size:1.22rem;font-weight:700}.cct i{display:flex;align-items:center;gap:14px;font-size:.95rem;font-style:normal;font-weight:500;color:var(--mut)}
