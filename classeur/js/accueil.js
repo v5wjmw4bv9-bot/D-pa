@@ -171,25 +171,15 @@ const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} on
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
 const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",f:"#C48835"};
-/* même famille que l'icône « carnet » de Gio : carré bleu, dessin blanc */
-const BOOK='<path d="M50 30c-8-6-19-8-30-6v46c11-2 22 0 30 6z" fill="#fff"/><path d="M50 30c8-6 19-8 30-6v46c-11-2-22 0-30 6z" fill="#fff" opacity=".92"/><path d="M50 30v46" stroke="#3a4bb0" stroke-width="2.5"/>';
+/* carrés pleins, dessin blanc : hors de l'accueil (Clients dans « + Nouvelle fiche », « À écrire » dans Mesures) */
 const ICO={
   c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
-  "a:Procédures":BOOK,
-  "a:Dépannage":BOOK+'<path d="M79 46a11 11 0 0 0-14 13L47 77a5.5 5.5 0 0 0 8 8l18-18a11 11 0 0 0 13-14l-7 7-6-2-2-6z" fill="#fff" stroke="#3a4bb0" stroke-width="3" stroke-linejoin="round"/><circle cx="51" cy="81" r="2.2" fill="#3a4bb0"/>'};
-/* Expérience : ampoule */
-ICO["a:Expérience"]='<path d="M50 17a24 24 0 0 0-14 43.5c3 2.3 4 4.5 4 7.5h20c0-3 1-5.2 4-7.5A24 24 0 0 0 50 17z" fill="#fff"/><path d="M42 47l8 7 8-7M50 54v13" fill="none" stroke="#3a4bb0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="40" y="71" width="20" height="5" rx="2.5" fill="#fff"/><rect x="43" y="79" width="14" height="5" rx="2.5" fill="#fff"/>';
-/* À finir : crayon */
-ICO.f='<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>';
-/* Mesures : multimètre (écran, bouton rond, deux bornes) */
-ICO.t='<rect x="27" y="17" width="46" height="66" rx="8" fill="#fff"/><rect x="34" y="25" width="32" height="14" rx="3" fill="#3a4bb0"/><circle cx="50" cy="56" r="10.5" fill="none" stroke="#3a4bb0" stroke-width="3.5"/><path d="M50 56l5-6" stroke="#3a4bb0" stroke-width="3.5" stroke-linecap="round"/><circle cx="40" cy="75" r="2.8" fill="#3a4bb0"/><circle cx="60" cy="75" r="2.8" fill="#3a4bb0"/>';
-/* Calculs : calculatrice (écran, touches) */
-ICO.k='<rect x="26" y="17" width="48" height="66" rx="8" fill="#fff"/><rect x="33" y="25" width="34" height="13" rx="3" fill="#3a4bb0"/>'+[48,60,72].map(y=>[38,50,62].map(x=>`<circle cx="${x}" cy="${y}" r="4" fill="#3a4bb0"/>`).join("")).join("");
+  f:'<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>'};
 /* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
 const topKey=()=>{if(S.tst)return S.tk;if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
 const openAf=()=>{S.ph=null;S.af=true;S.tst=false;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
-const icoSvg=k=>{if(!ICO[k])return null;const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
-/* Accueil en cartes (demandé par Gio 28/12) : dessins au trait dans la couleur du dossier (tracés Lucide, licence ISC). Ailleurs, les carrés pleins (ICO) restent. */
+const icoSvg=k=>{const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
+/* Accueil en cartes (demandé par Gio 28/12) : dessins au trait dans la couleur du dossier (tracés Lucide, licence ISC). */
 const LICO={
   c:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
   "a:Procédures":'<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
@@ -199,9 +189,9 @@ const LICO={
   k:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
   f:'<path d="M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>'};
 const DICO='<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>';/* dossier personnel */
-const htile=(k,nm,info,click)=>{const ic=`<span class="hi"><svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]||DICO}</svg></span>`,n=k==="f"?S.fiches.filter(f=>f.afinir).length:0;
-  return `<div class="card fold hc${k==="f"?" hf":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${ICOL[k]||ICOL.c}"${k!=="f"||n?` onclick="${click}"`:""}>${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
-const tile=(k,nm,info,click)=>par(k)===null?htile(k,nm,info,click):ftile(esc(nm),info,click,` data-key="${esc(k)}"`+(FIXK.includes(k)?' data-fix="1"':""),icoSvg(k));
+const htile=(k,nm,info,click)=>{const ic=`<span class="hi"><svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]||DICO}</svg></span>`,n=k==="f";
+  return `<div class="card fold hc${k==="f"?" hf":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${ICOL[k]||ICOL.c}" onclick="${click}">${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
+const tile=(k,nm,info,click)=>par(k)===null?htile(k,nm,info,click):ftile(esc(nm),info,click,` data-key="${esc(k)}"`);
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm).concat(phKeys())).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
   FD.push(["c",tile("c","Clients",plural(nc+sub("c"),"élément"),"openClient(ALLC)")]);
@@ -209,7 +199,7 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,v,cnt(n,k),`openPd(${i})`)])});
   FD.push(["t",tile("t","Mesures",plural(CALC.length,"mesure"),"openTst()")]);
   FD.push(["k",tile("k","Calculs",plural(GEC.length,"calcul"),"openTst(true,'k')")]);
-  const nf=S.fiches.filter(f=>f.afinir).length;FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* toujours visible, en dernier, sur toute la largeur */
+  const nf=S.fiches.filter(f=>f.afinir).length;if(nf)FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* seulement s'il y a des fiches à finir (choix de Gio) ; en dernier, sur toute la largeur */
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return k==="f"?100:i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);
   return (want!=null?`<div id="fup" data-lvl="${esc(want)}" class="card fold" style="display:none;border-style:dashed;text-align:center"><h2 style="justify-content:center">↑ Sortir de ce dossier</h2></div>`:"")+`<div id="flds" class="${want==null?"hgrid":"fgrid"}">${L.map(x=>x[1]).join("")}</div>`}
@@ -291,7 +281,7 @@ function renderHome(){renderList();
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
     back.style.display="none";h.style.display="none";if(![...dh.children].some(x=>x.style.display!=="none"))dh.style.display="none"}
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}
-  document.body.classList.toggle("acc",!(back&&h));svtShow()}
+  document.body.classList.toggle("acc",!(back&&h));/* accueil : gros bouton en bas, heure de la sauvegarde */svtShow()}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
@@ -358,7 +348,7 @@ function renderList(){
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
 let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
 const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
-function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";window.scrollTo(0,0)}
+function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc");svtShow();window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
   if(s.form==="isotrav"){const W=(s.data.w||[]).filter(a=>a.on&&String(a.t||"").trim());return W.length?`<div class="sec"><h3>${esc(s.titre)}</h3><ol class="steps">${W.map(a=>`<li>${esc(a.t)}</li>`).join("")}</ol></div>`:""}

@@ -93,17 +93,25 @@ function clSig(F,L){
     t=JSON.stringify([F.slice().sort((a,b)=>String(a.id)<String(b.id)?-1:1),(L.dossier||[]).slice().sort(),L.parent||{},L.photos||null].concat(Object.keys(L.tests||{}).length?[L.tests]:[]),srt);
   let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   return t.length+"-"+(a>>>0).toString(36)+"-"+(b>>>0).toString(36)}
-const sigSave=v=>DB.put("meta",{k:"saved",v}).catch(()=>{});
+/* t : heure de la sauvegarde (absente si on ne la connaît pas) */
+const sigSave=(v,t)=>{SVT=t||null;return DB.put("meta",{k:"saved",v,t:SVT}).catch(()=>{})};
+const svtLoad=async()=>{const m=await DB.get("meta","saved");SVT=(m&&m.t)||null};
 async function sigSame(){try{const m=await DB.get("meta","saved");return !!(m&&m.v)&&m.v===clSig(S.fiches,S.listes)}catch(e){return false}}
 async function setDirty(v){if(v)CHGN++;if(v&&await sigSame())v=false;S.dirty=v;REV=uid();try{await DB.put("meta",{k:"dirty",v,r:REV})}catch(e){}saveMark()}
 /* Retour sur la page : si le classeur a été modifié dans un autre onglet, on relit tout. Sinon cet onglet garderait d'anciennes listes et écraserait les nouvelles. */
 async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
-  try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
+  try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await svtLoad();await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
-/* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
-function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length));b.classList.toggle("due",d);b.textContent=d?"Sauvegarder":"À jour"}
-/* Badge : orange = lance la sauvegarde, vert = ouvre l'écran Sauvegarde */
-function svbGo(){const d=$("#svb").classList.contains("due");openMenu();if(d)exportAll()}
+/* Rappel discret : le badge devient orange tant que des changements ne sont pas exportés */
+function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length));b.classList.toggle("due",d);b.textContent=d?"Sauvegarder":"À jour";svtShow()}
+/* Badge : toucher l'orange lance la sauvegarde. Appui long ou clic droit, vert ou orange : écran Exporter / Importer (choix de Gio 28/12) */
+let SVL=false;
+function svbGo(){if(SVL){SVL=false;return}if($("#svb").classList.contains("due")){openMenu();exportAll()}else toast("Tout est sauvegardé. Appui long ou clic droit pour importer.")}
+(()=>{const b=$("#svb");let T=null,x=0,y=0;const stop=()=>{clearTimeout(T);T=null},go=()=>{stop();SVL=true;openMenu()};
+  b.addEventListener("pointerdown",e=>{SVL=false;stop();if(e.button)return;x=e.clientX;y=e.clientY;T=setTimeout(go,500)});
+  b.addEventListener("pointermove",e=>{if(T&&Math.hypot(e.clientX-x,e.clientY-y)>8)stop()});
+  ["pointerup","pointercancel","pointerleave"].forEach(n=>b.addEventListener(n,stop));
+  b.addEventListener("contextmenu",e=>{e.preventDefault();if(!SVL)go()})})();
 /* Heure de la dernière sauvegarde, sous le titre de l'accueil */
 let SVT=null;
 function svtShow(){const e=$("#svt"),on=SVT&&document.body.classList.contains("acc");e.style.display=on?"":"none";if(!on)return;
@@ -208,13 +216,13 @@ let EXP=null;/* {busy} pendant la préparation, puis {name,z,n (valeur de CHGN a
 const expBtn=(t,off)=>{const b=$("#expb");b.textContent=t;b.disabled=!!off};
 function expEnd(){EXP=null;expBtn("Exporter")}
 async function expSend(tap){const X=EXP,ok=await dl(X.name,X.z,tap);
-  if(ok){await sigSave(X.sig);await setDirty(X.n!==CHGN);expEnd();return}/* pas confirmé : « Sauvegarde » reste orange, le fichier reste prêt */
+  if(ok){await sigSave(X.sig,Date.now());await setDirty(X.n!==CHGN);menuClose();toast(S.dirty?"Des fiches ont changé depuis : sauvegarde encore une fois.":"Sauvegarde faite.");return}/* pas confirmé : « Sauvegarde » reste orange, le fichier reste prêt */
   expBtn("Enregistrer la sauvegarde");if(ok===null)toast("Sauvegarde prête : touche « Enregistrer la sauvegarde ».");else expAsk()}
 /* Partage vers un raccourci : l'iPhone peut répondre « annulé » même quand le raccourci a réussi (https://developer.apple.com/forums/thread/859419).
    Impossible de le distinguer d'une vraie annulation : on demande, et seul « Oui » enlève l'orange. */
 function expAsk(){$("#expqh").textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});openOv("expq")}
 async function expYes(){const X=EXP;closeOv("expq");if(!X||X.busy)return;
-  await sigSave(X.sig);if(X.n!==CHGN&&!await sigSame()){await setDirty(true);expEnd();toast("Des fiches ont changé depuis : exporte encore une fois.");return}
+  await sigSave(X.sig,Date.now());if(X.n!==CHGN&&!await sigSame()){await setDirty(true);menuClose();toast("Des fiches ont changé depuis : sauvegarde encore une fois.");return}
   await setDirty(false);menuClose();toast("Sauvegarde confirmée.")}
 async function exportAll(){
   if(EXP&&EXP.busy)return;if(EXP&&EXP.n===CHGN)return expSend();
@@ -325,7 +333,7 @@ async function importFile(e){
     const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
     const P=[],M=arr(j.manifest).filter(m=>m&&m.id);/* photo absente ou abîmée : le reste peut quand même être récupéré, avec un avertissement */
     for(const m of M){let d;try{d=await z[pre+m.path]()}catch(e){continue}P.push({id:String(m.id),name:m.name||"",type:m.type||"",blob:new Blob([d],{type:m.type||""})})}
-    const miss=M.length-P.length;IMPQ={F,P,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
+    const miss=M.length-P.length;IMPQ={F,P,t:Date.parse(j.exportedAt)||null,listes:j.listes&&typeof j.listes==="object"?j.listes:null};
     if(!S.fiches.length&&!phIds().length&&!miss)return await impGo();
     const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
     $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`+(miss?` Attention : dans ce fichier, ${plural(miss,"photo")} ${miss>1?"absentes ou abîmées":"absente ou abîmée"}.`:"");
@@ -341,7 +349,7 @@ async function impGo(){
     await dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
       const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}}));
     for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
-    await load();await sigSave(clSig(S.fiches,S.listes));await setDirty(false);closeOv("menu");closeOv("restore");porte("");renderHome();toast("Classeur importé.");
+    await load();await sigSave(clSig(S.fiches,S.listes),q.t);await setDirty(false);closeOv("menu");closeOv("restore");porte("");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }
 function openMenu(){if(EXP&&!EXP.busy&&EXP.n!==CHGN)expEnd();/* fiches changées depuis : l'export est à refaire */openOv("menu")}
