@@ -223,3 +223,17 @@ body.acc{padding-bottom:80px}.acc #toast{bottom:calc(76px + env(safe-area-inset-
 .acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:14px;padding:11px;box-shadow:none}
 /* même bleu foncé sur toutes les pages (Gio 28/12) */
 button.fab{background:#3f51b0;border-color:#3f51b0}
+
+/* ---------- Procédures / Dépannage / Expérience : équipements sur une rangée, une ligne par fiche (choix de Gio 28/12) ---------- */
+#flds.fgrid:empty{display:none}
+.eqb,.mqs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.eqb::-webkit-scrollbar,.mqs::-webkit-scrollbar{display:none}
+.eqb{gap:2px;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:15px;background:var(--card);--t:color-mix(in srgb,var(--fd) 90%,#000)}.mqs{gap:4px;--t:color-mix(in srgb,var(--fd) 90%,#000)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}}:root[data-theme="dark"] :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}
+.eqb button{flex:1 0 auto;min-width:56px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;border:0;border-radius:11px;background:none}
+.eqb svg{width:25px;height:25px;margin-bottom:2px;fill:none;stroke:var(--t);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.eqb b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.69rem;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+.eqb .on{background:var(--fd);color:#fff}.eqb .on svg{stroke:#fff}
+.mqs+.fli{margin-top:8px}.mqs button{flex:none;min-height:44px;padding:0 11px;border:0;border-radius:0;background:none;color:var(--mut);font-size:.95rem}.mqs .on{color:var(--t);box-shadow:inset 0 -2px var(--t)}
+.fli{margin-bottom:12px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.flr{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 14px;border:0;border-radius:0;background:none;text-align:left}.flr+.flr{border-top:1px solid var(--line)}.flr:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
+.flr b{flex:1;min-width:0;font-size:1.02rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.flr small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem;font-weight:400;color:var(--mut)}
+.flr::after{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}

@@ -110,25 +110,24 @@ ok(eq.ed, "éditeur : menus Automate, Génératrice, Moteur, Régulateur");
 ok(eq.pdf, "PDF procédure : ligne des équipements sous le titre");
 ok(eq.okOld, "champs facultatifs : seul le régulateur rempli apparaît dans le PDF");
 const rgl = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre = "Fiche R"; f.regulateur = "D550"; S.fiches.push(f); S.q = ""; openAuto(0);
-  const k = [...document.querySelectorAll("#list .fold b")].map(x => x.textContent); S.fiches.pop(); renderHome(); return k.includes("Régulateur de tension") && EQUIP.find(x => x[0] === "regulateur")[1] === "Régulateur" });
-ok(rgl, "dossiers : titre « Régulateur de tension » ; fiche et PDF gardent « Régulateur »");
+  const k = [...document.querySelectorAll("#list .eqb b")].map(x => x.textContent); S.fiches.pop(); renderHome(); return k.includes("Régulateur") && eqLbl("regulateur") === "Régulateur de tension" && EQUIP.find(x => x[0] === "regulateur")[1] === "Régulateur" });
+ok(rgl, "rangée d'équipements, fiche et PDF : « Régulateur » ; dossiers (export, liens) : « Régulateur de tension »");
 ok(eq.srch, "recherche par automate, génératrice, moteur, régulateur (valeur ou mot « régulateur »)");
 
-// Dossiers automatiques par équipement : une fiche dans chaque dossier qui la concerne, « Tous » dans tous, sans copie
-const eqd = await pg.evaluate(async () => {
-  const mk = (t, o) => { const f = modelOf("procedure"); f.titre = t; Object.assign(f, o); S.fiches.push(f); return f };
-  const A = mk("Fiche A", { automate: "APM 802", regulateur: "R450" }), B = mk("Fiche B", { automate: "Tous" }), C = mk("Fiche C", {});
-  const n0 = S.fiches.length; S.q = ""; openAuto(0);
-  const names = [...document.querySelectorAll("#list .fgrid:not(#flds) .fold b")].map(x => x.textContent);
-  const tags = document.querySelectorAll("#list .card:not(.fold) .tag").length;
-  const top = [...document.querySelectorAll('#list .fold[data-eqf]')].map(x => x.dataset.eqf).join(","); openEq("automate"); document.querySelector('.fold[data-ev="APM 802"]').click(); const inApm = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).sort().join(",");
-  openEq(); document.querySelector('.fold[data-eqf="regulateur"]').click(); const regIn = [...document.querySelectorAll("#list .fold b")].map(x => x.textContent).join(",") + "|" + document.querySelector(".dh h2").textContent;
-  document.querySelector('.fold[data-ev="R450"]').click(); const back = document.querySelector(".dh button").textContent; const inReg = [...document.querySelectorAll("#list .card h2")].map(x => x.textContent).join(",");
-  openEq(); const autres = [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",");
-  S.fiches = S.fiches.filter(x => ![A, B, C].includes(x)); openAuto(null);
-  return { names: names.join(","), top, regIn, back, tags, inApm, inReg, autres, same: n0 === S.fiches.length + 3 } });
-ok(eqd.top === "automate,regulateur" && eqd.names.includes("Automate") && !eqd.names.includes("APM 802") && eqd.names.includes("Régulateur de tension") && !eqd.names.includes("R450") && eqd.regIn === "R450|Régulateur de tension" && eqd.back.includes("Régulateur de tension") && !eqd.names.includes("Tous") && eqd.inApm.includes("Fiche A") && eqd.inApm.includes("Fiche B") && eqd.inReg === "Fiche A" && eqd.autres.includes("Fiche C") && !eqd.autres.includes("Fiche A") && eqd.tags === 0 && eqd.same,
-  "dossiers automatiques APM 802 / Régulateur de tension → R450, fiche dans les deux sans copie, cartes sans étiquettes (" + JSON.stringify(eqd) + ")");
+// Procédures : équipements sur une rangée, fiches dessous sur la même page ; une fiche sous chaque équipement qui la concerne, « Tous » à part
+const eqd = await pg.evaluate(async () => { const F0 = S.fiches, r = {}, R0 = localStorage.getItem("recents"), all = q => [...document.querySelectorAll("#list " + q)], tx = q => all(q).map(x => x.textContent).join(",");
+  const mk = (t, o) => { const f = modelOf("procedure"); f.titre = t; Object.assign(f, o); return f }, A = mk("Fiche A", { automate: "APM 802, APM 303", regulateur: "R450" }), B = mk("Fiche B", { automate: "Tous" }), C = mk("Fiche C", {}), D = mk("Fiche <D>", { moteur: "Marque <M>", refs: { moteur: "S12R" } });
+  S.fiches = [D, C, B, A]; S.q = ""; openAuto(0); r.haut = tx(".eqb b") === "Automate,Moteur,Régulateur" && !all(".fgrid:not(#flds)").length;
+  r.toutes = tx(".k") === "Toutes les fiches" && tx(".flr b") === "Fiche <D>,Fiche A,Fiche B,Fiche C" && tx(".flr small") === "Marque <M>,APM 802, APM 303,Tous les automates";
+  const tap = q => document.querySelector("#list " + q).click(); tap('[data-eqf="automate"]'); r.auto = tx(".eqb .on b") === "Automate" && tx(".mqs button") === "Toutes,APM 303,APM 802" && tx(".k") === "APM 303,APM 802,Tous les automates" && tx(".flr b") === "Fiche A,Fiche A,Fiche B";
+  tap('[data-ev="APM 802"]'); r.marque = tx(".mqs .on") === "APM 802" && tx(".flr b") === "Fiche A,Fiche B"; E = modelOf("procedure"); await orgPrep("procedure"); r.neuve = E.automate === "APM 802"; E = null;
+  tap('[data-eqf="moteur"]'); r.ref = !all(".mqs").length && tx(".k") === "Marque <M>" && tx(".flr small") === "S12R"; tap('[data-eqf="moteur"]'); r.retouche = !S.eq && tx(".k") === "Toutes les fiches";
+  tap('[data-eqf="moteur"]'); document.getElementById("hback").click(); r.retour = S.auto == null && !S.eq;
+  /* beaucoup de fiches : les dernières ouvertes, et celles sans équipement restent visibles */
+  localStorage.removeItem("recents"); S.fiches = S.fiches.concat([1, 2, 3, 4, 5, 6].map(n => mk("Autre " + n, { moteur: "Marque " + n, updatedAt: n }))); openAuto(0); r.modif = tx(".k") === "Dernières modifiées,Sans équipement" && all(".fli")[1].textContent.includes("Fiche C");
+  recAdd("effacée"); recAdd(A.id); recAdd(B.id); recAdd(A.id); r.recentes = tx(".k") === "Ouvertes récemment,Sans équipement" && [...all(".fli")[0].querySelectorAll("b")].map(x => x.textContent).join() === "Fiche A,Fiche B";
+  openAuto(null); S.fiches = F0; if (R0 == null) localStorage.removeItem("recents"); else localStorage.setItem("recents", R0); renderHome(); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(eqd).every(v => v === true), "équipements sur une rangée, fiches dessous, marques, dernières ouvertes (" + JSON.stringify(eqd) + ")");
 
 // Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
 const smp = await pg.evaluate(async () => {
@@ -188,12 +187,12 @@ const pst2 = await pg.evaluate(() => { const R = parseSteps("Étape 1 – Mesure
   return R.map(x => x.t + "|" + x.subs.map(u => u.t).join("/")).join(" # ") });
 ok(pst2 === "Régler à\n1.5 V environ|Couper/Remettre # |Brancher", "coller un texte : un nombre comme 1.5 V n'est pas pris pour une sous-étape (" + JSON.stringify(pst2) + ")");
 
-// Fiche « Génératrice : Tous » sans aucun modèle : le dossier Génératrice se crée et la fiche est dedans (pas dans « Autres fiches »)
+// Fiche « Génératrice : Tous » sans aucun modèle : « Génératrice » apparaît dans la rangée et la fiche est dessous
 const tous = await pg.evaluate(() => { const f = modelOf("procedure"); f.titre = "Iso Tous"; f.generatrice = "Tous"; S.fiches.push(f); S.q = ""; openAuto(0);
-  const t = document.querySelector('#list .fold[data-eqf="generatrice"]'), out = [...document.querySelectorAll("#list .card:not(.fold) h2")].some(x => x.textContent === "Iso Tous");
-  openEq("generatrice"); const r = { t: !!t, out, k: [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(","), cards: [...document.querySelectorAll("#list .card:not(.fold) h2")].map(x => x.textContent).join(",") };
+  const t = document.querySelector('#list [data-eqf="generatrice"]');
+  openEq("generatrice"); const r = { t: !!t, k: [...document.querySelectorAll("#list .k")].map(x => x.textContent).join(","), cards: [...document.querySelectorAll("#list .flr b")].map(x => x.textContent).join(",") };
   S.fiches = S.fiches.filter(x => x !== f); openAuto(null); return r });
-ok(tous.t && !tous.out && tous.k === "Toutes les génératrices" && tous.cards === "Iso Tous", "fiche « Tous » : dossier Génératrice créé, fiche rangée dedans (" + JSON.stringify(tous) + ")");
+ok(tous.t && tous.k === "Toutes les génératrices" && tous.cards === "Iso Tous", "fiche « Tous » : rangée sous Génératrice (" + JSON.stringify(tous) + ")");
 
 // Fiche simple (dépannage) : une étape peut être liée à une autre fiche (menu « Procédure : »)
 const lnk = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Tester une résistance"; p.moteur = "Volvo TAD"; S.fiches.push(p); const ess = modelOf("essai"); ess.titre = "Essai X"; S.fiches.push(ess);
@@ -254,7 +253,7 @@ ok(!plk.e && plk.txt && plk.n === 1 && plk.id, "PDF : lien vers la procédure à
 const eqx = await pg.evaluate(async () => { E = modelOf("procedure"); E.titre = "Fiche inverseur"; edHtml(); const b = document.getElementById("eqpick");
   const r = { btn: !!b }; if (!b) return r; b.value = "__eq"; b.onchange(); document.getElementById("neweq").value = "Inverseur"; await eqNewOk();
   const k = (EQUIP.find(x => x[1] === "Inverseur") || [])[0]; r.k = k; r.sel = !!document.querySelector(`#edbody select[data-k="${k}"]`);
-  E[k] = "ATS 40"; const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); r.fold = !!document.querySelector(`#list .fold[data-eqf="${k}"]`);
+  E[k] = "ATS 40"; const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); r.fold = !!document.querySelector(`#list [data-eqf="${k}"]`);
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.some(t => String(t).includes("Inverseur : ATS 40"));
   S.fiches = S.fiches.filter(x => x !== f); const n = EQUIP.length; await load(); r.kept = EQUIP.length === n && EQUIP.some(x => x[0] === k);
   S.listes.eqx = []; EQUIP.splice(4); await DB.put("meta", { k: "listes", v: S.listes }); openAuto(null); return r });
@@ -279,10 +278,7 @@ const rf = await pg.evaluate(async () => { const r = {}, M = S.listes.moteur, R0
   mk("Marque B"); r.efface = !E.refs && !!inp() && !document.querySelector('#edbody select[data-ref="moteur"]'); mk("Tous"); r.tous = !inp(); mk("Marque A");
   showAdd("ref:moteur"); inp().value = "s 12r"; await refNew(inp()); r.doublon = E.refs.moteur === "S12R" && refList("moteur", "Marque A").length === 1;
   const f = E, g = modelOf("procedure"); g.titre = "Sans réf"; g.moteur = "Marque A"; edOn = false; closeOv("ed"); S.fiches.push(f, g); S.q = ""; openAuto(0); openEq("moteur", "Marque A");
-  const T = () => document.getElementById("list").textContent; r.dossier = !!document.querySelector('#list [data-er="S12R"]') && T().includes("Sans réf") && !T().includes("Fiche réf");
-  document.querySelector('#list [data-er="S12R"]').click(); r.dedans = T().includes("Fiche réf") && !T().includes("Sans réf");
-  E = modelOf("procedure"); await orgPrep("procedure"); r.neuve = E.moteur === "Marque A" && E.refs.moteur === "S12R"; E = null;
-  document.getElementById("hback").click(); r.retour = S.eq[1] === "Marque A" && !S.eq[2];
+  const T = () => document.getElementById("list").textContent; r.dossier = [...document.querySelectorAll("#list .flr")].map(x => x.textContent).join() === "Fiche réfS12R,Sans réf" && T().includes("Marque A");
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null; r.pdf = window.__txt.some(t => t.includes("Moteur : Marque A S12R")); r.cherche = match(f, ["s12r"]) && !match(g, ["s12r"]);
   S.fiches = S.fiches.filter(x => x !== f && x !== g); await load(); r.garde = refList("moteur", "Marque A").join() === "S12R";
   if (L0) await DB.put("meta", L0); else await DB.del("meta", "listes"); S.listes.moteur = M; S.listes.refs = R0; await load(); openAuto(null); return r });
@@ -449,10 +445,10 @@ const mau = await pg.evaluate(async () => {
   E = modelOf("procedure"); E.titre = "Multi"; S.listes.automate = ["APM 202", "APM 802"]; edHtml(); eqAdd("automate", "APM 802"); eqAdd("automate", "APM 202");
   const chips = document.querySelectorAll("#edbody .chip").length, val = E.automate, multiOther = !document.querySelector('#edbody .chip ~ * select[onchange^="eqAdd(\'moteur"]');
   eqDel("automate", 0); const afterDel = E.automate; eqAdd("automate", "APM 802"); const f = E; E = null; S.fiches.push(f); S.q = ""; openAuto(0); const nh = !!document.querySelector("#list .nhb"); openEq("automate");
-  const names = [...document.querySelectorAll('#list .fold[data-ek="automate"]')].map(x => x.dataset.ev + ":" + x.querySelector("small").textContent).join(",");
+  const names = [...document.querySelectorAll("#list .fli")].filter(x => x.textContent.includes("Multi")).map(x => x.previousElementSibling.textContent).join(",");
   S.fiches = S.fiches.filter(x => x !== f); openAuto(null);
   return { chips, val, afterDel, names, nh } });
-ok(mau.chips === 2 && mau.val === "APM 802, APM 202" && mau.afterDel === "APM 202" && mau.names.includes("APM 202:1 fiche") && /APM 802:\d+ fiche/.test(mau.names) && !mau.nh, "plusieurs automates sur une fiche, dans chaque dossier ; pas de « Nouveau dossier ici » (" + JSON.stringify(mau) + ")");
+ok(mau.chips === 2 && mau.val === "APM 802, APM 202" && mau.afterDel === "APM 202" && mau.names === "APM 202,APM 802" && !mau.nh, "plusieurs automates sur une fiche, dans chaque dossier ; pas de « Nouveau dossier ici » (" + JSON.stringify(mau) + ")");
 
 // Ancienne procédure → « Modifier » ouvre le nouveau format en étapes, photos, dessins et taille gardés
 const cvt = await pg.evaluate(() => {
@@ -590,10 +586,10 @@ ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k" && !acc.chips, "
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
-const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const eg = document.querySelector("#list .fold[data-eqf]"); if (eg) eg.click(); const ef = document.querySelector("#list .fold[data-ev]"); if (ef) ef.click(); const c = document.querySelector("#list .card:not(.fold)"), r = c ? getComputedStyle(c) : null;
+const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
-ok(dark === "rgb(44, 44, 46)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
+ok(dark === "rgb(28, 28, 30)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
 
 // Barre de recherche : cachée sur l'accueil et dans Clients, visible dans Procédures et Dépannage, et ne cherche que dans ce dossier
 const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Zorglub proc"; const d = modelOf("depannage"); d.titre = "Zorglub dep"; S.fiches.push(p, d);
@@ -608,7 +604,7 @@ const rm = await pg.evaluate(() => { const F0 = S.fiches, r = {}, mk = (t, o) =>
   const C = () => [...document.querySelectorAll("#list .card:not(.fold)")], go = v => { S.q = v; renderHome(); return C() }; openAuto(0);
   const L = go("Desamor"); r.ordre = L.map(x => x.dataset.fid).join() === [a.id, b.id, txt.id].join(); r.moteur = L[0].querySelector(".eqsub").textContent === "Moteur : Marque A S12 R · Automate : APM 802" && L[1].querySelector(".eqsub").textContent === "Moteur : Marque <B>"; r.sans = !L[2].querySelector(".eqsub");
   for (const v of ["desamor marque a s12", "S12R désamor", "apm802 desamor"]) { const x = go(v); r[v] = x.length === 1 && x[0].dataset.fid === a.id }
-  qClear(); openEq("moteur", "Marque <B>"); r.dossier = C().length === 1 && !C()[0].querySelector(".eqsub");
+  qClear(); openEq("moteur", "Marque <B>"); r.dossier = document.querySelectorAll("#list .flr").length === 1 && !C().length;
   PP = { i: 0, j: "0", cat: null, ek: null, ev: null, q: "desamor" }; ppDraw(); r.lier = document.querySelectorAll("#ppres .card").length === 3 && document.querySelector("#ppres .eqsub").textContent.includes("Marque A"); PP = null;
   S.fiches = F0; openEq(); openAuto(null); return r });
 ok(Object.values(rm).every(Boolean), "recherche : moteur affiché, plusieurs mots, titre d'abord (" + JSON.stringify(rm) + ")");

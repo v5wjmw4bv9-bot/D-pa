@@ -4,7 +4,7 @@ function openFromList(id){S.back=[];openFiche(id)}
 let QUICK=false;
 /* Une fiche s'ouvre directement en PDF : en haut Modifier · Envoyer · Fermer,
    en dessous les procédures liées et les documents joints. Sans module PDF (hors connexion), affichage simple de la fiche. */
-async function openFiche(id){S.cur=id;const f=cur();if(!f)return;
+async function openFiche(id){S.cur=id;const f=cur();if(!f)return;recAdd(f.id);
   if(!window.jspdf){openSheet(id);toast("PDF indisponible hors connexion : affichage simple.");return}
   QUICK=true;$("#pvEd").style.display="";
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
@@ -215,7 +215,36 @@ const eqGroups=L=>EQUIP.map(([k])=>{const l=eqLbl(k);const V=[...new Set(L.flatM
   const T=L.filter(f=>eqVals(f,k).includes("Tous"));/* fiches « Tous » : aussi rangées directement dans le dossier de l'équipement */
   return [k,l,V.map(v=>[v,L.filter(f=>{const X=eqVals(f,k);return X.includes(v)||X.includes("Tous")})]),T]}).filter(x=>x[2].length||x[3].length);
 const EQTOUS={automate:"Tous les automates",generatrice:"Toutes les génératrices",moteur:"Tous les moteurs",regulateur:"Tous les régulateurs"};
-const openEq=(k,v,r)=>{S.eq=k?[k,v,r]:null;/* équipement, marque, référence */renderHome();window.scrollTo(0,0)};
+const openEq=(k,v)=>{S.eq=k?[k,v]:null;/* équipement, marque */renderHome();window.scrollTo(0,0)};
+/* Dessins au trait des équipements ; _ = équipement ajouté par Gio (cube, tracé Lucide) */
+const EQICO={
+  automate:'<rect x="3" y="3" width="18" height="18" rx="2.5"/><rect x="6.5" y="6.5" width="11" height="6" rx="1"/><path d="M8 16.7h.01M12 16.7h.01M16 16.7h.01"/>',
+  generatrice:'<circle cx="12" cy="12" r="9.5"/><path d="M14.8 7.6a3.6 3.6 0 1 0 .3 4.4h-2.6M8 17.3c1.3-1.7 2.7-1.7 4 0s2.7 1.7 4 0"/>',
+  moteur:'<path d="M5.5 10H8l1.5-1.5H15l2 2.5h1.3v2h1.2v-1.5H22v6.5h-2.5V16.5H18l-2 2.5H9l-2-2H5.5zM12 8.5v-3M9.3 5.5h5.4M2.5 10.5v6M2.5 13.5h3"/>',
+  regulateur:'<path d="M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 3v4M8 10v4M16 17v4"/>',
+  _:'<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.3 7l8.7 5 8.7-5M12 22V12"/>'};
+/* Dernières fiches ouvertes sur cet appareil (seulement leurs numéros, jamais dans l'export) */
+const recGet=()=>{try{const R=JSON.parse(localStorage.getItem("recents")||"[]");return Array.isArray(R)?R:[]}catch(e){return []}};
+function recAdd(id){try{localStorage.setItem("recents",JSON.stringify([String(id)].concat(recGet().filter(x=>x!==String(id))).slice(0,60)))}catch(e){}
+  if(S.auto!=null&&!S.eq&&!S.q&&$("#home").style.display!=="none")renderHome()/* la liste derrière la fiche est déjà à jour au retour */}
+/* Une fiche sur une ligne : titre, puis à droite sa marque ou sa référence */
+const flRow=(f,r)=>{const ge=geOf(f);return `<button class="flr" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><b>${esc(ge?ge+" · "+f.titre:f.titre)}${signedOf(f)?' <span class="okt">✔</span>':""}</b>${r?`<small>${esc(r)}</small>`:""}</button>`};
+const flList=(t,L,r)=>L.length?`${t?`<div class="k">${esc(t)}</div>`:""}<div class="fli">${L.map(f=>flRow(f,r?r(f):"")).join("")}</div>`:"";
+const eqMain=f=>{const x=["moteur"].concat(EQUIP.map(e=>e[0])).find(k=>eqVals(f,k).length);if(!x)return "";const V=eqVals(f,x);return V.includes("Tous")?EQTOUS[x]||EQUIP.find(e=>e[0]===x)[1]:V.join(", ")};
+const byRef=(L,k)=>L.slice().sort((a,b)=>{const x=refOf(a,k),y=refOf(b,k);return (!x)-(!y)||x.localeCompare(y,"fr",{numeric:true})||a.titre.localeCompare(b.titre,"fr",{numeric:true})});
+/* Rangée d'équipements (toucher = ses fiches dessous, retoucher = tout), marques en onglets s'il y en a plusieurs, fiches.
+   Sans équipement choisi : toutes les fiches s'il y en a peu, sinon les dernières ouvertes. */
+function autoHtml(L){const G=eqGroups(L);let gr=S.eq&&G.find(x=>x[0]===S.eq[0]);if(!gr)S.eq=null;
+  const bar=G.length?`<div class="eqb">${G.map(([k])=>`<button data-eqf="${k}" class="${gr&&gr[0]===k?"on":""}" aria-pressed="${!!gr&&gr[0]===k}" onclick="openEq(this.classList.contains('on')?null:this.dataset.eqf)"><svg viewBox="0 0 24 24" aria-hidden="true">${EQICO[k]||EQICO._}</svg><b>${esc(EQUIP.find(x=>x[0]===k)[1])}</b></button>`).join("")}</div>`:"";
+  if(gr){const [k,,V,T]=gr;if(S.eq[1]&&!V.some(x=>x[0]===S.eq[1]))S.eq=[k];const ev=S.eq[1],ref=f=>refOf(f,k),own=F=>byRef(F.filter(f=>!T.includes(f)),k);
+    return bar+(V.length>1?`<div class="mqs">${[["","Toutes"]].concat(V.map(x=>[x[0],x[0]])).map(([v,t])=>`<button data-ek="${k}" data-ev="${esc(v)}" class="${v===(ev||"")?"on":""}" aria-pressed="${v===(ev||"")}" onclick="openEq(this.dataset.ek,this.dataset.ev)">${esc(t)}</button>`).join("")}</div>`:"")
+      +V.filter(x=>!ev||x[0]===ev).map(([v,F])=>flList(ev&&V.length>1?"":v,own(F),ref)).join("")+flList(EQTOUS[k]||"Pour tous",byRef(T,k))}
+  if(!L.length)return '<div class="empty">Aucune fiche ici pour l’instant.</div>';
+  const az=F=>F.slice().sort((a,b)=>a.titre.localeCompare(b.titre,"fr",{numeric:true}));
+  if(L.length<=8)return bar+flList("Toutes les fiches",az(L),eqMain);
+  const R=recGet().map(id=>L.find(f=>same(f.id,id))).filter(Boolean).slice(0,6),d=f=>f.updatedAt||f.createdAt||0;
+  return bar+(R.length?flList("Ouvertes récemment",R,eqMain):flList("Dernières modifiées",L.slice().sort((a,b)=>d(b)-d(a)).slice(0,6),eqMain))
+    +flList("Sans équipement",az(L.filter(f=>!G.some(x=>eqVals(f,x[0]).length))))}
 const openAuto=i=>{S.ph=null;S.af=false;S.tst=false;S.eq=null;S.auto=i==null?null:AUTO[i][0];S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)};
 const openPd=i=>{S.ph=null;S.af=false;S.tst=false;S.auto=null;S.pd=i==null?null:S.listes.dossier[i];if(S.pd!=null)S.client=null;renderHome();window.scrollTo(0,0)};
 const openClient=k=>{S.ph=null;S.af=false;S.tst=false;S.client=k;S.pd=null;S.auto=null;renderHome();window.scrollTo(0,0)};
@@ -306,26 +335,11 @@ function renderList(){
     el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
     +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(f=>cardHtml(f)).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
-  /* Procédures / Procédures de dépannage : sous-dossiers, puis dossiers automatiques par équipement (un par Automate, Génératrice, Moteur, Régulateur rempli),
-     puis les fiches qui ne sont dans aucun de ces dossiers. Une fiche est dans chaque dossier qui la concerne (sans copie) ; « Tous » = dans tous les dossiers de ce type. */
-  if(S.auto!=null){const a=AUTO.find(x=>x[0]===S.auto);if(a){const k="a:"+a[0],L=base.filter(f=>autoOf(f)===a&&!inSub(f,k)),G=eqGroups(L);
-    const vTiles=(ek,V)=>`<div class="fgrid">${V.map(([v,F])=>ftile(esc(v),plural(F.length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev)",` data-ek="${ek}" data-ev="${esc(v)}"`)).join("")}</div>`;
-    if(S.eq){const [ek,ev,er]=S.eq,gr=G.find(x=>x[0]===ek);
-      /* Dossier d'un équipement : un sous-dossier par modèle, puis les fiches « Tous » directement dedans */
-      if(gr&&ev==null){el.innerHTML=`<div class="dh"><button onclick="openEq()">‹ ${esc(a[2])}</button><h2>${esc(eqLbl(ek))}</h2></div>`+vTiles(ek,gr[2])+(gr[3].length?`<div class="k">${EQTOUS[ek]||"Pour tous"}</div>`+gr[3].map(f=>cardHtml(f)).join(""):"");return}
-      const g=gr&&gr[2].find(x=>x[0]===ev);
-      if(g){/* dans la marque : un sous-dossier par référence, puis les fiches sans référence */
-        const RF=[...new Set(g[1].map(f=>refOf(f,ek)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,"fr",{numeric:true})),of=r=>g[1].filter(f=>refOf(f,ek)===r);
-        if(er&&RF.includes(er)){el.innerHTML=`<div class="dh"><button data-ek="${ek}" data-ev="${esc(ev)}" onclick="openEq(this.dataset.ek,this.dataset.ev)">‹ ${esc(ev)}</button><h2>${esc(er)}</h2></div><div class="k">${esc(eqLbl(ek)+" "+ev)}</div>`+of(er).map(f=>cardHtml(f)).join("");return}
-        S.eq=[ek,ev];const N=of("");
-        el.innerHTML=`<div class="dh"><button onclick="openEq('${ek}')">‹ ${esc(eqLbl(ek))}</button><h2>${esc(ev)}</h2></div>`
-          +(RF.length?`<div class="fgrid">${RF.map(r=>ftile(esc(r),plural(of(r).length,"fiche"),"openEq(this.dataset.ek,this.dataset.ev,this.dataset.er)",` data-ek="${ek}" data-ev="${esc(ev)}" data-er="${esc(r)}"`)).join("")}</div>`:"")
-          +(N.length?`<div class="k">${RF.length?"Sans référence":esc(eqLbl(ek))}</div>`+N.map(f=>cardHtml(f)).join(""):"");return}S.eq=null}
-    const inF=new Set(G.flatMap(x=>x[2].flatMap(y=>y[1]).concat(x[3]))),R=L.filter(f=>!inF.has(f));
-    el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(a[2])}</h2></div>`
-      +buildFD(base,k)/* pas de « + Nouveau dossier ici » : les dossiers se font tout seuls avec les équipements (choix de Gio) */
-      +(G.length?`<div class="fgrid">${G.map(([ek,el2,V,T])=>ftile(esc(el2),V.length?plural(V.length,"dossier"):plural(T.length,"fiche"),`openEq('${ek}')`,` data-eqf="${ek}"`)).join("")}</div>`:"")
-      +(R.length?(G.length?'<div class="k">Autres fiches</div>':"")+R.map(f=>cardHtml(f)).join(""):L.length?"":'<div class="empty">Aucune fiche ici pour l’instant.</div>');return}S.auto=null}
+  /* Procédures / Dépannage / Expérience : équipements sur une rangée, fiches juste dessous sur la même page (choix de Gio 28/12, voir autoHtml) */
+  if(S.auto!=null){if(qa){const k="a:"+qa[0],L=base.filter(f=>autoOf(f)===qa&&!inSub(f,k)),X=[".eqb",".mqs"].map(c=>{const e=el.querySelector(c);return e?e.scrollLeft:0});
+    el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(qa[2])}</h2></div>`+buildFD(base,k)/* pas de « + Nouveau dossier ici » : tout se range tout seul avec les équipements (choix de Gio) */+autoHtml(L);
+    /* rangées qui défilent : elles restent où elles étaient, et le bouton choisi est toujours visible */
+    [".eqb",".mqs"].forEach((c,i)=>{const e=el.querySelector(c),o=e&&e.querySelector(".on");if(!e)return;e.scrollLeft=X[i];if(o){const r=o.getBoundingClientRect(),w=e.getBoundingClientRect();if(r.left<w.left)e.scrollLeft-=w.left-r.left+20;else if(r.right>w.right)e.scrollLeft+=r.right-w.right+20}});return}S.auto=null}
   S.eq=null;
   const G={};base.forEach(f=>{const c=clientOf(f);if(!c)return;const k=norm(c);(G[k]=G[k]||{nom:capName(c),f:[]}).f.push(f)});
   /* client dont il ne reste que les photos (nom changé dans la fiche, fiche supprimée ou « À finir ») : son dossier reste visible */
