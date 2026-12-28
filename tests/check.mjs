@@ -25,7 +25,7 @@ ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers 
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
   "TextEncoder TextDecoder DataView Uint8Array ArrayBuffer Node console location fetch alert confirm requestAnimationFrame getComputedStyle history " +
-  "localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
+  "caches localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
   "DOMParser ResizeObserver MutationObserver URLSearchParams getSelection Path2D createImageBitmap ImageData queueMicrotask AbortController HTMLCanvasElement")
   .split(" ").map(k => [k, "readonly"]));
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: { languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: G },
