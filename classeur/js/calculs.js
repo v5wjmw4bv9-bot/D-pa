@@ -5,20 +5,22 @@ const CCV={};let CCK=null;/* mesures tapées, par calcul ; calcul ouvert */
 const ccDef=k=>CALC.concat(GEC).find(c=>c.k===k);
 const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt?o.opt[0]:o.def||""]));
 const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>same(f.id,id))};
-/* S.tk = l'icône ouverte ("t" Mesures, "k" Calculs) ; S.tst : true = ses dossiers, "w" = À écrire, "d:Sondes" = un dossier */
+/* S.tk = l'icône ouverte ("t" Mesures, "k" Calculs) ; S.tst : true = l'écran de l'icône, "w" = À écrire, "d:Sondes" = un dossier de Mesures */
 const openTst=(v,k)=>{openAf();S.af=false;S.tst=v||true;S.tk=k||"t";renderHome()};
-const ccSet=()=>S.tk==="k"?GEC:CALC,ccNom=()=>S.tk==="k"?"Calculs":"Mesures",ccMot=()=>S.tk==="k"?"calcul":"mesure";
-/* contenu de « Mesures » ou « Calculs » (appelé par renderList) : « À écrire » en haut (Mesures seulement), puis les dossiers de calculs (demandés par Gio 27/12) ; pendant une recherche, seulement les calculs trouvés (nom, autres mots, titre de la procédure liée) */
+const ccSet=()=>S.tk==="k"?GEC:CALC,ccNom=()=>S.tk==="k"?"Calculs":"Mesures";
+/* contenu de « Mesures » ou « Calculs » (appelé par renderList) : « À écrire » en haut (Mesures seulement), puis ses dossiers (demandés par Gio 27/12) ; Calculs = une grande ligne par calcul, sans dossiers (Gio 28/12) ; pendant une recherche, seulement les calculs trouvés (nom, autres mots, titre de la procédure liée) */
 const ccFind=W=>ccSet().filter(c=>{const p=ccProc(c.k),t=" "+norm([c.n,c.ti,c.d,c.mo,p?p.titre:""].join(" ")).replace(/[(’']/g," ");return W.every(w=>t.includes(" "+w))/* début de mot : « pt » ne trouve pas « capteur » */});
-const ccCard=c=>`<div class="card" style="border-left-color:${ICOL[S.tk]}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`;
-/* dossiers = le « do » de chaque calcul, dans l'ordre de la liste */
-const ccDoss=()=>[...new Set(ccSet().map(c=>c.do))];
-const ccDos=()=>ccDoss().map((d,i)=>ftile(esc(d),plural(ccSet().filter(c=>c.do===d).length,ccMot()),`ccDosOpen(${i})`,` data-do="${esc(d)}"`)).join("");
-const ccDosOpen=i=>openTst("d:"+ccDoss()[i],S.tk);
-const ccDosH=d=>`<div class="dh"><button onclick="openTst(true,S.tk)">‹ ${ccNom()}</button><h2>${esc(d)}</h2></div>`+ccSet().filter(c=>c.do===d).map(ccCard).join("");
-const ccList=W=>{const n=S.tk==="k"?0:ccTodo().length,hd=`<div class="dh"><button onclick="${W.length?"qClear()":"goUp(S.tk)"}">‹ ${W.length?ccNom():"Accueil"}</button><h2>${ccNom()}</h2></div>`;
-  if(W.length)return hd+(ccFind(W).map(ccCard).join("")||`<div class="empty">${S.tk==="k"?"Aucun calcul":"Aucune mesure"} ne correspond.</div>`);
-  return hd+(n?`<div class="fgrid">${ftile("À écrire",plural(n,"procédure"),"openTst('w')",' id="cctodo"',icoSvg("f"))}</div>`:"")+`<div class="fgrid">${ccDos()}</div>`};
+const ccCard=c=>`<div class="card" style="border-left-color:${ICOL.t}" onclick="ccOpen('${c.k}')"><h2>${esc(c.n)}</h2><span class="mut">${esc(c.d)}</span></div>`;
+/* lignes de « Calculs » : le nom seul, toucher ouvre le calcul */
+const ccRows=L=>`<div class="ccrows">${L.map(c=>`<button onclick="ccOpen('${c.k}')">${esc(c.n)}</button>`).join("")}</div>`;
+/* dossiers de Mesures, titres de Calculs = le « do » de chaque calcul, dans l'ordre de la liste */
+const ccDoss=()=>[...new Set(ccSet().map(c=>c.do))],ccDe=d=>ccSet().filter(c=>c.do===d);
+const ccDosOpen=i=>openTst("d:"+ccDoss()[i]);
+const ccDosH=d=>`<div class="dh"><button onclick="openTst()">‹ Mesures</button><h2>${esc(d)}</h2></div>`+ccDe(d).map(ccCard).join("");
+const ccList=W=>{const K=S.tk==="k",n=K?0:ccTodo().length,F=W.length?ccFind(W):[],hd=`<div class="dh"><button onclick="${W.length?"qClear()":"goUp(S.tk)"}">‹ ${W.length?ccNom():"Accueil"}</button><h2>${ccNom()}</h2></div>`;
+  if(W.length)return hd+(!F.length?`<div class="empty">${K?"Aucun calcul":"Aucune mesure"} ne correspond.</div>`:K?ccRows(F):F.map(ccCard).join(""));
+  if(K)return hd+ccDoss().map(d=>`<h3 class="cct">${esc(d)}</h3>`+ccRows(ccDe(d))).join("");
+  return hd+(n?`<div class="fgrid">${ftile("À écrire",plural(n,"procédure"),"openTst('w')",' id="cctodo"',icoSvg("f"))}</div>`:"")+`<div class="fgrid">${ccDoss().map((d,i)=>ftile(esc(d),plural(ccDe(d).length,"mesure"),`ccDosOpen(${i})`,` data-do="${esc(d)}"`)).join("")}</div>`};
 /* dossier « À écrire » (demandé par Gio 27/12, comme « À finir ») : un calcul y reste tant qu'aucune procédure ne lui est liée */
 const ccTodo=()=>CALC.filter(c=>!ccProc(c.k));
 const ccTodoH=()=>`<div class="dh"><button onclick="openTst()">‹ Mesures</button><h2>À écrire</h2></div>`+ccTodo().map(c=>`<div class="card" style="border-left-color:${ICOL.f}" onclick="ccWrite('${c.k}')"><h2>${esc(c.ti)}</h2><span class="mut">Toucher pour l’écrire</span></div>`).join("")
