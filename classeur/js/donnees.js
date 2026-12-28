@@ -101,7 +101,14 @@ async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
   try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
 /* Rappel discret : « Sauvegarde » devient orange tant que des changements ne sont pas exportés */
-function saveMark(){$("#svb").classList.toggle("due",!!(S.dirty&&(S.fiches.length||phIds().length)))}
+function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length));b.classList.toggle("due",d);b.textContent=d?"Sauvegarder":"À jour"}
+/* Badge : orange = lance la sauvegarde, vert = ouvre l'écran Sauvegarde */
+function svbGo(){const d=$("#svb").classList.contains("due");openMenu();if(d)exportAll()}
+/* Heure de la dernière sauvegarde, sous le titre de l'accueil */
+let SVT=null;
+function svtShow(){const e=$("#svt"),on=SVT&&document.body.classList.contains("acc");e.style.display=on?"":"none";if(!on)return;
+  const d=new Date(SVT),j=d.toDateString()===new Date().toDateString()?"":"le "+d.toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit"})+" à ";
+  e.textContent="Dernière sauvegarde : "+j+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
 
 /* ---------- 8. EXPORT / IMPORT / PDF ---------- */
 const crcT=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
