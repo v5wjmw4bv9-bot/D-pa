@@ -50,7 +50,7 @@ function ccShow(){const c=ccDef(CCK),V=CCV[CCK],v=Object.fromEntries(c.f.map(([k
 function ccIn(e){const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
   if(!o.opt){const v=(o.neg&&/^\s*[-−]/.test(e.value)?"-":"")+e.value.replace(/[^0-9.,]/g,"").replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v}
   V[k]=e.value;
-  if(o.sw){const [t,m]=o.sw;if(!V[t]||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
+  if(o.sw){const [t,m,f]=o.sw;if(f||!V[t]||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
   ccShow()}
 function ccSign(b){const e=b.parentNode.querySelector("input"),v=e.value;e.value=v[0]==="-"?v.slice(1):"-"+v;ccIn(e)}
 function ccClr(){delete CCV[CCK];ccDraw()}
