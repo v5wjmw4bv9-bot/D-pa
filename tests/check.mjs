@@ -25,7 +25,7 @@ ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers 
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
   "TextEncoder TextDecoder DataView Uint8Array ArrayBuffer Node console location fetch alert confirm requestAnimationFrame getComputedStyle history " +
-  "localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
+  "caches localStorage DecompressionStream CompressionStream Response atob btoa performance structuredClone Intl matchMedia scrollTo crypto Event " +
   "DOMParser ResizeObserver MutationObserver URLSearchParams getSelection Path2D createImageBitmap ImageData queueMicrotask AbortController HTMLCanvasElement")
   .split(" ").map(k => [k, "readonly"]));
 const eslint = new ESLint({ overrideConfigFile: true, overrideConfig: { languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: G },
@@ -1247,6 +1247,7 @@ console.log("3. Ouverture sans Internet");
     if (N.mode === "lent") return;
     if (N.mode === "wifi") { r.writeHead(200, { "content-type": "text/html" }); return r.end("<h1>Connexion au Wi-Fi</h1>") }
     if (N.mode === "incomplet" && f === "js/photos.js") { r.writeHead(500); return r.end() }
+    if (N.mode === "moitié" && f === "js/photos.js") return q.socket.destroy();
     let b; try { b = readFileSync(path.join(here, "..", "classeur", f)) } catch { r.writeHead(404); return r.end() }
     if (f === "index.html") b = String(b).replace(/\?v=\w+/g, "?v=" + N.v).replace("<title>", `<meta name="ver" content="${N.v}"><title>`);
     r.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream", "cache-control": "max-age=0" }); r.end(b) });
@@ -1275,13 +1276,15 @@ console.log("3. Ouverture sans Internet");
     r.calc = await p.evaluate(() => { openTst(); ccOpen("ma"); for (const [k, v] of [["hi", "10"], ["m", "12"]]) { const e = document.querySelector(`#calcb [data-c="${k}"]`); e.value = v; ccIn(e) } const t = document.getElementById("ccres").textContent; closeOv("calc"); return /^5.bar$/.test(t) });
     r.save = await p.evaluate(async () => { const f = modelOf("procedure"); f.id = uid(); f.titre = "Sans réseau"; f.createdAt = f.updatedAt = 2; E = f; edOpen(); await edSave(); await load(); return S.fiches.length === 2 }); return r });
   ok(u.f && Object.values(u.f).every(Boolean), "sans réseau : PDF, photo, calcul et nouvelle fiche (" + JSON.stringify(u) + ")");
-  N.mode = "ok"; N.v = "B"; const m1 = await visite(copie("B")); N.mode = "coupé"; const m2 = await visite();
-  ok(m1.v === "B" && m1.f && m2.v === "B" && m2.n === 2, "nouvelle version reçue dès que le réseau est là, puis gardée (" + JSON.stringify([m1, m2]) + ")");
-  N.v = "C"; N.mode = "incomplet"; await visite(p => p.waitForTimeout(1500)); N.mode = "coupé"; const m3 = await visite();
-  ok(m3.v === "B" && m3.pdf, "version reçue à moitié : la copie complète d'avant reste (" + JSON.stringify(m3) + ")");
+  const msg = p => p.waitForFunction(() => /^Nouvelle version/.test(document.getElementById("toast").textContent), null, { timeout: 4000 }).then(() => true, () => false);
+  N.mode = "ok"; const m0 = await visite(async p => { await p.waitForTimeout(1500); return p.evaluate(() => document.getElementById("toast").textContent) });
+  N.v = "B"; const m1 = await visite(async p => await copie("B")(p) && await msg(p)); N.mode = "coupé"; const m2 = await visite();
+  ok(m0.f === "" && m1.v === "A" && m1.f && m2.v === "B" && m2.n === 2, "nouvelle version cherchée derrière, annoncée une fois, affichée à l'ouverture suivante (" + JSON.stringify([m0, m1, m2]) + ")");
+  const m3 = []; N.v = "C"; for (const k of ["incomplet", "moitié"]) { N.mode = k; await visite(p => p.waitForTimeout(1500)); N.mode = "coupé"; m3.push(await visite()) }
+  ok(m3.every(x => x.v === "B" && x.pdf), "version reçue à moitié ou coupure pendant la mise à jour : la copie complète d'avant reste (" + JSON.stringify(m3) + ")");
   N.mode = "wifi"; const m4 = await visite(); N.mode = "lent"; const t0 = Date.now(), m5 = await visite(), dt = Date.now() - t0;
-  ok(m4.v === "B" && m5.v === "B" && dt < 7000, "page d'un Wi-Fi ou réseau trop lent : la copie s'ouvre (" + JSON.stringify([m4, m5, dt]) + ")");
-  N.mode = "ok"; const m6 = await visite(copie("C")); ok(m6.v === "C" && m6.f && m6.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify(m6) + ")");
+  ok(m4.v === "B" && m5.v === "B" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
+  N.mode = "ok"; const m6 = await visite(copie("C")), m7 = await visite(); ok(m6.f && m7.v === "C" && m7.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify([m6, m7]) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();
 }

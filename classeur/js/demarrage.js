@@ -13,7 +13,15 @@
 window.addEventListener("load",()=>setTimeout(()=>pjLoad().catch(()=>{}),800));
 /* ouverture sans Internet (sw.js) : une copie du site est gardée sur l'appareil. L'état est écrit dans « Sauvegarde ». */
 const hlShow=t=>{$("#hl").textContent=t};
-if("serviceWorker" in navigator&&location.protocol!=="file:")window.addEventListener("load",()=>{
+if("serviceWorker" in navigator&&location.protocol!=="file:"){
+/* la copie s'ouvre d'abord ; une nouvelle version reçue derrière s'affiche à l'ouverture suivante */
+let maj=false;
+const majShow=()=>{if(maj)return;if(PORTE){if(PORTE==="attente"||PORTE==="lent")setTimeout(majShow,500);/* fiches encore en lecture */return}maj=true;toast("Nouvelle version reçue : ferme et rouvre le site pour la voir.")};
+navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="nouvelle version")majShow()});
+window.addEventListener("load",()=>{
+  /* reçue avant que la page soit prête à écouter : la copie gardée n'a déjà plus le même numéro ?v= que la page */
+  const v=document.querySelector('script[src*="demarrage.js"]').getAttribute("src");
+  caches.match(new URL("./",location.href).href).then(r=>r&&r.text()).then(t=>{if(t&&!t.includes(v))majShow()}).catch(()=>{});
   const neuf=!navigator.serviceWorker.controller;hlShow("Ouverture sans Internet : pas encore prête.");
   navigator.serviceWorker.register("sw.js").catch(()=>{});
-  navigator.serviceWorker.ready.then(()=>{hlShow("✓ Le site s’ouvre sans Internet sur cet appareil.");if(neuf&&!PORTE)toast("Prêt : le site s’ouvre maintenant sans Internet.")})});
+  navigator.serviceWorker.ready.then(()=>{hlShow("✓ Le site s’ouvre sans Internet sur cet appareil.");if(neuf&&!PORTE)toast("Prêt : le site s’ouvre maintenant sans Internet.")})})}
