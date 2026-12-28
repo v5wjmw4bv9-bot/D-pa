@@ -46,6 +46,17 @@ const GEC=[
       if(c>1.005)return [["Impossible : les kW dépassent les kVA. Vérifie les mesures (même moment) et le réseau choisi.","w"]];
       return [[`cos φ = |${ccR(Math.min(1,c),2)}|`,"g"],[`Puissance apparente : ${ccR(s,1)} kVA`,""],[`Puissance réactive : ${ccR(Math.sqrt(Math.max(0,s*s-v.Pk*v.Pk)),1)} kvar`,""]]},
     aide:geAU,fo:"cos φ = kW ÷ kVA, avec kVA = 1,732 × U × I ÷ 1000 (sans le 1,732 en monophasé)."},
+  /* kvar demandés par Gio 28/12 : deux valeurs au choix, comme la loi d'Ohm ; 0 kvar est possible (cos φ = 1) */
+  {k:"var",do:"Puissance et courant",d:"Deux valeurs → les deux autres",n:"Puissance réactive (kvar)",mo:"kvar kw kva cos phi cosinus facteur triangle des puissances condensateur",f:[["vP","Puissance active",{un:"kW",ex:"160"}],["vS","Puissance apparente",{un:"kVA",ex:"200"}],["vQ","Puissance réactive",{un:"kvar"}],["co","cos φ",{}]],
+    r:v=>{const K=["vP","vS","vQ","co"].filter(k=>v[k]!=null);if(!K.length)return [];if(K.length!==2)return [[K.length<2?"Remplis encore une case.":"Remplis seulement deux cases : les autres sont calculées.",K.length<2?"":"w"]];
+      const b=geBad(v,...K.filter(k=>k!=="vQ"));if(b)return b;let {vP:P,vS:A,vQ:Q,co:c}=v;
+      if(A!=null&&(P>A||Q>A))return [[`Impossible : les ${P>A?"kW":"kvar"} ne peuvent pas dépasser les kVA. Vérifie les valeurs.`,"w"]];
+      if(Q!=null&&c!=null&&(Q===0||c===1))return [[c===1?"Avec un cos φ de 1, il n’y a pas de kvar. Donne plutôt les kW ou les kVA.":"Avec 0 kvar, le cos φ est de 1. Donne plutôt les kW ou les kVA.","w"]];
+      if(A==null)A=c==null?Math.hypot(P,Q):P!=null?P/c:Q/Math.sqrt(1-c*c);
+      if(P==null)P=c!=null?A*c:Math.sqrt(A*A-Q*Q);if(Q==null)Q=Math.sqrt(Math.max(0,A*A-P*P));
+      return [["vQ",Q,"Puissance réactive","kvar"],["vP",P,"Puissance active","kW"],["vS",A,"Puissance apparente","kVA"],["co",P/A,"cos φ",""]].filter(x=>!K.includes(x[0]))
+        .map(([k,x,n,u],i)=>i?[k==="co"?`cos φ = ${ccR(x,2)}`:`${n} : ${ccR(x,1)} ${u}`,""]:[`|${ccR(x,1)} ${u}|`,"g"])},
+    aide:"Remplis deux cases, n’importe lesquelles : les deux autres sont calculées. Pareil en triphasé et en monophasé.",fo:"kVA² = kW² + kvar². cos φ = kW ÷ kVA. Exemple : 200 kVA et 160 kW donnent √(200² − 160²) = 120 kvar, avec un cos φ de 0,8."},
   {k:"ch",do:"Puissance et courant",d:"U et I → % de la puissance du groupe",n:"Charge du groupe (%)",mo:"taux surcharge pourcentage kva kw",f:[geTY,geS,geCP,geU,geI,["co","cos φ de l’installation",{def:"0,8"}]],
     r:v=>{if(geVide(v,"S","U","I"))return [];const b=geBad(v,"S","U","co","cp");if(b)return b;if(geVide(v,"co","cp"))return [["Remplis les deux cos φ.","w"]];
       const s=geK(v)*v.U*v.I/1000,a=s/v.S*100,m=s*v.co/(v.S*v.cp)*100,L=[[`Charge du moteur diesel : |${ccR(m,0)} %|`,"g"],[`Soit ${ccR(s*v.co,1)} kW sur ${ccR(v.S*v.cp,1)} kW`,""],[`Charge de l’alternateur : ${ccR(a,0)} % (${ccR(s,1)} kVA sur ${ccR(v.S,1)} kVA)`,""]];
