@@ -277,7 +277,6 @@ async function dirDel(i,btn){
 /* En-tête : à l'accueil, « Classeur » en grand ; dans un dossier, son nom en titre et une flèche retour ronde à gauche (comme Fichiers).
    Le titre et le bouton retour de la vue ouverte (.dh) sont repris dans l'en-tête. */
 function renderHome(){renderList();
-  $("#svb").style.display=S.tst&&S.tst!==true&&S.tst!=="w"?"none":"";/* dossier de Mesures : la place va au nom du dossier */
   const dh=document.querySelector("#list .dh"),b=$("#hback"),t=$("#htitle");if(!b||!t)return;
   const back=dh&&dh.querySelector("button"),h=dh&&dh.querySelector("h2");
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
@@ -293,7 +292,7 @@ function renderList(){
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
   const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder=S.tk==="k"?"Rechercher un calcul…":"Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
-  if(S.tst){el.innerHTML=qm?ccList(words):S.tst==="w"?ccTodoH():ccDosH(S.tst.slice(2));return}
+  if(S.tst){el.innerHTML=qm?ccList(words):ccTodoH();return}
   if(S.af){const L=S.fiches.filter(f=>f.afinir);if(L.length){/* rangées par type : Gio ne rédige pas pareil une procédure et un dépannage */
     const CL={};L.forEach(f=>{const c=clientOf(f);if(c)(CL[norm(c)]=CL[norm(c)]||["Client : "+capName(c),[]])[1].push(f)});/* fiches client : rangées par nom du client (demandé par Gio 21/12) */
     const GR=AUTO.map(a=>[a[2],L.filter(f=>autoOf(f)===a)]).concat(Object.keys(CL).sort((a,b)=>a.localeCompare(b,"fr")).map(k=>CL[k]),[["Autres fiches",L.filter(f=>!autoOf(f)&&!clientOf(f))]]).filter(g=>g[1].length);
