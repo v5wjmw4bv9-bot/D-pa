@@ -1,7 +1,7 @@
 /* ---------- CALCULS : icône « Calculs » de l'accueil, séparée de « Mesures » (Mesures = contrôler un équipement, Calculs = calculer ; choix de Gio 27/12) ----------
    Une fiche par calcul, rangée dans un dossier (do) ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
    Même forme qu'un calcul de capteurs.js ; les clés (k) ne doivent pas exister déjà dans capteurs.js.
-   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée. */
+   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours). */
 const geK=v=>v.ty==="Monophasé"?1:Math.sqrt(3);/* √3 en triphasé */
 const geTY=["ty","Réseau",{opt:["Triphasé","Monophasé"],sw:["U",{"Triphasé":"400","Monophasé":"230"}]}],geU=["U","Tension",{un:"V",def:"400"}],geUP=["U","Tension entre phases",{un:"V",def:"400"}],
   geI=["I","Courant",{un:"A",ex:"100"}],geC=["co","cos φ",{def:"0,8"}],geS=["S","Puissance du groupe (plaque)",{un:"kVA",ex:"200"}],geCP=["cp","cos φ de la plaque",{def:"0,8"}],geP=["Pk","Puissance",{un:"kW",ex:"100"}];
@@ -24,6 +24,10 @@ const GST={"≤ 30":1,35:.91,40:.82,45:.71,50:.58},GSN=[1,.8,.7,.65,.6,.57],GSR=
 const geSec=(v,I,n)=>{const k=GSN[n-1]*GST[v.ta]*GSR[v.tr]*n,tient=GSI.find(x=>x[1]*k>=I);
   const du=s=>(v.ty==="Monophasé"?2:Math.sqrt(3))*I*(v.lg||0)*(.023/s*v.co+.00008*Math.sqrt(1-v.co*v.co))/n;
   const x=GSI.find(x=>x[1]*k>=I&&du(x[0])<=v.U*v.dm/100);return x?{n,s:x[0],iz:x[1]*k,du:du(x[0]),long:x!==tient,t:(n>1?n+" × ":"")+x[0]+" mm²"}:null};
+/* DÉMARRAGE D'UN MOTEUR (kVA de groupe conseillés, demandé par Gio 28/12) : { mode : [courant de démarrage ÷ normal, kW demandés au diesel ÷ kW du moteur, kVA à prévoir en marche ÷ kVA du moteur] }
+   Sources : STAMFORD AGN 032 (6 en direct, 2,5 en étoile-triangle, 3 avec démarreur) et AGN 068 (diesel : 2 / 1,6 / 1 au démarrage, 1,25 en marche ; chute de 25 %) ; Cummins T-030 (variateur : groupe deux fois plus gros).
+   x′d : dans la notice de l'alternateur ; 20 % proposé = ordre de grandeur. */
+const GDD={"Direct":["6",2,1],"Étoile-triangle":["2,5",1.6,1],"Démarreur":["3",1.25,1],"Variateur":["1,5",1.25,2]};
 const GEC=[
   {k:"p",do:"Puissance et courant",d:"U et I → kW, kVA, kvar",n:"Puissance (P = U × I)",mo:"kw kva kvar watt apparente active réactive triphasé monophasé",f:[geTY,geU,geI,geC],
     r:v=>{if(geVide(v,"U","I"))return [];const b=geBad(v,"U","co");if(b)return b;
@@ -117,12 +121,19 @@ const GEC=[
         L.push(["Estimation : à faible charge, un groupe consomme plus par kWh. La notice donne la vraie valeur.",""])}
       return L},
     aide:"Garde une réserve : le tuyau d’aspiration ne prend pas le fond du réservoir.",fo:"Heures = litres ÷ consommation. Sans la notice : consommation = kW × 0,27 environ (ordre de grandeur pour un diesel bien chargé)."},
-  {k:"dem",do:"Démarrage et protection",d:"kW du moteur → courant de démarrage",n:"Démarrage d’un moteur électrique",mo:"appel pointe id in pompe direct kva",f:[geTY,geU,["pm","Puissance du moteur (plaque)",{un:"kW",ex:"15"}],["cm","cos φ du moteur",{def:"0,85"}],["rd","Rendement du moteur",{un:"%",def:"90"}],["ra","Courant de démarrage ÷ courant normal",{def:"6"}],["S","Puissance du groupe",{un:"kVA",fac:1,ex:"200"}]],
-    r:v=>{if(geVide(v,"U","pm"))return [];const b=geBad(v,"U","cm","rd","ra","S");if(b)return b;if(geVide(v,"cm","rd","ra"))return [["Remplis le cos φ, le rendement et le rapport de démarrage (plaque ou notice du moteur).","w"]];
-      if(v.cm>1||v.rd>100)return [["Le cos φ ne dépasse pas 1 et le rendement ne dépasse pas 100 %.","w"]];
-      const s=v.pm/v.cm/(v.rd/100),n=s*1000/geK(v)/v.U,L=[[`Au démarrage : |${geA(n*v.ra)} A|`,"g"],[`Soit ${ccR(s*v.ra,1)} kVA demandés au groupe`,""],[`En marche normale : ${geA(n)} A`,""]];
-      if(v.S)L.push(s*v.ra>v.S?[`C’est plus que la puissance du groupe (${ccR(v.S,1)} kVA) : risque de forte chute de tension au démarrage.`,"w"]:[`Soit ${ccR(s*v.ra/v.S*100,0)} % de la puissance du groupe`,""]);return L},
-    aide:geAU+" Les valeurs déjà remplies sont courantes en démarrage direct : remplace-les par celles de la plaque.",fo:"Courant normal = kW × 1000 ÷ (1,732 × U × cos φ × rendement), sans le 1,732 en monophasé. Courant de démarrage = courant normal × rapport."},
+  {k:"dem",do:"Démarrage et protection",d:"kW du moteur → kVA du groupe et courant de démarrage",n:"Démarrage d’un moteur électrique",mo:"appel pointe id in pompe direct étoile triangle démarreur progressif variateur kva puissance groupe conseillé dimensionnement",
+    f:[geTY,geU,["pm","Puissance du moteur (plaque)",{un:"kW",ex:"15"}],["dt","Démarrage",{opt:Object.keys(GDD),sw:["ra",Object.fromEntries(Object.keys(GDD).map(k=>[k,GDD[k][0]])),1]}],["ra","Courant de démarrage ÷ courant normal",{def:"6"}],["cm","cos φ du moteur",{def:"0,85"}],["rd","Rendement du moteur",{un:"%",def:"90"}],
+      ["au","Autres appareils déjà en marche",{un:"kW",fac:1}],["dc","Chute de tension acceptée",{un:"%",def:"25"}],["xp","Réactance x′d de l’alternateur",{un:"%",def:"20"}],["S","Puissance de ton groupe",{un:"kVA",fac:1,ex:"100"}]],
+    r:v=>{if(geVide(v,"U","pm"))return [];const b=geBad(v,"U","pm","cm","rd","ra","dc","xp","S");if(b)return b;if(geVide(v,"cm","rd","ra","dc","xp"))return [["Remplis toutes les cases, sauf celles marquées « facultatif ».","w"]];
+      if(v.cm>1||v.rd>100||v.dc>=100)return [["Le cos φ ne dépasse pas 1, le rendement et la chute de tension ne dépassent pas 100 %.","w"]];
+      const s=v.pm/v.cm/(v.rd/100),n=s*1000/geK(v)/v.U,d=s*v.ra,x=v.xp/100,c=v.dc/100,au=(v.au||0)/.8,[,kd,ks]=GDD[v.dt];
+      const alt=d*x*(1-c)/c,die=v.pm*kd/.8+au,mar=s*ks+au,g=Math.ceil(Math.max(alt,die,mar)-1e-9);
+      const L=[[`Groupe conseillé : au moins |${ccR(g,0)} kVA|`,"g"],[`Soit ${ccR(g*.8,0)} kW. Ce qui décide : ${alt>=die&&alt>=mar?"la chute de tension au démarrage":die>=mar?"l’effort du moteur diesel":"la puissance en marche normale"}.`,""],
+        [`Au démarrage : ${geA(n*v.ra)} A, soit ${ccR(d,1)} kVA`,""],[`En marche normale : ${geA(n)} A`,""]];
+      if(v.S){L.push([`Avec ton groupe de ${ccR(v.S,1)} kVA : chute de tension d’environ ${ccR(x*d/(v.S+x*d)*100,0)} %`,""]);if(v.S<g)L.push(["Ton groupe est plus petit que la puissance conseillée : le moteur peut mal démarrer, ou d’autres appareils s’arrêter.","w"])}
+      L.push(["Estimation : pour choisir un groupe, fais confirmer par son fabricant.",""]);return L},
+    aide:geAU+" Les valeurs déjà remplies sont courantes : remplace-les par celles de la plaque ou de la notice. Le mode de démarrage change tout seul le rapport du courant.",
+    fo:"Courant de démarrage = courant normal × rapport. Groupe : la plus grande de trois valeurs. 1) Chute de tension : kVA de démarrage × x′d × (1 − chute) ÷ chute (formule NEMA MG1). 2) Moteur diesel : kW du moteur × 2 en direct, × 1,6 en étoile-triangle, × 1,25 sinon (guide STAMFORD AGN 068), ÷ 0,8. 3) Marche normale, comptée double avec un variateur (guide Cummins T-030). Les autres appareils sont ajoutés aux points 2 et 3."},
   {k:"cc",do:"Démarrage et protection",d:"kVA et x″d → A",n:"Court-circuit aux bornes de l’alternateur",mo:"icc réactance subtransitoire xd protection disjoncteur",f:[geS,geUP,["xd","Réactance x″d de l’alternateur",{un:"%",ex:"12"}]],
     r:v=>{if(geVide(v,"S","U","xd"))return [];const b=geBad(v,"S","U","xd");if(b)return b;const n=v.S*1000/Math.sqrt(3)/v.U;
       return [[`Environ |${ccR(n*100/v.xd,0)} A|`,"g"],[`Courant nominal : ${geA(n)} A`,""],["Valeur au tout début du court-circuit triphasé, sans compter le câble. Le courant baisse ensuite très vite.",""]]},
