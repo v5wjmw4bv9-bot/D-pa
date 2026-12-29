@@ -7,7 +7,7 @@
    Calculs dans tous les sens (Gio 29/12 : « il y a toutes les valeurs, je rentre celles que je veux et celle que je n'ai pas rentrée passe en rose ») :
    eq = [groupes de cases liées] : dans un groupe, la case qui manque se calcule avec les autres (le tri des cases est dans calculs.js) ; qm = { case qui manque : son nom dans geInv, "" = sens normal } ;
    doux = valeur de départ remplacée en premier si on tape toutes les cases ; n = chiffres après la virgule quand la case est calculée (ou une fonction).
-   Le résultat r porte alors .v = { case : valeur calculée }.
+   Le résultat r porte alors .v = { case : valeur calculée }. Les lignes "g" et "c" (elles répètent une case) ne s'affichent pas : seules les autres valeurs et les alertes restent, sous les cases.
    Trop de résultats pour ça (section du câble, paliers, démarrage d'un moteur) : boutons « Je cherche » (qu) : geCh("nom complet" ou "nom complet|texte court du bouton"…) ; geSi cache une case pour ces choix-là, geSe la montre seulement pour eux. */
 const geK=v=>v.ty==="Monophasé"?1:Math.sqrt(3);/* √3 en triphasé */
 const geTY=["ty","Réseau",{opt:["Triphasé","Monophasé"],sw:["U",{"Triphasé":"400","Monophasé":"230"}]}],geU=["U","Tension",{un:"V",def:"400"}],geUP=["U","Tension entre phases",{un:"V",def:"400"}],
@@ -19,13 +19,14 @@ const geBad=(v,...K)=>K.some(k=>v[k]===0)?[["Une des valeurs est à 0 : vérifie
 const geA=x=>ccR(x,x<1?3:x<10?2:1);
 const geVide=(v,...K)=>K.some(k=>v[k]==null);
 const geH=h=>h>=48?`${ccR(h/24,1)} jours`:`${ccR(h,1)} h`;
+const geJ=(n,h)=>h>=48?[[`${n} : ${geH(h)}`,""]]:[];/* la case est en heures : en jours aussi quand c'est long */
 const geCh=(...O)=>{const L=O.map(x=>x.split("|"));return ["qu","Je cherche",{opt:L.map(x=>x[0]),ab:L.map(x=>x[1]||x[0])}]},geL=([k,l,o],x)=>[k,`${l} (${x})`,o],geSi=([k,l,o={}],...Q)=>[k,l,{...o,si:V=>!Q.includes(V.qu)&&(!o.si||o.si(V))}],geSe=([k,l,o={}],...Q)=>[k,l,{...o,si:V=>Q.includes(V.qu)}];
 /* dir = le calcul dans son sens normal ; S = { autre choix : fonction } qui rend rien (il manque des cases), des lignes toutes faites, ou {v: valeurs trouvées, t: résultat en grand, x: lignes en plus}.
    Dans ce dernier cas, le calcul normal est refait avec la valeur trouvée : ses lignes et ses alertes viennent dessous. nom = ce que donne sa ligne en grand. D = valeur que trouve le sens normal, pour sa case. */
 const geInv=(dir,nom,S,D)=>v=>{const f=S[v.qu],avec=(L,x)=>{L.v=x;return L};if(!f){const L=dir(v);return D&&L.some(x=>x[1]==="g")?avec(L,D(v)):L}
   const x=f(v);if(!x)return [];if(Array.isArray(x))return x;
-  return avec([[x.t,"g"],...(x.x||[]),...dir({...v,...x.v}).map(([t,k],i)=>[k==="g"&&!i&&nom?nom+" : "+t:t,k==="g"?"":k])],x.v)};
-/* PUISSANCE, COURANT, TENSION, cos φ : le même calcul pour trois fiches, seules les valeurs de départ changent. En kVA, le cos φ ne sert pas à trouver les autres */
+  return avec([[x.t,"g"],...(x.x||[]),...dir({...v,...x.v}).map(([t,k],i)=>[k==="g"&&!i&&nom?nom+" : "+t:t,k==="g"?"c":k])],x.v)};
+/* PUISSANCE, COURANT, TENSION, cos φ : le même calcul pour deux fiches (« Courant » et « cos φ »), seules les valeurs de départ changent. En kVA, le cos φ ne sert pas à trouver les autres */
 const gePF=(c0,...U)=>[geTY,["Pn","Puissance (P)",{ex:"55",us:"pu"}],["pu","Unité",{opt:U,dans:1}],geL(geU,"U"),geL(geI,"I"),["co","cos φ",{...geC[2],def:c0}]],
   geEP=V=>[V.pu==="kVA"?["Pn","U","I"]:["Pn","U","I","co"]],gePQ={Pn:"",U:"Tension",I:"Courant",co:"cos φ"};
 const geKva=v=>v.pu==="kW"?v.Pn/v.co:v.Pn,geSansC=v=>v.pu==="kW"&&v.co==null?[["Remplis le cos φ pour partir des kW.","w"]]:null;
@@ -38,6 +39,14 @@ const gePR=geInv(v=>{if(geVide(v,"U","I"))return [];const b=geBad(v,"U","co");if
   "cos φ":v=>{if(geVide(v,"U","I","Pn"))return;const b=geBad(v,"U","I");if(b)return b;
     const c=v.Pn*1000/geK(v)/v.U/v.I;if(c>1.005)return [["Impossible : les kW dépassent les kVA. Vérifie les mesures (même moment) et le réseau choisi.","w"]];
     return {v:{co:Math.min(1,c)},t:`cos φ = |${ccR(Math.min(1,c),2)}|`}}},v=>({Pn:geK(v)*v.U*v.I/1000*(v.pu==="kVA"?1:v.co)}));
+/* kW, kVA, kvar et cos φ : deux valeurs donnent les deux autres. Rend { v } ou une alerte, rien s'il en manque */
+const geTR=[["vP","vS","vQ"],["vP","vS","co"],["vS","vQ","co"],["vP","vQ","co"]];
+function geTri(P,A,Q,c){if([P,A,Q,c].filter(x=>x!=null).length<2)return null;
+  if(A!=null&&(P>A*1.005||Q>A*1.005))return [[`Impossible : les ${P>A?"kW":"kvar"} ne peuvent pas dépasser les kVA${P>A?` (${ccR(P,1)} kW pour ${ccR(A,1)} kVA)`:""}. Vérifie les valeurs.`,"w"]];
+  if(Q!=null&&c!=null&&(Q===0||c===1))return [[c===1?"Avec un cos φ de 1, il n’y a pas de kvar. Donne plutôt les kW ou les kVA.":"Avec 0 kvar, le cos φ est de 1. Donne plutôt les kW ou les kVA.","w"]];
+  if(A==null)A=c==null?Math.hypot(P,Q):P!=null?P/c:Q/Math.sqrt(1-c*c);
+  if(P==null)P=c!=null?A*c:Math.sqrt(Math.max(0,A*A-Q*Q));if(Q==null)Q=Math.sqrt(Math.max(0,A*A-P*P));
+  return {v:{vP:P,vS:A,vQ:Q,co:c!=null?c:Math.min(1,P/A)}}}
 const gePX=" Dans l’autre sens : U = kW × 1000 ÷ (1,732 × I × cos φ), A = kW × 1000 ÷ (1,732 × U × cos φ), cos φ = kW × 1000 ÷ (1,732 × U × I).";
 /* SECTION DU CÂBLE (demandé par Gio 27/12 : câbles provisoires dehors, banc de charge ou groupe de secours, H07RN-F, un conducteur par câble, un câble ou plus par phase).
    Valeurs relevées dans des tableaux de fabricants, ne pas les changer sans source :
@@ -98,22 +107,23 @@ function geQ(v){const N=GQN.slice(0,v.ng),dif=v.tg==="Différents",K=N.flatMap(i
    x′d : dans la notice de l'alternateur ; 20 % proposé = ordre de grandeur. */
 const GDD={"Direct":["6",2,1],"Étoile-triangle":["2,5",1.6,1],"Démarreur":["3",1.25,1],"Variateur":["1,5",1.25,2]};
 const GEC=[
-  {k:"p",do:"Puissance et courant",d:"Puissance, courant, tension ou cos φ",n:"Puissance (P = U × I)",mo:"kw kva kvar watt apparente active réactive triphasé monophasé tension volt",f:gePF("0,8","kW","kVA"),eq:geEP,qm:gePQ,r:gePR,
-    aide:geAU,fo:"Triphasé : kW = 1,732 × U × I × cos φ ÷ 1000. Monophasé : kW = U × I × cos φ ÷ 1000. Sans le cos φ, on obtient les kVA. Exemple triphasé : 1,732 × 400 × 100 × 0,8 ÷ 1000 = 55,4 kW."+gePX},
+  /* toutes les valeurs sur une feuille (Gio 29/12) : cos φ « doux », donc kW + kVA, ou kW + A, donnent le cos φ */
+  {k:"p",do:"Puissance et courant",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance (P = U × I)",mo:"kw kva kvar watt apparente active réactive triphasé monophasé tension volt",eq:[["vS","U","I"],...geTR],
+    f:[geTY,geL(geU,"U"),geL(geI,"I"),["co","cos φ",{...geC[2],doux:1}],["vP","Puissance active (P)",{un:"kW",ex:"55"}],["vS","Puissance apparente (S)",{un:"kVA",ex:"70"}],["vQ","Puissance réactive (Q)",{un:"kvar",ex:"40"}]],
+    r:v=>{const b=geBad(v,"U","I","co","vP","vS");if(b)return b;const w=geK(v)/1000,S=v.vS!=null?v.vS:v.U!=null&&v.I!=null?w*v.U*v.I:null,x=geTri(v.vP,S,v.vQ,v.co);if(x&&!x.v)return x;
+      const X=x?x.v:S!=null?{vS:S}:null;if(!X)return [];if(v.I==null&&v.U!=null)X.I=X.vS/w/v.U;if(v.U==null&&v.I!=null)X.U=X.vS/w/v.I;
+      const L=Object.entries({vP:"kW",vS:"kVA",vQ:"kvar",U:"V",I:"A",co:""}).filter(([k])=>X[k]!=null&&v[k]==null).map(([k,u])=>[k==="co"?`cos φ = ${ccR(X.co,2)}`:`|${k==="I"?geA(X.I):ccR(X[k],1)} ${u}|`,"c"]);
+      if(!x)L.push(["Remplis le cos φ, les kW ou les kvar pour avoir le reste.",""]);else if(v.U==null&&v.I==null)L.push(["Remplis la tension ou le courant pour avoir l’autre.",""]);L.v=X;return L},
+    aide:geAU,fo:"Triphasé : kW = 1,732 × U × I × cos φ ÷ 1000. Monophasé : kW = U × I × cos φ ÷ 1000. Sans le cos φ, on obtient les kVA. Exemple triphasé : 1,732 × 400 × 100 × 0,8 ÷ 1000 = 55,4 kW. kvar = √(kVA² − kW²)."+gePX},
   {k:"i",do:"Puissance et courant",d:"kVA ou kW → A",n:"Courant (avec les kVA ou kW)",mo:"intensité ampère nominal disjoncteur in triphasé monophasé",f:gePF("0,8","kVA","kW"),eq:geEP,qm:gePQ,r:gePR,
     aide:geAU+" En triphasé, c’est le courant dans chaque phase.",fo:"Triphasé : A = kVA × 1000 ÷ (1,732 × U). Monophasé : A = kVA × 1000 ÷ U. Et kVA = kW ÷ cos φ. Exemple : 200 × 1000 ÷ (1,732 × 400) = 288,7 A."+gePX},
   {k:"cos",do:"Puissance et courant",d:"kW, U et I → cos φ",n:"cos φ (avec les kW mesurés)",mo:"facteur puissance phi cosinus réactif",f:gePF("","kW","kVA"),eq:geEP,qm:gePQ,r:gePR,
     aide:geAU,fo:"cos φ = kW ÷ kVA, avec kVA = 1,732 × U × I ÷ 1000 (sans le 1,732 en monophasé)."+gePX},
   /* kvar demandés par Gio 28/12 : deux valeurs au choix, comme la loi d'Ohm ; 0 kvar est possible (cos φ = 1) */
-  {k:"var",do:"Puissance et courant",d:"Deux valeurs → les deux autres",n:"Puissance réactive (kvar)",mo:"kvar kw kva cos phi cosinus facteur triangle des puissances condensateur",eq:[["vP","vS","vQ"],["vP","vS","co"],["vS","vQ","co"],["vP","vQ","co"]],f:[["vP","Puissance active",{un:"kW",ex:"160"}],["vS","Puissance apparente",{un:"kVA",ex:"200"}],["vQ","Puissance réactive",{un:"kvar"}],["co","cos φ",{n:2}]],
-    r:v=>{const K=["vP","vS","vQ","co"].filter(k=>v[k]!=null);if(K.length!==2)return [];
-      const b=geBad(v,...K.filter(k=>k!=="vQ"));if(b)return b;let {vP:P,vS:A,vQ:Q,co:c}=v;
-      if(A!=null&&(P>A||Q>A))return [[`Impossible : les ${P>A?"kW":"kvar"} ne peuvent pas dépasser les kVA. Vérifie les valeurs.`,"w"]];
-      if(Q!=null&&c!=null&&(Q===0||c===1))return [[c===1?"Avec un cos φ de 1, il n’y a pas de kvar. Donne plutôt les kW ou les kVA.":"Avec 0 kvar, le cos φ est de 1. Donne plutôt les kW ou les kVA.","w"]];
-      if(A==null)A=c==null?Math.hypot(P,Q):P!=null?P/c:Q/Math.sqrt(1-c*c);
-      if(P==null)P=c!=null?A*c:Math.sqrt(A*A-Q*Q);if(Q==null)Q=Math.sqrt(Math.max(0,A*A-P*P));
+  {k:"var",do:"Puissance et courant",d:"Deux valeurs → les deux autres",n:"Puissance réactive (kvar)",mo:"kvar kw kva cos phi cosinus facteur triangle des puissances condensateur",eq:geTR,f:[["vP","Puissance active",{un:"kW",ex:"160"}],["vS","Puissance apparente",{un:"kVA",ex:"200"}],["vQ","Puissance réactive",{un:"kvar"}],["co","cos φ",{n:2}]],
+    r:v=>{const b=geBad(v,"vP","vS","co");if(b)return b;const K=["vP","vS","vQ","co"].filter(k=>v[k]!=null),x=geTri(v.vP,v.vS,v.vQ,v.co);if(!x)return [];if(!x.v)return x;const {vP:P,vS:A,vQ:Q}=x.v;
       const L=[["vQ",Q,"Puissance réactive","kvar"],["vP",P,"Puissance active","kW"],["vS",A,"Puissance apparente","kVA"],["co",P/A,"cos φ",""]].filter(x=>!K.includes(x[0]))
-        .map(([k,x,n,u],i)=>i?[k==="co"?`cos φ = ${ccR(x,2)}`:`${n} : ${ccR(x,1)} ${u}`,""]:[`|${ccR(x,1)} ${u}|`,"g"]);L.v={vP:P,vS:A,vQ:Q,co:P/A};return L},
+        .map(([k,x,n,u],i)=>i?[k==="co"?`cos φ = ${ccR(x,2)}`:`${n} : ${ccR(x,1)} ${u}`,"c"]:[`|${ccR(x,1)} ${u}|`,"g"]);L.v=x.v;return L},
     aide:"Remplis deux cases, n’importe lesquelles : les deux autres se calculent. Pareil en triphasé et en monophasé.",fo:"kVA² = kW² + kvar². cos φ = kW ÷ kVA. Exemple : 200 kVA et 160 kW donnent √(200² − 160²) = 120 kvar, avec un cos φ de 0,8."},
   {k:"ch",do:"Puissance et courant",d:"U et I → % de la puissance du groupe",n:"Charge du groupe (%)",mo:"taux surcharge pourcentage kva kw",eq:[["pc","S","U","I","co"]],qm:{pc:"",S:"Groupe (kVA)",U:"Tension",I:"Courant",co:"cos φ"},f:[geTY,geS,geCP,geL(geU,"U"),geL(geI,"I"),["co","cos φ de l’installation",{def:"0,8",n:2}],["pc","Charge du moteur diesel",{un:"%",ex:"75",n:0}]],
     r:geInv(v=>{if(geVide(v,"S","U","I"))return [];const b=geBad(v,"S","U","co","cp");if(b)return b;if(geVide(v,"co","cp"))return [["Remplis les deux cos φ.","w"]];
@@ -200,14 +210,14 @@ const GEC=[
       if(Pk==null&&re!=null)Pk=m*re/100;if(re==null&&Pk!=null)re=Pk/m*100;if(tq==null&&n!=null)tq=m/n/w;if(n==null&&tq!=null)n=m/tq/w;
       if(re>100.5)return [["Impossible : l’alternateur ne peut pas donner plus que le moteur. Vérifie les valeurs.","w"]];
       const T=[["pm",m*u,`Moteur : |${ccR(m*u,1)} ${v.um}|`],["Pk",Pk,`Puissance électrique : |${ccR(Pk||0,1)} kW|`],["re",re,`Rendement : |${ccR(re||0,1)} %|`],["n",n,`Vitesse : |${ccR(n||0,0)} tr/min|`],["tq",tq,`Couple : |${ccR(tq||0,0)} N·m|`]].filter(x=>x[1]!=null&&v[x[0]]==null);
-      const L=T.map((x,i)=>[x[2],i?"":"g"]).concat([[u===1?`Moteur en chevaux : ${ccR(m*1.35962,0)} ch`:`Moteur en kW : ${ccR(m,1)} kW`,""]]);L.v=Object.fromEntries(T);return L},
+      const L=T.map((x,i)=>[x[2],i?"c":"g"]).concat([[u===1?`Moteur en chevaux : ${ccR(m*1.35962,0)} ch`:`Moteur en kW : ${ccR(m,1)} kW`,""]]);L.v=Object.fromEntries(T);return L},
     aide:"Le rendement est dans la notice de l’alternateur ; 92 % est seulement un ordre de grandeur. Le ventilateur n’est pas compté.",fo:"kW du moteur = kW électriques ÷ rendement. ch = kW × 1,36. Couple = 9550 × kW ÷ tr/min."},
   {k:"car",do:"Moteur et gasoil",d:"Litres et consommation → heures",n:"Autonomie en gasoil",mo:"carburant fuel fioul consommation litres réservoir cuve heures",eq:[["cu","hr","cl"],["cl","Pk","cs"]],f:[["cu","Gasoil",{un:"L",ex:"500",n:0}],["hr","Durée de marche",{un:"h",ex:"24"}],["cl","Consommation",{un:"L/h",ex:"30"}],["Pk","Puissance fournie",{un:"kW",fac:1,ex:"100"}],["cs","Consommation par kWh",{un:"L/kWh",def:"0,27",doux:1,n:3}]],
     r:v=>{const b=geBad(v,"cu","hr","cl","Pk","cs");if(b)return b;let {cu,hr,cl:c,Pk,cs}=v;const est=c==null&&Pk!=null&&cs!=null&&(cu==null||hr==null);
       if(c==null)c=cu!=null&&hr!=null?cu/hr:est?Pk*cs:null;if(c==null)return [];
       if(hr==null&&cu!=null)hr=cu/c;if(cu==null&&hr!=null)cu=c*hr;if(cs==null&&Pk!=null)cs=c/Pk;if(Pk==null&&cs!=null&&v["#"].cs)Pk=c/cs;/* 0,27 proposé : pas assez sûr pour en tirer des kW */
       const e=est?"Environ ":"",T=[["hr",hr,`${e}|${geH(hr||0)}|`],["cu",cu,`${e}|${ccR(cu||0,0)} L|`],["cl",c,`Consommation : ${e.toLowerCase()}|${ccR(c,1)} L/h|`],["cs",cs,`Soit |${ccR(cs||0,3)} L/kWh|`],["Pk",Pk,`Puissance : environ |${ccR(Pk||0,1)} kW|`]].filter(x=>x[1]!=null&&v[x[0]]==null);
-      const L=T.map((x,i)=>[x[2],i?"":"g"]);if(est)L.push(["Estimation : à faible charge, un groupe consomme plus par kWh. La notice donne la vraie valeur.",""]);L.v=Object.fromEntries(T);return L},
+      const L=T.map((x,i)=>[x[2],i?"c":"g"]);if(v.hr==null)L.push(...geJ("Durée",hr));if(est)L.push(["Estimation : à faible charge, un groupe consomme plus par kWh. La notice donne la vraie valeur.",""]);L.v=Object.fromEntries(T);return L},
     aide:"Sans la consommation, remplis la puissance fournie pour une estimation. Pour la mesurer : note les litres brûlés et la durée. Garde une réserve : le tuyau d’aspiration ne prend pas le fond du réservoir.",fo:"Heures = litres ÷ consommation. Sans la notice : consommation = kW × 0,27 environ (ordre de grandeur pour un diesel bien chargé)."},
   {k:"dem",do:"Démarrage et protection",d:"kW du moteur → kVA du groupe et courant de démarrage",n:"Démarrage d’un moteur électrique",mo:"appel pointe id in pompe direct étoile triangle démarreur progressif variateur kva puissance groupe conseillé dimensionnement",
     f:[geCh("Groupe conseillé","Moteur maxi"),geTY,geU,geSi(["pm","Puissance du moteur (plaque)",{un:"kW",ex:"15"}],"Moteur maxi"),geSe(["sg","Puissance de ton groupe",{un:"kVA",ex:"100"}],"Moteur maxi"),["dt","Démarrage",{opt:Object.keys(GDD),sw:["ra",Object.fromEntries(Object.keys(GDD).map(k=>[k,GDD[k][0]])),1]}],["ra","Courant de démarrage ÷ courant normal",{def:"6"}],["cm","cos φ du moteur",{def:"0,85"}],["rd","Rendement du moteur",{un:"%",def:"90"}],
@@ -237,5 +247,5 @@ const GEC=[
     r:v=>{const b=geBad(v,"ah","ic","hr","ig","hc");if(b)return b;let {ah,ic,hr,ig,hc}=v;if(ah==null)ah=ic!=null&&hr!=null?ic*hr:ig!=null&&hc!=null?ig*hc/1.2:null;if(ah==null)return [];
       if(hr==null&&ic!=null)hr=ah/ic;if(ic==null&&hr!=null)ic=ah/hr;if(hc==null&&ig!=null)hc=ah*1.2/ig;if(ig==null&&hc!=null)ig=ah*1.2/hc;
       const T=[["ah",ah,`Capacité : |${ccR(ah,0)} Ah|`],["hr",hr,`Batterie vide au bout de |${geH(hr||0)}|`],["ic",ic,`Consommation maxi : |${geA(ic||0)} A|`],["hc",hc,`Recharge complète : environ |${geH(hc||0)}|`],["ig",ig,`Chargeur : environ |${geA(ig||0)} A|`]].filter(x=>x[1]!=null&&v[x[0]]==null);if(!T.length)return [];
-      const L=T.map((x,i)=>[x[2],i?"":"g"]);if(hr!=null)L.push(["Batterie neuve et bien chargée. Le groupe ne démarrera plus bien avant qu’elle soit vide.",""]);L.v=Object.fromEntries(T);return L},
+      const L=T.map((x,i)=>[x[2],i?"c":"g"]);if(v.hr==null)L.push(...geJ("Autonomie",hr));if(v.hc==null)L.push(...geJ("Recharge",hc));if(hr!=null)L.push(["Batterie neuve et bien chargée. Le groupe ne démarrera plus bien avant qu’elle soit vide.",""]);L.v=Object.fromEntries(T);return L},
     aide:"Courant consommé : chargeur coupé. Autonomie et recharge sont deux calculs séparés : remplis celui qui t’intéresse.",fo:"Autonomie = Ah ÷ A consommés. Recharge = Ah × 1,2 ÷ A du chargeur (les 20 % en plus sont les pertes d’une batterie au plomb)."}];
