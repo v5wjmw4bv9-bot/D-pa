@@ -195,13 +195,15 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 #porte p{margin:0;max-width:320px}
 #porte .att{animation:porte 0s 1.5s both}
 @keyframes porte{from{visibility:hidden}to{visibility:visible}}
-/* « Mesures » et « Calculs » : une grande ligne par titre, qui s'ouvre dessous (Gio 28/12) ; .ccrows seul = trouvés par la recherche ; .ccaf = « À écrire » */
+/* lignes à toucher de Mesures, Calculs, Procédures, Dépannage et Expérience : même hauteur, même écriture partout (Gio 29/12) */
+:root{--lh:58px;--lf:1.125rem;--lr:15px}
+/* « Mesures » et « Calculs » : une ligne par titre, qui s'ouvre dessous (Gio 28/12) ; .ccrows seul = trouvés par la recherche ; .ccaf = « À écrire » */
 .ccrows.ccaf{margin-top:12px;border-left:4px solid #C48835}.ccrows button i{margin-left:auto;font-size:.95rem;font-style:normal;font-weight:500;color:var(--mut)}
-.ccx,.ccrows{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}.ccx{margin:12px 0}.ccx .ccrows{border:0;border-radius:0}
-.cct,.ccrows button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:60px;padding:12px 16px;border:0;border-radius:0;background:none;color:var(--ink);font-size:1.12rem;font-weight:600;line-height:1.25;text-align:left}
-.cct{min-height:68px;font-size:1.22rem;font-weight:700}.cct i{display:flex;align-items:center;gap:14px;font-size:.95rem;font-style:normal;font-weight:500;color:var(--mut)}
+.ccx,.ccrows{background:var(--card);border:1px solid var(--line);border-radius:var(--lr);overflow:hidden}.ccx{margin:10px 0}.ccx .ccrows{border:0;border-radius:0}
+.cct,.ccrows button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:var(--lh);padding:8px 15px;border:0;border-radius:0;background:none;color:var(--ink);font-size:var(--lf);font-weight:600;line-height:1.25;text-align:left}
+.cct{font-weight:700}.cct i{display:flex;align-items:center;gap:14px;font-size:.95rem;font-style:normal;font-weight:500;color:var(--mut)}
 .cct i::after{content:"";width:10px;height:10px;margin-top:-6px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.ccx.on .cct i::after{margin-top:6px;transform:rotate(-135deg)}
-.ccx.on .cct{background:var(--fd);color:#fff}.ccx.on .cct i{color:#fff}.ccx .ccrows button{padding-left:26px;font-size:1.05rem;font-weight:500}
+.ccx.on .cct{background:var(--fd);color:#fff}.ccx.on .cct i{color:#fff}.ccx .ccrows button{padding-left:26px;font-weight:500}
 .ccrows button+button{border-top:1px solid var(--line)}.ccrows button:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
 .ccrows button::after{content:"";flex:none;width:9px;height:9px;margin-right:3px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}
 
@@ -227,13 +229,13 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 /* ---------- Procédures / Dépannage / Expérience : équipements sur une rangée, une ligne par fiche (choix de Gio 28/12) ---------- */
 #flds.fgrid:empty{display:none}
 .eqb,.mqs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.eqb::-webkit-scrollbar,.mqs::-webkit-scrollbar{display:none}
-.eqb{gap:2px;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:15px;background:var(--card);--t:color-mix(in srgb,var(--fd) 90%,#000)}.mqs{gap:4px;--t:color-mix(in srgb,var(--fd) 90%,#000)}
+.eqb{gap:0;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:15px;background:var(--card);--t:color-mix(in srgb,var(--fd) 90%,#000)}.mqs{gap:4px;--t:color-mix(in srgb,var(--fd) 90%,#000)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}}:root[data-theme="dark"] :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}
-.eqb button{flex:1 0 auto;min-width:56px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px;border:0;border-radius:11px;background:none}
-.eqb svg{width:25px;height:25px;margin-bottom:2px;fill:none;stroke:var(--t);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.eqb b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.69rem;font-weight:600;line-height:1.3;letter-spacing:-.01em}
+.eqb button{flex:1 0 auto;min-width:58px;min-height:var(--lh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;border:0;border-radius:11px;background:none}
+.eqb svg{width:30px;height:30px;margin-bottom:2px;fill:none;stroke:var(--t);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.eqb b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem;font-weight:600;line-height:1.3;letter-spacing:-.01em}
 .eqb .on{background:var(--fd);color:#fff}.eqb .on svg{stroke:#fff}
 .mqs+.fli{margin-top:8px}.mqs button{flex:none;min-height:44px;padding:0 11px;border:0;border-radius:0;background:none;color:var(--mut);font-size:.95rem}.mqs .on{color:var(--t);box-shadow:inset 0 -2px var(--t)}
-.fli{margin-bottom:12px;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--card)}
-.flr{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:6px 14px;border:0;border-radius:0;background:none;text-align:left}.flr+.flr{border-top:1px solid var(--line)}.flr:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
-.flr b{flex:1;min-width:0;font-size:1.02rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.flr small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.88rem;font-weight:400;color:var(--mut)}
+.fli{margin-bottom:12px;overflow:hidden;border:1px solid var(--line);border-radius:var(--lr);background:var(--card)}
+.flr{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--lh);padding:8px 15px;border:0;border-radius:0;background:none;text-align:left}.flr+.flr{border-top:1px solid var(--line)}.flr:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
+.flr b{flex:1;min-width:0;font-size:var(--lf);font-weight:600;line-height:1.25;overflow-wrap:anywhere}.flr small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem;font-weight:400;color:var(--mut)}
 .flr::after{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}
