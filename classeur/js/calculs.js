@@ -33,7 +33,7 @@ function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
 /* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « En choisir une autre » dans le menu de l'appui long, on la remontre */
 function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
   const F=k=>c.f.find(x=>x[0]===k),sel=k=>`<select data-c="${k}" onchange="ccIn(this)"${F(k)[2].dans?' class="ccu" aria-label="Unité"':""}>${F(k)[2].opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
-  const box=([k,,o={}],nom)=>`<span class="ccn${o.us?" ccnu":""}"${nom?` data-l="${k}"`:""}>${o.opt?sel(k)
+  const box=([k,,o={}],nom)=>`<span class="ccn${o.us?" ccnu":""}${o.gd?" ccgd":""}"${nom?` data-l="${k}"`:""}>${o.opt?sel(k)
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)">`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
   const inp=([k,l,o={}])=>o.dans?"":o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
