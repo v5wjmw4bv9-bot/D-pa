@@ -1353,6 +1353,7 @@ console.log("3. Ouverture sans Internet");
 // Feuille « Puissance » seule (écran d'accueil du téléphone) : appareil vide, sans réseau, mêmes résultats que le classeur
 {
   const dir = path.join(here, "..", "classeur", "puissance"), hp = readFileSync(path.join(dir, "index.html"), "utf8");
+  ok([[html, "classeur"], [hp, "classeur/puissance"]].every(([h, d]) => { const i = (h.match(/rel="apple-touch-icon" href="([^"?]+)/) || [])[1]; return i && readFileSync(path.join(here, "..", d, i)).readUInt32BE(16) === 180 }), "icônes de l'écran d'accueil présentes (classeur et « Puissance »)");
   const vs = new Set([...(html + hp).matchAll(/\?v=(\w+)/g)].map(m => m[1])); ok(vs.size === 1, "même numéro ?v= partout, page « Puissance » comprise (" + [...vs].join(", ") + ")");
   const [rs] = await eslint.lintText(readFileSync(path.join(dir, "sw.js"), "utf8"), { filePath: "sw.js" });
   const es = rs.messages.filter(m => m.severity === 2 && !/'(self|caches)' is not defined/.test(m.message)); ok(es.length === 0, "aucune erreur de code dans puissance/sw.js" + es.map(m => " | " + m.message).join(""));
