@@ -128,6 +128,11 @@ const eqd = await pg.evaluate(async () => { const F0 = S.fiches, r = {}, R0 = lo
   recAdd("effacée"); recAdd(A.id); recAdd(B.id); recAdd(A.id); r.recentes = tx(".k") === "Ouvertes récemment,Sans équipement" && [...all(".fli")[0].querySelectorAll("b")].map(x => x.textContent).join() === "Fiche A,Fiche B";
   openAuto(null); S.fiches = F0; if (R0 == null) localStorage.removeItem("recents"); else localStorage.setItem("recents", R0); renderHome(); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(eqd).every(v => v === true), "équipements sur une rangée, fiches dessous, marques, dernières ouvertes (" + JSON.stringify(eqd) + ")");
+// Même hauteur et même écriture pour les lignes de Procédures, Calculs et Mesures (choix de Gio 29/12)
+const tail = await pg.evaluate(() => { const F0 = S.fiches, f = modelOf("procedure"), v = q => { const e = document.querySelector("#list " + q), b = e.querySelector(":scope>b") || e; return Math.round(parseFloat(getComputedStyle(e).minHeight)) + "/" + getComputedStyle(b).fontSize };
+  f.titre = "Fiche"; f.moteur = "M"; S.fiches = [f]; S.q = ""; openAuto(0); const r = [v(".flr")], eq = v(".eqb button").split("/")[0]; for (const k of ["k", "t"]) { openTst(true, k); ccTit(0); r.push(v(".cct"), v(".ccx .ccrows button")) }
+  S.fiches = F0; goUp("t"); return { r, eq } }).catch(e => ({ r: [String(e)] }));
+ok(tail.r.length === 5 && new Set(tail.r).size === 1 && tail.r[0].startsWith(tail.eq + "/"), "lignes de même taille dans Procédures, Calculs et Mesures (" + JSON.stringify(tail) + ")");
 
 // Fiche procédure simple : titre, équipements, étapes avec 📷 Photo / 🖼 Galerie, texte au-dessus de chaque photo ; PDF « Étape 1 », photos en grand
 const smp = await pg.evaluate(async () => {
