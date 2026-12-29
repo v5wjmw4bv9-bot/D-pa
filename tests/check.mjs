@@ -20,7 +20,7 @@ console.log("1. Recherche d'erreurs dans le code");
 // le code est rangé dans classeur/js/ : on lit les fichiers dans l'ordre où la page les charge
 const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]).filter(f => !f.includes("jspdf"));/* jsPDF : bibliothèque copiée telle quelle, pas notre code */
 ok(!/<(script|link)[^>]+(src|href)="(https?:)?\/\//.test(html), "la page s'ouvre sans dépendre d'un autre site");
-ok(["index.html", "classeur/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
+ok(["index.html", "classeur/index.html", "classeur/puissance/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
 ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
@@ -1347,6 +1347,37 @@ console.log("3. Ouverture sans Internet");
   ok(m4.v === "B" && m5.v === "B" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
   N.mode = "ok"; const m6 = await visite(copie("C")), m7 = await visite(); ok(m6.f && m7.v === "C" && m7.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify([m6, m7]) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
+  await cx.close(); srv.closeAllConnections(); srv.close();
+}
+
+// Feuille « Puissance » seule (écran d'accueil du téléphone) : appareil vide, sans réseau, mêmes résultats que le classeur
+{
+  const dir = path.join(here, "..", "classeur", "puissance"), hp = readFileSync(path.join(dir, "index.html"), "utf8");
+  const vs = new Set([...(html + hp).matchAll(/\?v=(\w+)/g)].map(m => m[1])); ok(vs.size === 1, "même numéro ?v= partout, page « Puissance » comprise (" + [...vs].join(", ") + ")");
+  const [rs] = await eslint.lintText(readFileSync(path.join(dir, "sw.js"), "utf8"), { filePath: "sw.js" });
+  const es = rs.messages.filter(m => m.severity === 2 && !/'(self|caches)' is not defined/.test(m.message)); ok(es.length === 0, "aucune erreur de code dans puissance/sw.js" + es.map(m => " | " + m.message).join(""));
+  const N = { v: "A", mode: "ok" }, mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" }, manque = [], err = [];
+  const srv = http.createServer((q, r) => { if (N.mode === "coupé") return q.socket.destroy();
+    let f = q.url.split("?")[0].slice(1); if (f.endsWith("/")) f += "index.html"; let b;
+    try { b = readFileSync(path.join(here, "..", f)) } catch { if (f !== "favicon.ico") manque.push(f); r.writeHead(404); return r.end() }
+    if (f.endsWith(".html")) b = String(b).replace(/\?v=\w+/g, "?v=" + N.v);
+    r.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); r.end(b) });
+  await new Promise(k => srv.listen(0, k));
+  const racine = `http://localhost:${srv.address().port}/classeur/`, cx = await browser.newContext({ viewport: { width: 390, height: 760 } });
+  const visite = async f => { const p = await cx.newPage(); p.on("pageerror", e => err.push(String(e)));
+    try { await p.goto(racine + "puissance/", { timeout: 8000 }); return await f(p) } catch (e) { return String(e).slice(0, 120) } finally { await p.close() } };
+  const calc = () => { const vu = [], el = k => document.querySelector(`#calcb [data-c="${k}"]`), m = (k, v) => { el(k).value = v; ccIn(el(k)) }, lit = () => vu.push([...document.querySelectorAll("#calcb input")].map(e => e.dataset.c + "=" + e.value).join() + "|" + document.getElementById("ccres").textContent);
+    ccOpen("p"); ccClr(); lit(); m("I", "100"); lit(); m("vP", "18"); lit(); ccTy(document.querySelector('[data-ty="Monophasé"]')); lit(); ccClr(); return vu.join("\n") };
+  const c0 = await browser.newContext(), p0 = await c0.newPage(); await p0.goto(racine); await p0.waitForFunction(() => typeof db !== "undefined" && db); const attendu = await p0.evaluate(calc); await c0.close();/* dans le classeur */
+  const a = await visite(async p => { const r = await p.evaluate(() => ({ v: document.querySelector("script").src.split("=")[1], titre: document.title, plein: document.querySelector(".ccg2").offsetHeight > 0, retour: document.querySelector(".hback").offsetHeight, large: document.documentElement.scrollWidth <= innerWidth }));
+    r.calc = await p.evaluate(calc); await p.evaluate(() => navigator.serviceWorker.ready); r.portee = await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(x => new URL(x.scope).pathname).join()); r.boites = await p.evaluate(async () => (await caches.keys()).join()); return r });
+  ok(a.titre === "Puissance" && a.plein && a.retour === 0 && a.large && a.calc === attendu && /vS=69,3/.test(attendu), "feuille « Puissance » seule : s'ouvre sans aucune fiche, mêmes résultats que le classeur" + (a.calc === attendu ? "" : " " + JSON.stringify([a, attendu])));
+  ok(a.portee === "/classeur/puissance/" && a.boites === "puissance-1" && !manque.length, "sa copie est à part de celle du classeur (" + [a.portee, a.boites, ...manque].join(" ") + ")");
+  N.mode = "coupé"; const h = await visite(async p => { await p.reload(); return p.evaluate(calc) }); ok(h === attendu, "« Puissance » s'ouvre et calcule sans réseau" + (h === attendu ? "" : " " + h));
+  const v = p => p.evaluate(() => document.querySelector("script").src.split("=")[1]);
+  N.mode = "ok"; N.v = "B"; const b1 = await visite(async p => { const x = await v(p); await p.waitForFunction(async () => (await (await caches.match(location.href)).text()).includes("?v=B"), null, { timeout: 6000 }); return x }); N.mode = "coupé"; const b2 = await visite(v);
+  ok(b1 === "A" && b2 === "B", "« Puissance » : nouvelle version affichée à l'ouverture suivante (" + b1 + ", " + b2 + ")");
+  ok(!err.length, "aucune erreur dans la page « Puissance »" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();
 }
 
