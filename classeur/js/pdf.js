@@ -73,6 +73,8 @@ const SYMC={"Ω":"W","≥":"\u00b3","≤":"\u00a3"};
 /* Largeur réelle d'un texte. jsPDF arrondit la largeur de chaque lettre au centième (0,55 au lieu de 0,556) : sur une longue ligne, l'Ω écrit ensuite montait sur le M */
 const WFIX={55:.006,66:.007,58:.004,94:.004,73:.007,47:.004,35:.005},WFC={};
 function txtW(doc,t){const F=doc.getFont(),k=F.fontName+F.fontStyle;let a=0;for(const c of t){const q=k+c;if(WFC[q]==null)WFC[q]=WFIX[Math.round(doc.getTextWidth(c)/doc.getFontSize()/.35278*100)]||0;a+=WFC[q]}return doc.getTextWidth(t)+a*doc.getFontSize()*.3528}
+/* Largeur d'un texte avec Ω, ≥ ou ≤ dedans, comme symText l'écrit. jsPDF seul compte ces signes trop étroits : la suite de la ligne montait sur le « : » */
+const symW=(doc,t)=>!/[Ω≥≤]/.test(t)?doc.getTextWidth(t):String(t).split(/([Ω≥≤])/).reduce((a,p)=>a+(!p?0:SYMC[p]?(p==="Ω"?.768:.549)*doc.getFontSize()*.3528+.25:txtW(doc,p)),0);
 function symText(doc){const T=doc.text.bind(doc);
   doc.text=(s,x,y,o)=>{if(typeof s!=="string"||!/[Ω≥≤]/.test(s))return T(s,x,y,o);
     const F=doc.getFont(),sz=doc.getFontSize(),P=[];let cur="";for(const ch of s){if(SYMC[ch]){if(cur)P.push([cur,0]);P.push([SYMC[ch],1]);cur=""}else cur+=ch}if(cur)P.push([cur,0]);
@@ -309,7 +311,7 @@ function pvDraw(f,K){
 let PLNK=[];
 const PTW=178,PRG=4,PRW=(PTW-2*PRG)/3;/* largeur du texte (page en portrait) ; photos « côte à côte » : écart et largeur (3 par ligne) */
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
-const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
+const BLEU=[30,58,138],ROUGE=[185,28,28],FONDC=[243,245,250],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
   const f=cur();if(!f)return;PLNK=[];const VIEW=PDFV;let toAnx=false;if(VIEW)pvSend(true);
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
@@ -406,7 +408,7 @@ async function toPdf(){
   /* Lien vers la procédure liée, en bleu à côté de « Étape N – titre » ou après le texte d'une sous-étape (xe = fin de ce texte) ; touchable dans l'aperçu (PLNK) */
   const plink=(lab,sz,pr,xe)=>{doc.setFont("helvetica","bold");doc.setFontSize(sz);const L=doc.splitTextToSize(String(lab).replace(/’/g,"'"),CW),lw=doc.getTextWidth(L[L.length-1]);
     const t=prTxt(pr).replace(/’/g,"'");doc.setFont("helvetica","normal");doc.setFontSize(10.5);const tw=Math.min(doc.getTextWidth(t),CW);let x=xe?xe+5:M+lw+5;
-    if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
+    if(x+tw>M+CW){y+=xe?5.8:4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()});
     const n=anxN(pr);if(n)ALNK.push({p:pgN(),x,y:y-4.5,w:doc.getTextWidth(tl),h:6,n})};
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
@@ -445,27 +447,36 @@ async function toPdf(){
     if(/^\d+\.\d+$/.test(lab)&&t){const L=t.replace(/’/g,"'").split("\n"),f0=L[0].trim(),si=/^(si\b|s'ils?\b)/i.test(f0),m=f0.match(si?/^([^:]{1,80}:)\s*(.*)$/:/^([^:]{1,40}:)\s*(.*)$/);
       const C=!si?BLEU:m&&SIRED.test(m[1])?ROUGE:[0,0,0],W=(x,b,c)=>x.split(/\s+/).filter(Boolean).map(w=>[w,b,c]);
       const xe=rich([[lab,1,BLEU],["–",1,BLEU],...W(m?m[1]:"",1,C),...W(m?m[2]:f0,0,[0,0,0])],M,CW,false);if(pr)plink(lab,sz,pr,xe);y+=1.2;const r=L.slice(1).join("\n");if(r.trim())stext(r);else y+=2.5;return}
+    /* « Étape N » dans une étiquette bleue, le titre à côté */
+    const et=lab.match(/^(Étape \d+)(?: – ([^]*))?$/);
+    if(et){doc.setFont("helvetica","bold");doc.setFontSize(10);const pw=doc.getTextWidth(et[1])+5;doc.setFontSize(sz);const TL=et[2]?doc.splitTextToSize(et[2].replace(/’/g,"'"),CW-pw-3):[""];need(7);
+      doc.setFillColor(...BLEU);doc.roundedRect(M,y+.6,pw,6,3,3,"F");doc.setFontSize(10);doc.setTextColor(255,255,255);doc.text(et[1],M+pw/2,y+4.8,{align:"center"});
+      doc.setFontSize(sz);doc.setTextColor(...BLEU);TL.forEach((l,n)=>{if(n)need(5.4);y+=n?5.4:5;if(l)doc.text(l,M+pw+3,y)});const xe=M+pw+(et[2]?3+symW(doc,TL[TL.length-1]):0);
+      doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr,xe);y+=2.6;if(t)stext(t);return}
     doc.setTextColor(...BLEU);para(lab,sz,true,0);doc.setTextColor(0,0,0);if(pr)plink(lab,sz,pr);y+=1;if(t)stext(t)};
-  /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise en retrait avec un trait gris,
+  /* Texte d'une étape (fiche simple) : une ligne qui commence par « Si » / « S'il » est mise dans un petit cadre blanc avec un trait de couleur,
      le début jusqu'aux deux-points en gras ; en rouge si c'est un défaut (défaut, HS, coupé, déclenché, pas, 0 V, infini, nul, ouvert…) */
-  const stext=t=>{
-    for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,"");if(!L.trim()){y+=1.5;continue}
+  const stext=t=>{let si0=0;/* 1 : la ligne d'avant est déjà une ligne « Si » */
+    for(const raw of String(t).replace(/’/g,"'").split("\n")){const L=raw.replace(/\s+$/,""),av=si0;si0=0;if(!L.trim()){y+=1.5;continue}
       /* ligne qui commence par un numéro (« 2 recherche, entrée APM ») : le numéro dans un rond rouge, comme sur la photo (idée de Gio 21/12) ; « 1.1 » et « 2. » ne comptent pas */
       const nm=L.match(/^\u0001(\d+)\u0001(.*)$/)||NUMT&&L.match(/^\s*(\d{1,2})\s+(?![\d.,:])(\S.*)$/);/* \u0001 : ligne de légende d'une photo « Numéros + légende » */
       if(nm&&(L[0]==="\u0001"||+nm[1]<=NUMT)){const lh=11*.43;need(lh+1.4);y+=.8;const y0=y;
         doc.setFillColor(...nrgb(nm[1]));doc.circle(M+2.2,y0+lh-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(nm[1],M+2.2,y0+lh-.45,{align:"center"});doc.setTextColor(0,0,0);
         rich(nm[2].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+6.5,CW-6.5,false);y+=1.2;continue}
-      if(!/^\s*(si\b|s'ils?\b)/i.test(L)){if(NUMT&&/\(\d{1,2}\)/.test(L))rich(L.trim().split(/\s+/).map(w=>[w,0,[0,0,0]]),M,CW,false);else para(L,11,false,0);continue}
+      /* « - » en début de ligne : un point bleu, et la suite de la phrase alignée sous le premier mot */
+      const pu=L.match(/^\s*[-–•]\s+(\S.*)$/);if(pu&&!/^(si\b|s'ils?\b)/i.test(pu[1])){need(11*.43+.6);const yp=y+11*.43-1.35;doc.setFillColor(...BLEU);doc.circle(M+1.1,yp,.65,"F");rich(pu[1].split(/\s+/).map(w=>[w,0,[0,0,0]]),M+4,CW-4,false);y+=.5;continue}
+      if(!/^\s*(si\b|s'ils?\b)/i.test(L)){if(/[Ω≥≤]/.test(L)||NUMT&&/\(\d{1,2}\)/.test(L))rich(L.trim().split(/\s+/).map(w=>[w,0,[0,0,0]]),M,CW,false);else para(L,11,false,0);continue}
       const m=L.trim().match(/^([^:]{1,80}:)\s*(.*)$/),pre=m?m[1]:"",rest=m?m[2]:L.trim(),red=SIRED.test(pre||L);
       const C=red?ROUGE:[0,0,0],tok=[];pre.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,1,C]));rest.split(/\s+/).filter(Boolean).forEach(w=>tok.push([w,0,[0,0,0]]));
-      y+=.6;rich(tok,M+5,CW-5,true);y+=.6}
+      y+=av?.8:1.8;si0=1;rich(tok,M+4,CW-6,red?ROUGE:BLEU);y+=1.9}
     y+=2.5};
-  /* mots [texte, gras, couleur] mis en lignes ; bar : petit trait gris à gauche (lignes « Si ») */
+  /* mots [texte, gras, couleur] mis en lignes ; bar : couleur du trait à gauche (lignes « Si », dans un petit cadre blanc) */
   /* « (2) » au milieu d'une phrase : devient un rond de couleur avec le numéro (si l'étape a une photo en « Numéros seuls », Gio 21/12) */
   const pz=tok=>!NUMT?tok:tok.flatMap(k=>{const m=k[0].match(/^(.*?)\((\d{1,2})\)(.*)$/);if(!m||+m[2]>NUMT)return [k];return [m[1]&&[m[1],k[1],k[2]],[m[2],1,[255,255,255],"n",m[3]]].filter(Boolean)});/* m[3] : ponctuation collée après le rond (« (1), ») */
-  const rich=(tok,X0,MW,bar)=>{tok=pz(tok);const lh=11*.43,ww=([w,b,,n,sf])=>{if(n){doc.setFont("helvetica","normal");doc.setFontSize(11);return 5+(sf?doc.getTextWidth(sf):0)}doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return doc.getTextWidth(w)};
+  const rich=(tok,X0,MW,bar)=>{tok=pz(tok);const lh=11*.43,ww=([w,b,,n,sf])=>{if(n){doc.setFont("helvetica","normal");doc.setFontSize(11);return 5+(sf?symW(doc,sf):0)}doc.setFont("helvetica",b?"bold":"normal");doc.setFontSize(11);return symW(doc,w)};
     const lines=[[]];let cw=0;const sp=ww([" ",0]);tok.forEach(k=>{const w=ww(k);if(cw&&cw+sp+w>MW){lines.push([]);cw=0}lines[lines.length-1].push(k);cw+=(cw?sp:0)+w});
-    lines.forEach(l=>{need(lh+.6);y+=lh;let x=X0;if(bar){doc.setDrawColor(190);doc.setLineWidth(.6);doc.line(M+1.6,y-lh+.9,M+1.6,y+1.3);doc.setLineWidth(.2);doc.setDrawColor(0)}
+    if(bar){const H=lines.length*lh+2.6;need(H+.8);doc.setFillColor(255,255,255);doc.roundedRect(M,y,CW,H,1.2,1.2,"F");doc.setFillColor(...bar);doc.roundedRect(M,y,1.1,H,.55,.55,"F");y+=.7}
+    lines.forEach(l=>{if(!bar)need(lh+.6);y+=lh;let x=X0;
       /* mots qui se suivent avec le même style : écrits d'un coup (espaces réguliers) */
       const G=[];l.forEach(k=>{const p=G[G.length-1];if(!k[3]&&p&&!p[3]&&p[1]===k[1]&&String(p[2])===String(k[2]))p[0]+=" "+k[0];else G.push(k.slice())});
       G.forEach(k=>{if(k[3]==="n"){doc.setFillColor(...nrgb(k[0]));doc.circle(x+2.8,y-1.45,2.2,"F");doc.setFont("helvetica","bold");doc.setFontSize(8.5);doc.setTextColor(255,255,255);doc.text(k[0],x+2.8,y-.45,{align:"center"});
@@ -485,17 +496,24 @@ async function toPdf(){
     L.forEach((a,c)=>{a.forEach((l,n)=>doc.text(l,x+1,y+3.6+n*lh));x+=W[c]});
     y+=h;
   };
+  /* Carte de fond d'une étape : sa hauteur n'est connue qu'à la fin, elle est donc glissée au début de la page, sous le texte déjà écrit */
+  const fond=(q,x,a,w,h)=>{doc.setPage(q);const L=(doc.internal.pages||[])[q],k=L?L.length:0;doc.setFillColor(...FONDC);doc.roundedRect(x,a,w,h,3,3,"F");if(L)L.unshift("q",...L.splice(k),"Q")};
   /* Contenu d'une fiche : la fiche elle-même (an = 0), puis chaque annexe */
   const fiche=async(f,an)=>{
     const PROC=norm(f.categorie).replace(/s$/,"")==="procedure";
     if(PROC||f.simple){/* Procédure, style épuré (choix de Gio 18/12) : titre en gras centré, sans cadre, trait fin dessous ; pas de « Procédures » ;
        équipements remplis (Automate, Génératrice, Moteur, Régulateur, facultatifs) en une ligne grise discrète */
-      const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(...(f.simple?BLEU:[0,0,0]));
-      doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0);y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);f.simple?doc.line(M-4,y,M+TW+4,y):doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
+      if(f.simple){/* titre à gauche, équipements dessous en étiquettes claires (29/12) */
+        doc.setFont("helvetica","bold");doc.setFontSize(21);doc.setTextColor(...BLEU);doc.splitTextToSize(String(f.titre||"").replace(/’/g,"'"),TW+4).forEach(l=>{y+=8.6;doc.text(l,M-4,y)});y+=3.5;
+        const EQ=eqTags(f);if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);let x=M-4;EQ.forEach(e=>{e=doc.splitTextToSize(e.replace(/’/g,"'"),TW)[0];const w=symW(doc,e)+7;if(x>M-4&&x+w>M+TW+4){x=M-4;y+=8}doc.setFillColor(226,232,245);doc.roundedRect(x,y,w,6.4,3.2,3.2,"F");doc.setTextColor(...BLEU);doc.text(e,x+3.5,y+4.4);x+=w+2.5});y+=6.4}
+        doc.setTextColor(0,0,0);if(String(f.defaut||"").trim())para("Défaut : "+f.defaut,11,true,0);y+=1}
+      else{
+      const T=String(f.titre||"").replace(/’/g,"'");doc.setFont("helvetica","bold");doc.setFontSize(18);doc.setTextColor(0,0,0);
+      doc.splitTextToSize(T,TW).forEach(l=>{y+=7.7;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0);y+=3.5;doc.setDrawColor(170);doc.setLineWidth(.3);doc.line(M,y,M+TW,y);doc.setLineWidth(.2);doc.setDrawColor(0);y+=1;
       const EQ=eqTags(f);
       if(EQ.length){doc.setFont("helvetica","normal");doc.setFontSize(10);doc.setTextColor(110,110,110);doc.splitTextToSize(EQ.join("     ·     ").replace(/’/g,"'"),TW).forEach(l=>{y+=4.8;doc.text(l,M+TW/2,y,{align:"center"})});doc.setTextColor(0,0,0)}
       if(String(f.defaut||"").trim()){doc.setFont("helvetica","bold");doc.setFontSize(11);doc.splitTextToSize(("Défaut : "+f.defaut).replace(/’/g,"'"),TW).forEach(l=>{y+=5.4;doc.text(l,M+TW/2,y,{align:"center"})})}
-      y+=8}
+      y+=8}}
     else{para(f.titre,18,true);if(f.categorie)para(f.categorie,10);if(eqTags(f).length)para(eqTags(f).join("   |   "),10)}
     for(const s of expSecs(f)){
       if(!has(s))continue;
@@ -515,13 +533,13 @@ async function toPdf(){
         if(it.wl&&WARN[it.wl]&&String(it.wt||"").trim()){const [lab,tc,bg]=WARN[it.wl];doc.setFont("helvetica","bold");doc.setFontSize(10);const L=doc.splitTextToSize((lab+" : "+it.wt).replace(/’/g,"'").replace(/→/g,"->"),TW-6),h=L.length*4.4+3;need(h+3);y+=1;doc.setFillColor(...bg);doc.rect(M,y,TW,h,"F");doc.setTextColor(...tc);L.forEach((l,n)=>doc.text(l,M+3,y+4.6+n*4.4));doc.setTextColor(0,0,0);y+=h+1}
         if(it.c){para("Étape "+(i+1)+" – "+(it.t||"")+prOld(pr),11,true,1);for(const [k,l] of CTLF)if(String(it[k]||"").trim())para(l+" : "+it[k],10,false,1)}
         else if(f.simple){/* Fiche simple : « Étape N – titre » en gras, le texte, les photos en grand, puis les sous-étapes (1.1, 1.2…) */
-          /* cadre fin gris autour de chaque étape (choix de Gio 19/12), coupé proprement si l'étape continue page suivante */
+          /* carte gris-bleu très clair sous chaque étape (29/12, avant : cadre fin gris), coupée proprement si l'étape continue page suivante */
           const ti=String(it.ti||"").trim();doc.setFont("helvetica","normal");doc.setFontSize(11);const t0=String(it.t||"").trim(),th0=t0?doc.splitTextToSize(t0.replace(/’/g,"'"),TW).length*4.73+2.5:0;
           y+=i?5:1;need(Math.min(th0+22,PB-M));const p0=doc.internal.getCurrentPageInfo().pageNumber,y0=y;y+=1.5;
           await sblk(f.exp?ti:"Étape "+(i+1)+(ti?" – "+ti:""),12.5,it,0,!(it.files||[]).length&&(it.subs||[]).length?14:0,pr);
           for(const [n,u] of (it.subs||[]).entries())await sblk((i+1)+"."+(n+1),11.5,u,2,0,prOf(u));
-          y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;doc.setDrawColor(200);doc.setLineWidth(.3);
-          for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */doc.setPage(q);doc.setDrawColor(200);doc.setLineWidth(.3);const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;doc.roundedRect(M-4,a,TW+8,b-a,1.5,1.5,"S")}
+          y+=1;const p1=doc.internal.getCurrentPageInfo().pageNumber;
+          for(let q=p0;q<=p1;q++){if(q===p0&&q<p1&&(PEND[q]||PB)<=y0+4)continue;/* rien sur la 1re page : pas de cadre vide */const a=q===p0?y0:M-3,b=q===p1?y:Math.min(PB,PEND[q]||PB)+3;fond(q,M-4,a,TW+8,b-a)}
           doc.setPage(p1);doc.setLineWidth(.2);doc.setDrawColor(0);continue}
         else if(PROC){/* Procédure : titre d'étape en gras, plus gros, souligné */
           const fh=await firstH(it.files);need(Math.min(fh+10,PB-M));doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(0,0,0);doc.setDrawColor(0);doc.setLineWidth(.3);y+=2;

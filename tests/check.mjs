@@ -157,7 +157,7 @@ const sst = await pg.evaluate(async () => {
   E.sections[0].items[0].subs[0].files.push({ fid: "z", rid: "z", shapes: [] }); edHtml(); capIn(0, 0, "0.0", "Disjoncteur"); delFile(0, 0, "0.0");
   const it = JSON.parse(JSON.stringify(E.sections[0].items[0])); const f = E; E = null;
   PREF = f; window.__txt = []; CAP = []; await toPdf(); CAP = null; PREF = null;
-  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: window.__txt.includes("Étape 1 – Consignation") && ["1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.join(" ").includes(x)) } });
+  return { ti: it.ti, sub: it.subs[0].t, files: it.subs[0].files.length, pdf: ["Étape 1", "Consignation"].every(x => window.__txt.includes(x)) && ["1.1", "Ouvrir", "disjoncteur"].every(x => window.__txt.join(" ").includes(x)) } });
 ok(sst.ti === "Consignation" && sst.sub === "Ouvrir le disjoncteur" && sst.files === 0 && sst.pdf, "titre d'étape et sous-étapes dans la fiche et le PDF (" + JSON.stringify(sst) + ")");
 
 // Sous-étapes : même aspect partout (« 1.1 – texte » en écriture normale) ; gras seulement pour un début avec deux-points
@@ -984,6 +984,12 @@ ok(Object.values({ ...sgA, ...sgB }).every(v => v === true), "rappel de sauvegar
 const pg3 = await ctx.newPage(); pg3.on("pageerror", e => pageErrors.push(String(e))); await pg3.route(/^https?:/, r => r.abort());
 await pg3.goto("file://" + page); await pg3.waitForTimeout(500);
 ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); return (await d.output("blob").slice(0, 5).text()) === "%PDF-" }).catch(() => false), "le vrai module PDF fonctionne sans internet");
+// lignes « Si … MΩ : » : la suite ne monte plus sur le « : » (vrai module PDF, vraies largeurs)
+const siO = await pg3.evaluate(async () => { const J = window.jspdf.jsPDF, D = dl, C = []; window.jspdf.jsPDF = function (o) { const d = new J(o), T = d.text.bind(d); d.text = (t, x, ...a) => { C.push([String(t), x, d.getTextWidth(String(t))]); return T(t, x, ...a) }; return d };
+  dl = async () => {}; const f = modelOf("procedure"); f.titre = "Ω"; f.sections[0].items = [{ t: "Si plus de 5 000 MΩ (5 GΩ) : très bon", files: [] }]; const cur0 = S.cur; S.fiches.push(f); S.cur = f.id;
+  try { await toPdf() } finally { dl = D; window.jspdf.jsPDF = J; S.fiches.pop(); S.cur = cur0 }
+  const p = C.find(c => c[0] === ") :"), n = C.find(c => c[0] === "très bon"); return p && n ? +(n[1] - p[1] - p[2]).toFixed(2) : null }).catch(e => String(e));
+ok(siO > .5 && siO < 2, "« Si … MΩ : » : espace gardé après les deux-points (" + siO + " mm)");
 ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20); await showPdf(d.output("blob"), "essai");
   const c = document.querySelector("#pvpages canvas"); if (!c || !c.width) return false;
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
