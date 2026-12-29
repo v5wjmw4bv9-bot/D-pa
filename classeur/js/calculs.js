@@ -38,9 +38,9 @@ function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(
   const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`:o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
   if(c.duo){$("#calcb").className="box ccge ccduo";$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><h2>${esc(c.n)}</h2><button class="lk" onclick="ccClr()">Effacer</button></div>`
-    +`<div class="ccseg">${F("ty")[2].opt.map(x=>`<button data-ty="${x}" onclick="ccTy(this)">${x}</button>`).join("")}</div><div hidden>${sel("ty")}</div>`
+    +`<div class="ccsr"><div class="ccseg">${F("ty")[2].opt.map(x=>`<button data-ty="${x}" onclick="ccTy(this)">${x}</button>`).join("")}</div><button id="ccfb" aria-expanded="false" aria-controls="ccfo" onclick="ccFo(this)">Formules</button></div><div hidden>${sel("ty")}</div><div id="ccfo" class="ccl" hidden></div>`
     +`<div class="ccg2">${c.f.filter(x=>x[0]!=="ty").map(([k,l,o])=>`<label class="ccn" data-l="${k}"><small>${o.un||l}</small><button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(l)}">×</button><input inputmode="decimal" autocomplete="off" data-c="${k}" aria-label="${esc(l)}" value="${esc(V[k])}" oninput="ccIn(this)" onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"></label>`).join("")}</div>`
-    +'<div id="ccres" class="ccbas" aria-live="polite"></div><div id="ccfo" class="ccl"></div>';return ccShow()}
+    +'<div id="ccres" class="ccbas" aria-live="polite"></div>';return ccShow()}
   $("#calcb").classList.remove("ccduo");
   const RES=`<div id="ccres"${c.eq?' class="ccbas"':""} aria-live="polite"></div>`;
   $("#calcb").classList.toggle("ccge",!c.ti);$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
@@ -57,7 +57,7 @@ const ccTire=(E,T)=>{const X=new Set(T);for(let n=-1;n!==X.size;){n=X.size;for(c
 let ccNum=0;
 function ccTri(c,V,K){const E=ccEq(c,V),rang=k=>V["#"][k]||((c.f.find(x=>x[0]===k)[2]||{}).doux?0:1e9);
   for(;;){const T=[...new Set(E.flat())].filter(k=>V[k]!==""),D=T.filter(k=>k!==K&&ccTire(E,T.filter(x=>x!==k)).has(k)).sort((a,b)=>rang(a)-rang(b));if(!D.length)return;V[D[0]]="";delete V["#"][D[0]]}}
-/* cases bleues (Gio 29/12) : une seule de celles-là suffit pour en trouver d'autres */
+/* « Puissance », cases à remplir en rose (résultats en vert, Gio 29/12) : une seule de celles-là suffit pour en trouver d'autres */
 function ccLum(c,V){const E=ccEq(c,V),T=[...new Set(E.flat())].filter(k=>V[k]!==""),X=ccTire(E,T);return[...new Set(E.flat())].filter(k=>!X.has(k)&&ccTire(E,T.concat(k)).size>X.size+1)}
 /* ce qu'il reste à remplir, quand rien ne peut encore se calculer */
 function ccManque(c,V){const E=ccEq(c,V),vide=k=>V[k]==="",nom=k=>c.f.find(x=>x[0]===k)[1],C=[...new Set(E.flat())];
@@ -77,9 +77,10 @@ function ccVide(b){const e=b.parentNode.querySelector("input");e.value="";ccIn(e
 /* résultat : une carte avec le nombre en très grand, puis les alertes à part, en rouge */
 function ccLignes(c,V){const v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&!/^\d+$/.test(V[k])?V[k]:nb(V[k])]).concat([["#",V["#"]]]));if(!c.eq)return c.r(v);if(c.qm){const M=ccEq(c,V)[0].filter(k=>V[k]==="");if(M.length!==1)return ccManque(c,V);v.qu=c.qm[M[0]]}
   const L=c.r(v);return L.length?L:ccManque(c,V)}
-/* deux colonnes : sous les cases, seulement l'alerte ou quoi remplir, puis les formules du réseau choisi */
+/* deux colonnes : sous les cases, seulement l'alerte ou quoi remplir. Les formules du réseau choisi se montrent avec leur bouton (Gio 29/12) */
 function ccDuo(c,V,T){$("#ccfo").innerHTML=c.fo(V).map(x=>`<span>${esc(x)}</span>`).join("");document.querySelectorAll("#calcb [data-ty]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ty===V.ty));
-  const W=T.filter(x=>x[1]==="w");return W.length?W:ccLum(c,V).length?[["Remplis une des cases bleues.",""]]:T.v?[]:[["Remplis encore une case.",""]]}
+  const W=T.filter(x=>x[1]==="w");return W.length?W:ccLum(c,V).length?[["Remplis une des cases roses.",""]]:T.v?[]:[["Remplis encore une case.",""]]}
+function ccFo(b){const e=$("#ccfo");e.hidden=!e.hidden;b.setAttribute("aria-expanded",!e.hidden)}
 function ccTy(b){const e=document.querySelector('#calcb [data-c="ty"]');e.value=b.dataset.ty;ccIn(e)}
 function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,V,T):c.eq&&T.v?T.filter(x=>x[1]!=="g"&&x[1]!=="c"):T,/* case rose : pas de grand résultat ni de ligne qui répète une case (Gio 29/12) */
     tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W|L\/h|h|jours|ch|N·m)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
