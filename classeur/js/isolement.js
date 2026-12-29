@@ -11,6 +11,7 @@ const ISOK={
   mecc:{n:"Mecc Alte",st:[5,5],ro:[5,5]},
   mar:{n:"Marelli Motori",ip:1.5,st:[7.5,7.5],ro:[2,5]}};
 const ISOETAT=["À froid (avant démarrage)","À chaud (après essai)"];
+const fr=x=>String(x).replace(".",",");
 const isoD=(f,k)=>(f.sections.find(s=>s.form===k)||{}).data||{};
 const isoCt=f=>f&&f.iso===2?ISOK[isoD(f,"isoident").constr]||null:null;
 /* fiche avec le choix du constructeur (même pas encore choisi : aucun résultat calculé) */

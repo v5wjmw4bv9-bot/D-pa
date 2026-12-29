@@ -35,9 +35,6 @@ const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;"
 const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const uid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2,10);
 const same=(a,b)=>String(a)===String(b);
-/* nombre tapé avec une virgule ou un point (null si ce n'est pas un nombre), et nombre écrit avec une virgule */
-const nb=v=>{const x=parseFloat(String(v||"").replace(",","."));return isFinite(x)?x:null};
-const fr=x=>String(x).replace(".",",");
 /* flèche « retour » des boutons ronds (même dessin partout) */
 const BACKSVG='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 3.5L6 10l6.5 6.5"/></svg>';
 function toast(t){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}

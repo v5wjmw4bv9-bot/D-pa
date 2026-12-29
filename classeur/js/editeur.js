@@ -248,6 +248,7 @@ function edHtml(){
   hydrate($("#edbody"));alertAll();
 }
 function numIn(el){let v=el.value.replace(/[^0-9.,]/g,"");const m=v.search(/[.,]/);if(m>=0)v=v.slice(0,m+1)+v.slice(m+1).replace(/[.,]/g,"");if(v!==el.value)el.value=v;ein(el)}
+const nb=v=>{const x=parseFloat(String(v||"").replace(",","."));return isFinite(x)?x:null};
 const f1=x=>String(Math.round(x*10)/10).replace(".",",");
 function alertRow(si,ri){
   const s=E.sections[si];if(!s||(s.form!=="montee"&&s.form!=="essai"))return;const r=s.rows[ri];if(!r)return;
