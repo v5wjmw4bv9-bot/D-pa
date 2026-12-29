@@ -37,8 +37,9 @@ function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}${E.includes(k)?`<button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(F(k)[1])}">×</button>`:""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)"${c.eq?' onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"':""}>`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
   const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`:o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
+  const RES=`<div id="ccres"${c.eq?' class="ccbas"':""} aria-live="polite"></div>`;
   $("#calcb").classList.toggle("ccge",!c.ti);$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
-    +`<div id="ccres" aria-live="polite"></div><div class="ccl">${c.f.map(inp).join("")}</div><p class="mut">${esc(c.aide)}</p>`
+    +(c.eq?["",RES]:[RES,""]).join(`<div class="ccl">${c.f.map(inp).join("")}</div>`)+`<p class="mut">${esc(c.aide)}</p>`
     +(!c.ti?"":p&&!ch?`<div class="ccl"><button class="ccgo" id="ccvoir" onclick="ccGo()">Voir la procédure</button></div>`
       :L.length||p?`<div class="ccl"><label class="ccf ccp"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></label></div>`
       :'<p class="mut">Quand tu auras écrit ta procédure pour cette mesure, tu pourras la lier ici.</p>')
@@ -67,15 +68,15 @@ function ccSel(e,clic){if(clic&&ccNeuf!==e)return;ccNeuf=clic?null:e;if(CCV[CCK]
 function ccFin(e){setTimeout(()=>{if(e.isConnected&&ccDef(CCK).eq)ccShow()},0)}
 function ccVide(b){const e=b.parentNode.querySelector("input");e.value="";ccIn(e);e.focus()}
 /* résultat : une carte avec le nombre en très grand, puis les alertes à part, en rouge */
-function ccLignes(c,V,v){if(!c.eq)return c.r(v);if(c.qm){const M=ccEq(c,V)[0].filter(k=>V[k]==="");if(M.length!==1)return ccManque(c,V);v.qu=c.qm[M[0]]}
+function ccLignes(c,V){const v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&!/^\d+$/.test(V[k])?V[k]:nb(V[k])]).concat([["#",V["#"]]]));if(!c.eq)return c.r(v);if(c.qm){const M=ccEq(c,V)[0].filter(k=>V[k]==="");if(M.length!==1)return ccManque(c,V);v.qu=c.qm[M[0]]}
   const L=c.r(v);return L.length?L:ccManque(c,V)}
-function ccShow(){const c=ccDef(CCK),V=CCV[CCK],v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&!/^\d+$/.test(V[k])?V[k]:nb(V[k])]).concat([["#",V["#"]]])),L=ccLignes(c,V,v),
+function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.eq&&T.v?T.filter(x=>x[1]!=="g"&&x[1]!=="c"):T,/* case rose : pas de grand résultat ni de ligne qui répète une case (Gio 29/12) */
     tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W|L\/h|h|jours|ch|N·m)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
-    li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="t"?`<table class="cctab">${t.map((r,i)=>`<tr>${r.map(x=>i?`<td>${tx(x)}</td>`:`<th>${tx(x)}</th>`).join("")}</tr>`).join("")}</table>`:k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
-  $("#ccres").innerHTML=(R||!L.length?`<div class="ccr">${R||'<div class="mut">Le résultat s’affiche ici.</div>'}</div>`:"")+li(true);
+    li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="t"?`<table class="cctab">${t.map((r,i)=>`<tr>${r.map(x=>i?`<td>${tx(x)}</td>`:`<th>${tx(x)}</th>`).join("")}</tr>`).join("")}</table>`:k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k==="c"?"":k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
+  $("#ccres").innerHTML=(R||!T.length?`<div class="ccr">${R||'<div class="mut">Le résultat s’affiche ici.</div>'}</div>`:"")+li(true);
   c.f.forEach(([k,,o={}])=>{const e=(o.si||o.nom)&&document.querySelector(`#calcb [data-l="${k}"]`);if(!e)return;if(o.si)e.style.display=o.si(V)?"":"none";if(o.nom)e.querySelector("span>span").textContent=o.nom[V[o.us]]});/* cases cachées et noms qui dépendent de l'unité */
   document.querySelectorAll("#calcb [data-q]").forEach(b=>{const on=b.dataset.q===V.qu;b.setAttribute("aria-pressed",on);if(on)document.querySelector("#calcb .ccq2 b").textContent=V.qu});
-  if(c.eq)ccRose(c,V,L.v);
+  if(c.eq)ccRose(c,V,T.v);
   document.querySelectorAll('#calcb [data-un="u"]').forEach(e=>e.textContent=V.u)}
 /* chiffres et une seule virgule ; le signe − seulement où il a un sens */
 function ccIn(e){ccNeuf=null;const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
