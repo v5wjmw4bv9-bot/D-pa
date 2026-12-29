@@ -193,7 +193,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .ccp{display:block;padding-bottom:2px}.ccp select{padding:8px 0 12px;font-weight:600;text-overflow:ellipsis}.ccp:focus-within{outline:2px solid var(--ccv);outline-offset:-2px;border-radius:18px}
 .ccgo{display:block;width:100%;border:0;border-radius:0;background:none;padding:15px 18px;text-align:left;color:var(--ccv)}
 #ccmenu{z-index:38}#ccvoir{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;cursor:pointer}#calcb .ccl p{box-shadow:none;margin:0;padding:0 18px 16px;color:var(--mut)}
+details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;cursor:pointer}#calcb .ccl p{box-shadow:none;margin:0;padding:0 18px 16px;color:var(--mut);white-space:pre-line}
 /* Écran d'attente, d'appareil vide ou de lecture impossible (porte, dans donnees.js) : le reste de la page est caché */
 #porte{display:none}
 .ferme>header,.ferme>main,.ferme>#fabz{display:none!important}
