@@ -3,7 +3,7 @@
    Un calcul peut être lié à une fiche du classeur : S.listes.tests = { clé du calcul : id de la fiche } (compris dans l'export). */
 const CCV={};let CCK=null,CCO=null;/* mesures tapées, par calcul ; calcul ouvert ; titre ouvert dans « Mesures » ou « Calculs » */
 const ccDef=k=>CALC.concat(GEC).find(c=>c.k===k);
-const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.def||(o.opt?o.opt[0]:"")]));
+const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt?o.opt[0]:o.def||""]).concat([["#",{}]]));/* "#" = ordre dans lequel les cases ont été tapées */
 const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>same(f.id,id))};
 /* S.tk = l'icône ouverte ("t" Mesures, "k" Calculs) ; S.tst : true = l'écran de l'icône, "w" = À écrire */
 const openTst=(v,k)=>{openAf();S.af=false;CCO=null;S.tst=v||true;S.tk=k||"t";renderHome()};
@@ -31,10 +31,10 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
 /* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « En choisir une autre » dans le menu de l'appui long, on la remontre */
-function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK);
+function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK),E=ccLies(c,V);
   const F=k=>c.f.find(x=>x[0]===k),sel=k=>`<select data-c="${k}" onchange="ccIn(this)"${F(k)[2].dans?' class="ccu" aria-label="Unité"':""}>${F(k)[2].opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
   const box=([k,,o={}],nom)=>`<span class="ccn${o.us?" ccnu":""}"${nom?` data-l="${k}"`:""}>${o.opt?sel(k)
-    :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)">`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
+    :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}${E.includes(k)?`<button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(F(k)[1])}">×</button>`:""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)"${c.eq?' onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"':""}>`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
   const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`:o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
   $("#calcb").classList.toggle("ccge",!c.ti);$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
@@ -44,20 +44,45 @@ function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(
       :'<p class="mut">Quand tu auras écrit ta procédure pour cette mesure, tu pourras la lier ici.</p>')
     +`<details class="ccl"><summary>Formule utilisée</summary><p>${esc(c.fo)}</p></details>`;
   ccShow()}
+/* CASES LIÉES (Gio 29/12) : c.eq = groupes de cases ; quand il n'en manque qu'une dans un groupe, elle se calcule et passe en rose. V ne garde que les cases tapées */
+const ccEq=(c,V)=>typeof c.eq==="function"?c.eq(V):c.eq||[],ccLies=(c,V)=>[...new Set((c.eq?ccEq(c,ccNew(c)).concat(ccEq(c,V)):[]).flat())];
+const ccTire=(E,T)=>{const X=new Set(T);for(let n=-1;n!==X.size;){n=X.size;for(const R of E){const m=R.filter(k=>!X.has(k));if(m.length===1)X.add(m[0])}}return X};/* tout ce qu'on peut trouver avec les cases T */
+/* trop de cases tapées : on en rend une au calcul, jamais celle qu'on vient de taper (K). D'abord une valeur « douce », puis la plus ancienne tapée, et les valeurs de départ (400 V, cos φ) en dernier */
+let ccNum=0;
+function ccTri(c,V,K){const E=ccEq(c,V),rang=k=>V["#"][k]||((c.f.find(x=>x[0]===k)[2]||{}).doux?0:1e9);
+  for(;;){const T=[...new Set(E.flat())].filter(k=>V[k]!==""),D=T.filter(k=>k!==K&&ccTire(E,T.filter(x=>x!==k)).has(k)).sort((a,b)=>rang(a)-rang(b));if(!D.length)return;V[D[0]]="";delete V["#"][D[0]]}}
+/* ce qu'il reste à remplir, quand rien ne peut encore se calculer */
+function ccManque(c,V){const E=ccEq(c,V),vide=k=>V[k]==="",nom=k=>c.f.find(x=>x[0]===k)[1],C=[...new Set(E.flat())];
+  const P=c.f.filter(([k,,o={}])=>vide(k)&&!C.includes(k)&&!o.opt&&!o.fac&&(!o.si||o.si(V))).map(x=>x[1]);
+  if(!Object.keys(V["#"]).length)return C.length?[["Remplis ce que tu connais : la case qui manque se calcule toute seule, en rose.",""]]:[];
+  if(E.length===1&&E[0].filter(vide).length>1){const M=E[0].filter(vide),n=M.length-1;return [[`Remplis encore ${n>1?n+" cases":"une case"} : ${M.map(nom).join(M.length>2?", ":" ou ")}.`,""]]}
+  return [[P.length?`Remplis aussi : ${P.join(", ")}.`:"Remplis encore une case.",""]]}
+/* cases calculées : en rose, avec leur valeur ; celle où l'on tape n'est jamais remplie toute seule (la valeur s'y voit en grisé) */
+function ccRose(c,V,X){ccLies(c,V).forEach(k=>{const e=document.querySelector(`#calcb [data-c="${k}"]`),o=c.f.find(x=>x[0]===k)[2]||{},x=V[k]===""&&X&&X[k]!=null&&isFinite(X[k])?(typeof o.n==="function"?o.n(X[k]):ccR(X[k],o.n==null?1:o.n)):"",la=e===document.activeElement;
+  e.parentNode.classList.toggle("ccros",!!x);e.parentNode.classList.toggle("ccpas",V[k]===""&&!x);if(V[k]===""){if(!la)e.value=x}else if(e.value!==V[k])e.value=V[k];e.placeholder=x||(o.ex?"ex. "+o.ex:"")})}
+/* toucher une case : le chiffre suivant remplace le contenu. Case rose : elle se vide, sa valeur reste en grisé. Case tapée : le contenu est sélectionné (au clic aussi, sinon la souris l'annule sur PC) */
+let ccNeuf=null;
+function ccSel(e,clic){if(clic&&ccNeuf!==e)return;ccNeuf=clic?null:e;if(CCV[CCK][e.dataset.c]==="")e.value="";else try{e.setSelectionRange(0,e.value.length)}catch(x){}}
+/* en quittant une case vide, sa valeur calculée s'y écrit ; rien à faire si l'écran vient de changer */
+function ccFin(e){setTimeout(()=>{if(e.isConnected&&ccDef(CCK).eq)ccShow()},0)}
+function ccVide(b){const e=b.parentNode.querySelector("input");e.value="";ccIn(e);e.focus()}
 /* résultat : une carte avec le nombre en très grand, puis les alertes à part, en rouge */
-function ccShow(){const c=ccDef(CCK),V=CCV[CCK],v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&!/^\d+$/.test(V[k])?V[k]:nb(V[k])])),L=c.r(v),
+function ccLignes(c,V,v){if(!c.eq)return c.r(v);if(c.qm){const M=ccEq(c,V)[0].filter(k=>V[k]==="");if(M.length!==1)return ccManque(c,V);v.qu=c.qm[M[0]]}
+  const L=c.r(v);return L.length?L:ccManque(c,V)}
+function ccShow(){const c=ccDef(CCK),V=CCV[CCK],v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&&!/^\d+$/.test(V[k])?V[k]:nb(V[k])]).concat([["#",V["#"]]])),L=ccLignes(c,V,v),
     tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W|L\/h|h|jours|ch|N·m)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
     li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="t"?`<table class="cctab">${t.map((r,i)=>`<tr>${r.map(x=>i?`<td>${tx(x)}</td>`:`<th>${tx(x)}</th>`).join("")}</tr>`).join("")}</table>`:k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
   $("#ccres").innerHTML=(R||!L.length?`<div class="ccr">${R||'<div class="mut">Le résultat s’affiche ici.</div>'}</div>`:"")+li(true);
   c.f.forEach(([k,,o={}])=>{const e=(o.si||o.nom)&&document.querySelector(`#calcb [data-l="${k}"]`);if(!e)return;if(o.si)e.style.display=o.si(V)?"":"none";if(o.nom)e.querySelector("span>span").textContent=o.nom[V[o.us]]});/* cases cachées et noms qui dépendent de l'unité */
   document.querySelectorAll("#calcb [data-q]").forEach(b=>{const on=b.dataset.q===V.qu;b.setAttribute("aria-pressed",on);if(on)document.querySelector("#calcb .ccq2 b").textContent=V.qu});
+  if(c.eq)ccRose(c,V,L.v);
   document.querySelectorAll('#calcb [data-un="u"]').forEach(e=>e.textContent=V.u)}
 /* chiffres et une seule virgule ; le signe − seulement où il a un sens */
-function ccIn(e){const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
+function ccIn(e){ccNeuf=null;const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
   if(!o.opt){const v=(o.neg&&/^\s*[-−]/.test(e.value)?"-":"")+e.value.replace(/[^0-9.,]/g,"").replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v}
-  V[k]=e.value;
-  if(o.sw){const [t,m,f]=o.sw;if(f||!V[t]||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
-  ccShow()}
+  V[k]=e.value;if(e.value===""||o.opt)delete V["#"][k];else V["#"][k]=++ccNum;
+  if(o.sw){const [t,m,f]=o.sw;if(f||!V[t]&&!ccDef(CCK).eq||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
+  if(ccDef(CCK).eq)ccTri(ccDef(CCK),V,k);ccShow()}
 /* bouton de « Je cherche » : les cases déjà remplies restent */
 function ccQu(b){CCV[CCK].qu=b.dataset.q;ccShow()}
 function ccSign(b){const e=b.parentNode.querySelector("input"),v=e.value;e.value=v[0]==="-"?v.slice(1):"-"+v;ccIn(e)}
