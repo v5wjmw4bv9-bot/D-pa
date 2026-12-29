@@ -69,15 +69,17 @@ const CALC=[
     aide:"Primaire connu : remplis un seul courant, ou les deux pour les comparer. Étiquette pas accessible : laisse le primaire vide et remplis les deux courants.",
     fo:"Courant au secondaire = courant du groupe × secondaire ÷ primaire. Exemple : 48 × 5 ÷ 160 = 1,5 A. Sans l’étiquette : primaire = courant de l’automate ÷ courant au secondaire × secondaire du TI. Exemple : 48 ÷ 1,5 × 5 = 160, donc un TI 160/5."},
   {k:"tp",do:"Transformateurs",n:"Transformateur de tension (TP)",ti:"Contrôler un transformateur de tension (TP)",mo:"tt haute tension hta volt primaire secondaire rapport étiquette",d:"Tension du groupe ↔ tension au secondaire",
-    f:[["p","Primaire du TP",{un:"V",ex:"20000"}],["s","Secondaire du TP",{un:"V",def:"100"}],["a","Tension affichée par l’automate",{un:"V",ex:"20000"}],["m","Tension mesurée au secondaire",{un:"V",ex:"100"}]],
-    r:v=>{const L=[];if(v.a==null&&v.m==null)return L;if(!v.p||!v.s)return [["Remplis le primaire et le secondaire du TP (écrits sur son étiquette).","w"]];
+    f:[["p","Primaire du TP",{un:"V",fac:1,ex:"20000"}],["s","Secondaire du TP",{un:"V",def:"100"}],["a","Tension affichée par l’automate",{un:"V",ex:"20000"}],["m","Tension mesurée au secondaire",{un:"V",ex:"100"}]],
+    r:v=>{const L=[];if(v.a==null&&v.m==null)return L;
+      if(v.p==null&&v.s&&v.a&&v.m)return [[`Primaire retrouvé : |${ccR(v.a/v.m*v.s,0)} V|`,"g"],["C’est le rapport réglé dans l’automate, pas forcément celui du TP monté.",""]];
+      if(!v.p||!v.s)return [["Remplis le primaire et le secondaire du TP (écrits sur son étiquette).","w"]];
       const k=v.p/v.s,A=v.m!=null?v.m*k:null;
       if(v.a!=null)L.push([`Au secondaire, tu dois trouver |${ccR(v.a/k,1)} V|`,"g"]);
       if(A!=null)L.push([`${ccR(v.m,1)} V au secondaire = |${ccR(A,0)} V| au primaire`,v.a!=null?"":"g"]);
       if(A!=null&&v.a)L.push([`Écart entre la mesure et l’automate : ${ccSg((A-v.a)/v.a*100,1)} %`,""]);
       if(v.a>v.p*1.2||A>v.p*1.2)L.push([`C’est beaucoup plus que le primaire du TP (${ccR(v.p,0)} V) : vérifie l’étiquette et la mesure.`,"w"]);
       return L},
-    aide:"Compare la même chose des deux côtés : entre deux phases, ou entre phase et neutre. Si l’étiquette écrit « /√3 » des deux côtés, ne le compte pas.",
+    aide:"Étiquette pas accessible : laisse le primaire vide et remplis les deux tensions. Compare la même chose des deux côtés : entre deux phases, ou entre phase et neutre. Si l’étiquette écrit « /√3 » des deux côtés, ne le compte pas.",
     fo:"Tension au secondaire = tension du groupe × secondaire ÷ primaire. Exemple : 20 000 × 100 ÷ 20 000 = 100 V."},
   {k:"ma",do:"Capteurs",n:"Capteur 4-20 mA",ti:"Contrôler un capteur 4-20 mA",mo:"420 4/20 20 boucle courant milliampère bar pression huile",d:"mA → pression, température, niveau…",
     f:[["lo","Valeur à 4 mA",{un:"u",neg:1,def:"0"}],["hi","Valeur à 20 mA",{un:"u",neg:1,ex:"10"}],["u","Unité",{opt:CCUN}],["m","Courant mesuré",{un:"mA",ex:"12"}],["vv","Valeur vraie (manomètre, thermomètre…)",{un:"u",fac:1,neg:1}]],
