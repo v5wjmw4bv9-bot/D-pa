@@ -26,19 +26,7 @@ const geCh=(...O)=>{const L=O.map(x=>x.split("|"));return ["qu","Je cherche",{op
 const geInv=(dir,nom,S,D)=>v=>{const f=S[v.qu],avec=(L,x)=>{L.v=x;return L};if(!f){const L=dir(v);return D&&L.some(x=>x[1]==="g")?avec(L,D(v)):L}
   const x=f(v);if(!x)return [];if(Array.isArray(x))return x;
   return avec([[x.t,"g"],...(x.x||[]),...dir({...v,...x.v}).map(([t,k],i)=>[k==="g"&&!i&&nom?nom+" : "+t:t,k==="g"?"c":k])],x.v)};
-/* PUISSANCE, COURANT, TENSION, cos φ : le même calcul pour deux fiches (« Courant » et « cos φ »), seules les valeurs de départ changent. En kVA, le cos φ ne sert pas à trouver les autres */
-const gePF=(c0,...U)=>[geTY,["Pn","Puissance (P)",{ex:"55",us:"pu"}],["pu","Unité",{opt:U,dans:1}],geL(geU,"U"),geL(geI,"I"),["co","cos φ",{...geC[2],def:c0}]],
-  geEP=V=>[V.pu==="kVA"?["Pn","U","I"]:["Pn","U","I","co"]],gePQ={Pn:"",U:"Tension",I:"Courant",co:"cos φ"};
 const geKva=v=>v.pu==="kW"?v.Pn/v.co:v.Pn,geSansC=v=>v.pu==="kW"&&v.co==null?[["Remplis le cos φ pour partir des kW.","w"]]:null;
-const gePR=geInv(v=>{if(geVide(v,"U","I"))return [];const b=geBad(v,"U","co");if(b)return b;
-    const s=geK(v)*v.U*v.I/1000;if(v.co==null)return [[`|${ccR(s,1)} kVA|`,"g"],["Remplis le cos φ pour avoir les kW.",""]];
-    if(v.pu==="kVA")return [[`|${ccR(s,1)} kVA|`,"g"],[`Soit ${ccR(s*v.co,1)} kW`,""],[`Puissance réactive : ${ccR(s*Math.sqrt(1-v.co*v.co),1)} kvar`,""]];
-    return [[`|${ccR(s*v.co,1)} kW|`,"g"],[`Puissance apparente : ${ccR(s,1)} kVA`,""],[`Puissance réactive : ${ccR(s*Math.sqrt(1-v.co*v.co),1)} kvar`,""]]},"Puissance",{
-  "Courant":v=>{if(geVide(v,"U","Pn"))return;const b=geBad(v,"U","co")||geSansC(v);if(b)return b;const I=geKva(v)*1000/geK(v)/v.U;return {v:{I},t:`|${geA(I)} A|`}},
-  "Tension":v=>{if(geVide(v,"I","Pn"))return;const b=geBad(v,"I","Pn","co")||geSansC(v);if(b)return b;const U=geKva(v)*1000/geK(v)/v.I;return {v:{U},t:`|${ccR(U,1)} V|`+(v.ty==="Monophasé"?"":" entre phases")}},
-  "cos φ":v=>{if(geVide(v,"U","I","Pn"))return;const b=geBad(v,"U","I");if(b)return b;
-    const c=v.Pn*1000/geK(v)/v.U/v.I;if(c>1.005)return [["Impossible : les kW dépassent les kVA. Vérifie les mesures (même moment) et le réseau choisi.","w"]];
-    return {v:{co:Math.min(1,c)},t:`cos φ = |${ccR(Math.min(1,c),2)}|`}}},v=>({Pn:geK(v)*v.U*v.I/1000*(v.pu==="kVA"?1:v.co)}));
 /* kW, kVA, kvar et cos φ : deux valeurs donnent les deux autres. Rend { v } ou une alerte, rien s'il en manque */
 const geTR=[["vP","vS","vQ"],["vP","vS","co"],["vS","vQ","co"],["vP","vQ","co"]];
 function geTri(P,A,Q,c){if([P,A,Q,c].filter(x=>x!=null).length<2)return null;
@@ -47,7 +35,6 @@ function geTri(P,A,Q,c){if([P,A,Q,c].filter(x=>x!=null).length<2)return null;
   if(A==null)A=c==null?Math.hypot(P,Q):P!=null?P/c:Q/Math.sqrt(1-c*c);
   if(P==null)P=c!=null?A*c:Math.sqrt(Math.max(0,A*A-Q*Q));if(Q==null)Q=Math.sqrt(Math.max(0,A*A-P*P));
   return {v:{vP:P,vS:A,vQ:Q,co:c!=null?c:Math.min(1,P/A)}}}
-const gePX=" Dans l’autre sens : U = kW × 1000 ÷ (1,732 × I × cos φ), A = kW × 1000 ÷ (1,732 × U × cos φ), cos φ = kW × 1000 ÷ (1,732 × U × I).";
 /* SECTION DU CÂBLE (demandé par Gio 27/12 : câbles provisoires dehors, banc de charge ou groupe de secours, H07RN-F, un conducteur par câble, un câble ou plus par phase).
    Valeurs relevées dans des tableaux de fabricants, ne pas les changer sans source :
    - GSI : intensité d'un câble H07RN-F à 1 conducteur, cuivre, triphasé, à l'air libre à 30 °C, usage mobile (âme à 60 °C). La Triveneta Cavi (tables_EN.pdf) et Top Cable (Xtrem H07RN-F, colonne « mobile ») donnent les mêmes.
@@ -107,24 +94,14 @@ function geQ(v){const N=GQN.slice(0,v.ng),dif=v.tg==="Différents",K=N.flatMap(i
    x′d : dans la notice de l'alternateur ; 20 % proposé = ordre de grandeur. */
 const GDD={"Direct":["6",2,1],"Étoile-triangle":["2,5",1.6,1],"Démarreur":["3",1.25,1],"Variateur":["1,5",1.25,2]};
 const GEC=[
-  /* toutes les valeurs sur une feuille (Gio 29/12) : cos φ « doux », donc kW + kVA, ou kW + A, donnent le cos φ */
-  {k:"p",do:"Puissance et courant",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance",mo:"kw kva kvar watt apparente active réactive triphasé monophasé tension volt",eq:[["vS","U","I"],...geTR],
+  /* toutes les valeurs sur une feuille (Gio 29/12), à la place de « Courant », « cos φ » et « Puissance réactive (kvar) » : cos φ « doux », donc kW + kVA, ou kW + A, donnent le cos φ */
+  {k:"p",do:"Puissance et courant",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance",mo:"kw kva kvar watt apparente active réactive réactif triphasé monophasé tension volt intensité ampère nominal in disjoncteur phi cosinus facteur triangle des puissances condensateur",eq:[["vS","U","I"],...geTR],
     f:[geTY,geL(geU,"U"),geL(geI,"I"),["co","cos φ",{...geC[2],doux:1}],["vP","Puissance active (P)",{un:"kW",ex:"55"}],["vS","Puissance apparente (S)",{un:"kVA",ex:"70"}],["vQ","Puissance réactive (Q)",{un:"kvar",ex:"40"}]],
     r:v=>{const b=geBad(v,"U","I","co","vP","vS");if(b)return b;const w=geK(v)/1000,S=v.vS!=null?v.vS:v.U!=null&&v.I!=null?w*v.U*v.I:null,x=geTri(v.vP,S,v.vQ,v.co);if(x&&!x.v)return x;
       const X=x?x.v:S!=null?{vS:S}:null;if(!X)return [];if(v.I==null&&v.U!=null)X.I=X.vS/w/v.U;if(v.U==null&&v.I!=null)X.U=X.vS/w/v.I;
       const L=Object.entries({vP:"kW",vS:"kVA",vQ:"kvar",U:"V",I:"A",co:""}).filter(([k])=>X[k]!=null&&v[k]==null).map(([k,u])=>[k==="co"?`cos φ = ${ccR(X.co,2)}`:`|${k==="I"?geA(X.I):ccR(X[k],1)} ${u}|`,"c"]);
       if(!x)L.push(["Remplis le cos φ, les kW ou les kvar pour avoir le reste.",""]);else if(v.U==null&&v.I==null)L.push(["Remplis la tension ou le courant pour avoir l’autre.",""]);L.v=X;return L},
     aide:geAU,fo:"Triphasé :\nkVA = 1,732 × U × I ÷ 1000\nkW = 1,732 × U × I × cos φ ÷ 1000\nA = kVA × 1000 ÷ (1,732 × U)\nU = kVA × 1000 ÷ (1,732 × I)\n\nMonophasé :\nkVA = U × I ÷ 1000\nkW = U × I × cos φ ÷ 1000\nA = kVA × 1000 ÷ U\nU = kVA × 1000 ÷ I\n\nDans les deux cas :\nkvar = √(kVA² − kW²)\ncos φ = kW ÷ kVA\nkVA = kW ÷ cos φ\n\nExemple en triphasé, 400 V, 100 A et cos φ 0,8 : 69,3 kVA, 55,4 kW et 41,6 kvar."},
-  {k:"i",do:"Puissance et courant",d:"kVA ou kW → A",n:"Courant (avec les kVA ou kW)",mo:"intensité ampère nominal disjoncteur in triphasé monophasé",f:gePF("0,8","kVA","kW"),eq:geEP,qm:gePQ,r:gePR,
-    aide:geAU+" En triphasé, c’est le courant dans chaque phase.",fo:"Triphasé : A = kVA × 1000 ÷ (1,732 × U). Monophasé : A = kVA × 1000 ÷ U. Et kVA = kW ÷ cos φ. Exemple : 200 × 1000 ÷ (1,732 × 400) = 288,7 A."+gePX},
-  {k:"cos",do:"Puissance et courant",d:"kW, U et I → cos φ",n:"cos φ (avec les kW mesurés)",mo:"facteur puissance phi cosinus réactif",f:gePF("","kW","kVA"),eq:geEP,qm:gePQ,r:gePR,
-    aide:geAU,fo:"cos φ = kW ÷ kVA, avec kVA = 1,732 × U × I ÷ 1000 (sans le 1,732 en monophasé)."+gePX},
-  /* kvar demandés par Gio 28/12 : deux valeurs au choix, comme la loi d'Ohm ; 0 kvar est possible (cos φ = 1) */
-  {k:"var",do:"Puissance et courant",d:"Deux valeurs → les deux autres",n:"Puissance réactive (kvar)",mo:"kvar kw kva cos phi cosinus facteur triangle des puissances condensateur",eq:geTR,f:[["vP","Puissance active",{un:"kW",ex:"160"}],["vS","Puissance apparente",{un:"kVA",ex:"200"}],["vQ","Puissance réactive",{un:"kvar"}],["co","cos φ",{n:2}]],
-    r:v=>{const b=geBad(v,"vP","vS","co");if(b)return b;const K=["vP","vS","vQ","co"].filter(k=>v[k]!=null),x=geTri(v.vP,v.vS,v.vQ,v.co);if(!x)return [];if(!x.v)return x;const {vP:P,vS:A,vQ:Q}=x.v;
-      const L=[["vQ",Q,"Puissance réactive","kvar"],["vP",P,"Puissance active","kW"],["vS",A,"Puissance apparente","kVA"],["co",P/A,"cos φ",""]].filter(x=>!K.includes(x[0]))
-        .map(([k,x,n,u],i)=>i?[k==="co"?`cos φ = ${ccR(x,2)}`:`${n} : ${ccR(x,1)} ${u}`,"c"]:[`|${ccR(x,1)} ${u}|`,"g"]);L.v=x.v;return L},
-    aide:"Remplis deux cases, n’importe lesquelles : les deux autres se calculent. Pareil en triphasé et en monophasé.",fo:"kVA² = kW² + kvar². cos φ = kW ÷ kVA. Exemple : 200 kVA et 160 kW donnent √(200² − 160²) = 120 kvar, avec un cos φ de 0,8."},
   {k:"ch",do:"Puissance et courant",d:"U et I → % de la puissance du groupe",n:"Charge du groupe (%)",mo:"taux surcharge pourcentage kva kw",eq:[["pc","S","U","I","co"]],qm:{pc:"",S:"Groupe (kVA)",U:"Tension",I:"Courant",co:"cos φ"},f:[geTY,geS,geCP,geL(geU,"U"),geL(geI,"I"),["co","cos φ de l’installation",{def:"0,8",n:2}],["pc","Charge du moteur diesel",{un:"%",ex:"75",n:0}]],
     r:geInv(v=>{if(geVide(v,"S","U","I"))return [];const b=geBad(v,"S","U","co","cp");if(b)return b;if(geVide(v,"co","cp"))return [["Remplis les deux cos φ.","w"]];
       const s=geK(v)*v.U*v.I/1000,a=s/v.S*100,m=s*v.co/(v.S*v.cp)*100,L=[[`Charge du moteur diesel : |${ccR(m,0)} %|`,"g"],[`Soit ${ccR(s*v.co,1)} kW sur ${ccR(v.S*v.cp,1)} kW`,""],[`Charge de l’alternateur : ${ccR(a,0)} % (${ccR(s,1)} kVA sur ${ccR(v.S,1)} kVA)`,""]];
