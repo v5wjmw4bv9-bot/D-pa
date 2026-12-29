@@ -100,6 +100,7 @@ const GEC=[
     r:v=>{const b=geBad(v,"U","I","co","vP","vS");if(b)return b;const w=geK(v)/1000,S=v.vS!=null?v.vS:v.U!=null&&v.I!=null?w*v.U*v.I:null,x=geTri(v.vP,S,v.vQ,v.co);if(x&&!x.v)return x;
       const X=x?x.v:S!=null?{vS:S}:null;if(!X)return [];if(v.I==null&&v.U!=null)X.I=X.vS/w/v.U;if(v.U==null&&v.I!=null)X.U=X.vS/w/v.I;
       const L=Object.entries({vP:"kW",vS:"kVA",vQ:"kvar",U:"V",I:"A",co:""}).filter(([k])=>X[k]!=null&&v[k]==null).map(([k,u])=>[k==="co"?`cos φ = ${ccR(X.co,2)}`:`|${k==="I"?geA(X.I):ccR(X[k],1)} ${u}|`,"c"]);
+      if(v.co==null&&X.co<.5)L.push(["cos φ très bas : vérifie tes mesures.","a"]);/* demandé par Gio 29/12 ; 0,5 = simple repère, pas une norme : possible avec des moteurs à vide ou des groupes couplés */
       L.v=X;return L},
     fo:V=>{const u=V.ty==="Monophasé"?"":"√3 × ",d=x=>u?`(${u}${x})`:x;return [`kVA = ${u}V × A ÷ 1000`,`A = kVA × 1000 ÷ ${d("V")}`,`V = kVA × 1000 ÷ ${d("A")}`,"kW = kVA × cos φ","kvar = √(kVA² − kW²)","cos φ = kW ÷ kVA"]}},
   {k:"ch",do:"Puissance et courant",d:"U et I → % de la puissance du groupe",n:"Charge du groupe (%)",mo:"taux surcharge pourcentage kva kw",eq:[["pc","S","U","I","co"]],qm:{pc:"",S:"Groupe (kVA)",U:"Tension",I:"Courant",co:"cos φ"},f:[geTY,geS,geCP,geL(geU,"U"),geL(geI,"I"),["co","cos φ de l’installation",{def:"0,8",n:2}],["pc","Charge du moteur diesel",{un:"%",ex:"75",n:0}]],
