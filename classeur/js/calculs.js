@@ -79,7 +79,7 @@ function ccLignes(c,V){const v=Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt&
   const L=c.r(v);return L.length?L:ccManque(c,V)}
 /* deux colonnes : sous les cases, seulement l'alerte ou quoi remplir. Les formules du réseau choisi se montrent avec leur bouton (Gio 29/12) */
 function ccDuo(c,V,T){$("#ccfo").innerHTML=c.fo(V).map(x=>`<span>${esc(x)}</span>`).join("");document.querySelectorAll("#calcb [data-ty]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.ty===V.ty));
-  const W=T.filter(x=>x[1]==="w");return W.length?W:ccLum(c,V).length?[["Remplis une des cases roses.",""]]:T.v?[]:[["Remplis encore une case.",""]]}
+  const W=T.filter(x=>x[1]==="w");return W.length?W:ccLum(c,V).length?[...T.filter(x=>x[1]==="a"),["Remplis une des cases roses.",""]]:T.some(x=>x[1]==="a")?T.filter(x=>x[1]==="a"):T.v?[]:[["Remplis encore une case.",""]]}
 function ccFo(b){const e=$("#ccfo");e.hidden=!e.hidden;b.setAttribute("aria-expanded",!e.hidden)}
 function ccTy(b){const e=document.querySelector('#calcb [data-c="ty"]');e.value=b.dataset.ty;ccIn(e)}
 function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,V,T):c.eq&&T.v?T.filter(x=>x[1]!=="g"&&x[1]!=="c"):T,/* case rose : pas de grand résultat ni de ligne qui répète une case (Gio 29/12) */
