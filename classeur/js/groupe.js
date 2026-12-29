@@ -108,13 +108,13 @@ function geQ(v){const N=GQN.slice(0,v.ng),dif=v.tg==="Différents",K=N.flatMap(i
 const GDD={"Direct":["6",2,1],"Étoile-triangle":["2,5",1.6,1],"Démarreur":["3",1.25,1],"Variateur":["1,5",1.25,2]};
 const GEC=[
   /* toutes les valeurs sur une feuille (Gio 29/12) : cos φ « doux », donc kW + kVA, ou kW + A, donnent le cos φ */
-  {k:"p",do:"Puissance et courant",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance (P = U × I)",mo:"kw kva kvar watt apparente active réactive triphasé monophasé tension volt",eq:[["vS","U","I"],...geTR],
+  {k:"p",do:"Puissance et courant",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance",mo:"kw kva kvar watt apparente active réactive triphasé monophasé tension volt",eq:[["vS","U","I"],...geTR],
     f:[geTY,geL(geU,"U"),geL(geI,"I"),["co","cos φ",{...geC[2],doux:1}],["vP","Puissance active (P)",{un:"kW",ex:"55"}],["vS","Puissance apparente (S)",{un:"kVA",ex:"70"}],["vQ","Puissance réactive (Q)",{un:"kvar",ex:"40"}]],
     r:v=>{const b=geBad(v,"U","I","co","vP","vS");if(b)return b;const w=geK(v)/1000,S=v.vS!=null?v.vS:v.U!=null&&v.I!=null?w*v.U*v.I:null,x=geTri(v.vP,S,v.vQ,v.co);if(x&&!x.v)return x;
       const X=x?x.v:S!=null?{vS:S}:null;if(!X)return [];if(v.I==null&&v.U!=null)X.I=X.vS/w/v.U;if(v.U==null&&v.I!=null)X.U=X.vS/w/v.I;
       const L=Object.entries({vP:"kW",vS:"kVA",vQ:"kvar",U:"V",I:"A",co:""}).filter(([k])=>X[k]!=null&&v[k]==null).map(([k,u])=>[k==="co"?`cos φ = ${ccR(X.co,2)}`:`|${k==="I"?geA(X.I):ccR(X[k],1)} ${u}|`,"c"]);
       if(!x)L.push(["Remplis le cos φ, les kW ou les kvar pour avoir le reste.",""]);else if(v.U==null&&v.I==null)L.push(["Remplis la tension ou le courant pour avoir l’autre.",""]);L.v=X;return L},
-    aide:geAU,fo:"Triphasé : kW = 1,732 × U × I × cos φ ÷ 1000. Monophasé : kW = U × I × cos φ ÷ 1000. Sans le cos φ, on obtient les kVA. Exemple triphasé : 1,732 × 400 × 100 × 0,8 ÷ 1000 = 55,4 kW. kvar = √(kVA² − kW²)."+gePX},
+    aide:geAU,fo:"Triphasé :\nkVA = 1,732 × U × I ÷ 1000\nkW = 1,732 × U × I × cos φ ÷ 1000\nA = kVA × 1000 ÷ (1,732 × U)\nU = kVA × 1000 ÷ (1,732 × I)\n\nMonophasé :\nkVA = U × I ÷ 1000\nkW = U × I × cos φ ÷ 1000\nA = kVA × 1000 ÷ U\nU = kVA × 1000 ÷ I\n\nDans les deux cas :\nkvar = √(kVA² − kW²)\ncos φ = kW ÷ kVA\nkVA = kW ÷ cos φ\n\nExemple en triphasé, 400 V, 100 A et cos φ 0,8 : 69,3 kVA, 55,4 kW et 41,6 kvar."},
   {k:"i",do:"Puissance et courant",d:"kVA ou kW → A",n:"Courant (avec les kVA ou kW)",mo:"intensité ampère nominal disjoncteur in triphasé monophasé",f:gePF("0,8","kVA","kW"),eq:geEP,qm:gePQ,r:gePR,
     aide:geAU+" En triphasé, c’est le courant dans chaque phase.",fo:"Triphasé : A = kVA × 1000 ÷ (1,732 × U). Monophasé : A = kVA × 1000 ÷ U. Et kVA = kW ÷ cos φ. Exemple : 200 × 1000 ÷ (1,732 × 400) = 288,7 A."+gePX},
   {k:"cos",do:"Puissance et courant",d:"kW, U et I → cos φ",n:"cos φ (avec les kW mesurés)",mo:"facteur puissance phi cosinus réactif",f:gePF("","kW","kVA"),eq:geEP,qm:gePQ,r:gePR,
