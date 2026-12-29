@@ -21,6 +21,7 @@ console.log("1. Recherche d'erreurs dans le code");
 const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]).filter(f => !f.includes("jspdf"));/* jsPDF : bibliothèque copiée telle quelle, pas notre code */
 ok(!/<(script|link)[^>]+(src|href)="(https?:)?\/\//.test(html), "la page s'ouvre sans dépendre d'un autre site");
 ok(["index.html", "classeur/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
+ok(/rel="apple-touch-icon" href="icone\.png/.test(html) && readFileSync(path.join(here, "..", "classeur", "icone.png")).readUInt32BE(16) === 180, "icône de l'écran d'accueil présente");
 ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
 const G = Object.fromEntries(("window document navigator indexedDB setTimeout clearTimeout setInterval clearInterval URL Blob File FileReader Image " +
