@@ -268,5 +268,7 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 
 /* ordinateur : page du PDF affichée à sa vraie taille (A4), sinon l'écriture est trop petite pour être nette */
 @media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:828px}}
+/* feuille d’isolement : même taille d’écriture partout (Gio 30/12) */
+.isoed .fl span,.isoed .mut,.isoed label,.isoed .fl>button{font-size:1rem}
 .scico{width:30px;height:30px;fill:none;stroke:#8b9cf0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #sccl{width:100%}
