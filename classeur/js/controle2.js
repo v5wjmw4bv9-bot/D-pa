@@ -30,7 +30,7 @@ function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd
     if(s.form==="isoprep"||s.form==="isoconcl")s.data={};
     if(s.form==="isomes")s.data={meg:D.meg||""};
     if(s.form==="sign")["date","sigT","sigC"].forEach(k=>delete D[k]);
-    if(s.form==="iso")s.rows.forEach(r=>{r.c1=r.circ;if(r._dg&&isoNb(r.val)==null)r.on="";["val","val10","ip","res","_rm","_dg"].forEach(k=>delete r[k])})});
+    if(s.form==="iso")s.rows.forEach(r=>{r.c1=r.circ;if(r._dg&&isoNb(r.val)==null)r.on="";["val","val10","ip","res","_rm","_dg","_ia","com"].forEach(k=>delete r[k])})});
   const T=newSection("form","Travaux réalisés après le "+isoOrdN(n-1),"isotrav");T.data={src:P.id,num:n,w:isoFaits(isoD(P,"isoconcl").td)};
   f.sections.splice(f.sections.findIndex(s=>s.form==="isoident")+1,0,T);
   E=f;edOpen();toast("Client et alternateur repris. Coche les travaux faits, puis refais les mesures.")}
