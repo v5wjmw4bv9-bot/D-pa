@@ -89,7 +89,7 @@ function sigOpen(i,k,r,t){SG={i,k,r,d:false};const cv=$("#sc"),c=cv.getContext("
 function sigClr(){if(!SG)return;const c=$("#sc").getContext("2d");c.fillStyle="#fff";c.fillRect(0,0,800,300);SG.d=false}
 function sigClose(ok){if(SG&&SG.pv&&ok){if(!$("#sgnom").value.trim()){toast("Indiquez votre nom.");return}if(!SG.d){toast("Signez dans le cadre blanc.");return}const D=E.sections[SG.i].data;D.cnom=$("#sgnom").value.trim();D.cpre=$("#sgpre").value.trim()}
   const back=SG&&SG.pv&&ok&&SG.d?SG.i:null;$("#sgn").style.display="none";
-  if(SG&&ok&&SG.d){const v=$("#sc").toDataURL("image/png");if(SG.r!=null)E.sections[SG.i].rows[SG.r][SG.k]=v;else E.sections[SG.i].data[SG.k]=v}SG=null;closeOv("sig");edHtml();if(back!=null)sigClient(back,true)}
+  if(SG&&ok&&SG.d){const v=$("#sc").toDataURL("image/png");if(SG.r!=null)E.sections[SG.i].rows[SG.r][SG.k]=v;else{const D=E.sections[SG.i].data;D[SG.k]=v;/* contrôle d'isolement : la première signature met la date du jour si elle est vide */if(E.iso===2&&!D.date){const t=new Date(),p2=n=>String(n).padStart(2,"0");D.date=t.getFullYear()+"-"+p2(t.getMonth()+1)+"-"+p2(t.getDate())}}}SG=null;closeOv("sig");edHtml();if(back!=null)sigClient(back,true)}
 const sigDel=(i,k,r)=>{if(r!=null)delete E.sections[i].rows[r][k];else delete E.sections[i].data[k];edHtml()};
 (()=>{const cv=$("#sc");let dr=false;
   const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};

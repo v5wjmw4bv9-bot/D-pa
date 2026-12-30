@@ -23,10 +23,11 @@ const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":
 const isoLim=(C,r)=>/pmg/i.test(r.circ||"")&&C.pm||C[isoGrp(r)];
 /* mesure saisie : « > 1000 » compte pour 1000, « < 1 » pour un peu moins de 1 */
 function isoNb(v){const t=String(v||"").replace(/\s/g,""),x=nb(t.replace(/^[^0-9]+/,""));return x==null?null:/^</.test(t)?x*.999:x}
-/* air (point de rosée) et bobinage (correction). À chaud, la température de l'air ne remplace jamais celle du bobinage */
+/* air (point de rosée) et bobinage (correction). À chaud, la température de l'air ne remplace jamais celle du bobinage.
+   cond, risque de condensation : bobinage mesuré = à moins de 3 °C du point de rosée ; sinon, d'après l'air seul (ou plus de 80 % d'humidité) */
 function isoEnv(f){const M=isoD(f,"isomes"),T=nb(M.tamb),H=nb(M.hum),tb=nb(M.tbob),chaud=/chaud/i.test(M.etat||""),hOk=H!=null&&H>0&&H<=100;let R=null;
   if(T!=null&&T>-60&&T<80&&hOk){const a=17.27*T/(237.7+T)+Math.log(H/100);R=237.7*a/(17.27-a)}
-  return {T,H,hOk,chaud,Tb:tb!=null?tb:chaud?null:T,R,cond:(R!=null&&T-R<3)||(hOk&&H>80)}}
+  return {T,H,hOk,chaud,Tb:tb!=null?tb:chaud?null:T,R,cond:R!=null&&tb!=null?tb-R<3:(R!=null&&T-R<3)||(hOk&&H>80)}}
 /* IEEE 43 : coefficient pour ramener à 40 °C. Sous 40 °C : ÷ 2 tous les 10 °C. Au-dessus : le plus sévère entre cette règle et la formule des isolants récents (thermodurcissables, classes F / H), pour ne pas embellir une mesure à chaud */
 const isoK40=t=>{const k=Math.pow(2,(t-40)/10);return t>40?Math.min(k,Math.exp(4230*(1/313-1/(t+273)))):k};
 /* R40 = R lue × coefficient, bobinages seulement (ni câbles, ni résistance de réchauffage) */
