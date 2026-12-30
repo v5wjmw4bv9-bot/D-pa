@@ -9,10 +9,10 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-title" content="Classeur">
 <title>Classeur</title>
-<link rel="apple-touch-icon" href="icone.png?v=20261231d">
-<link rel="icon" href="icone.png?v=20261231d">
+<link rel="apple-touch-icon" href="icone.png?v=20261231e">
+<link rel="icon" href="icone.png?v=20261231e">
 <meta name="claude:search" content="Classeur numérique de fiches techniques sur téléphone : dépannages, procédures, mises en service et formulaires d'intervention. On crée des fiches à rubriques avec étapes, photos annotées et signatures, on les range par catégorie et par dossier automatique, on les relie entre elles et on les exporte en PDF ou en ZIP. Interface sobre pensée pour iPhone, proche d'un carnet de terrain.">
-<link rel="stylesheet" href="css/style.css?v=20261231d">
+<link rel="stylesheet" href="css/style.css?v=20261231e">
 </head>
 <body class="ferme">
 <div id="porte"><p id="portet" class="att">Chargement…</p><button id="porteb" class="p" style="display:none"></button></div>
@@ -44,7 +44,7 @@
 <div id="isoproc" class="ov"><div class="box"><div id="isoprocbody"></div><div class="acts"><button class="p" onclick="closeOv('isoproc')">Fermer</button></div></div></div>
 
 <div id="ann" class="ov"><div class="box">
-  <h2>Annoter la photo</h2>
+  <h2 id="annt">Annoter la photo</h2>
   <div class="row" style="margin:6px 0;align-items:center"><button id="anon" onclick="annDrawOn(!(A&&A.draw))" style="flex:none;padding:8px 16px">Entourer</button></div>
   <div id="cvw"><canvas id="cv"></canvas></div>
   <div id="cm" class="row" style="margin-top:8px;display:none"><input id="ct" placeholder="Nom ou commentaire (facultatif)" onkeydown="if(event.key==='Enter')annOk()"><button class="p" onclick="annOk()">OK</button></div>
@@ -98,25 +98,25 @@
 <div id="calc" class="ov"><div class="box" id="calcb"></div></div>
 <div id="ccmenu" class="ov" onclick="if(event.target===this)closeOv('ccmenu')"><div class="box"><h2 id="ccmt"></h2><div class="acts"><button class="p" onclick="ccModif()">Modifier la procédure</button></div><div class="acts"><button onclick="ccAutre()">En choisir une autre</button></div><div class="acts"><button onclick="closeOv('ccmenu')">Annuler</button></div></div></div>
 
-<script src="js/jspdf.umd.min.js?v=20261231d"></script>
-<script src="js/outils.js?v=20261231d"></script>
-<script src="js/donnees.js?v=20261231d"></script>
-<script src="js/modeles.js?v=20261231d"></script>
-<script src="js/isolement.js?v=20261231d"></script>
-<script src="js/sondes.js?v=20261231d"></script>
-<script src="js/annexe-isolement.js?v=20261231d"></script>
-<script src="js/controle2.js?v=20261231d"></script>
-<script src="js/capteurs.js?v=20261231d"></script>
-<script src="js/groupe.js?v=20261231d"></script>
-<script src="js/calculs.js?v=20261231d"></script>
-<script src="js/accueil.js?v=20261231d"></script>
-<script src="js/experience.js?v=20261231d"></script>
-<script src="js/editeur.js?v=20261231d"></script>
-<script src="js/pdf.js?v=20261231d"></script>
-<script src="js/photos.js?v=20261231d"></script>
-<script src="js/scan.js?v=20261231d"></script>
-<script src="js/orthographe.js?v=20261231d"></script>
-<script src="js/code.js?v=20261231d"></script>
-<script src="js/demarrage.js?v=20261231d"></script>
+<script src="js/jspdf.umd.min.js?v=20261231e"></script>
+<script src="js/outils.js?v=20261231e"></script>
+<script src="js/donnees.js?v=20261231e"></script>
+<script src="js/modeles.js?v=20261231e"></script>
+<script src="js/isolement.js?v=20261231e"></script>
+<script src="js/sondes.js?v=20261231e"></script>
+<script src="js/annexe-isolement.js?v=20261231e"></script>
+<script src="js/controle2.js?v=20261231e"></script>
+<script src="js/capteurs.js?v=20261231e"></script>
+<script src="js/groupe.js?v=20261231e"></script>
+<script src="js/calculs.js?v=20261231e"></script>
+<script src="js/accueil.js?v=20261231e"></script>
+<script src="js/experience.js?v=20261231e"></script>
+<script src="js/editeur.js?v=20261231e"></script>
+<script src="js/pdf.js?v=20261231e"></script>
+<script src="js/photos.js?v=20261231e"></script>
+<script src="js/scan.js?v=20261231e"></script>
+<script src="js/orthographe.js?v=20261231e"></script>
+<script src="js/code.js?v=20261231e"></script>
+<script src="js/demarrage.js?v=20261231e"></script>
 </body>
 </html>
