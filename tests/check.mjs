@@ -773,6 +773,12 @@ const pv = await pg.evaluate(() => { const f = modelOf("presence"), st = f.secti
   fs.data.sigF = "data:x"; r.push(signedOf(f)); H.faut = "Automate Exemple"; r.push(signedOf(f)); st.rows.push({ nom: "Exemple B", soc: "Société Exemple", fonc: "Technicien" }); r.push(signedOf(f));
   st.rows = [{}, {}]; r.push(signedOf(f)); return r.join("|") });
 ok(pv === "false|false|true|false|false", "badge vert de la feuille de présence (" + pv + ")");
+const coche = await pg.evaluate(async () => { const px = "data:image/png;base64,iVBORw0KGgo=", av = S.fiches, r = [], mk = (t, o) => { const f = modelOf(t); Object.assign(f, o || {}); (f.sections.find(s => s.data && ["ident", "isoident"].includes(s.form)) || {}).data.client = "Client Coche"; return f };
+  const vu = L => { S.fiches = L; S.q = ""; openClient(ALLC); const e = document.querySelector('#list [data-cl="client coche"] .okd svg'), w = e ? e.getBoundingClientRect().width : 0; r.push(w > 8 && w < 30 ? 1 : w ? "taille" : 0) };
+  const a = mk("essai"), b = mk("essai"), sg = f => Object.assign(f.sections.find(s => s.form === "sign").data, { sigT: px, sigC: px });
+  vu([a, b]); sg(a); vu([a, b]); sg(b); vu([a, b]); vu([a, Object.assign(mk("essai"), { afinir: 1 })]); sg(b); b.afinir = 1; vu([a, b]);
+  S.fiches = av; openAuto(null); return r.join("") });
+ok(coche === "00100", "coche verte du dossier client : seulement si tout est signé et rien « À finir » (" + coche + ")");
 
 // Nom du PDF comme Gio range ses fichiers : repère du GE + titre en minuscules, « feuille de présence », caractères interdits retirés
 const nm = await pg.evaluate(() => { const r = [], e = modelOf("essai"); e.sections.find(s => s.form === "ident").data = { repere: "GE-2" }; r.push(pdfName(e));
