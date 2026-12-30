@@ -28,7 +28,7 @@ function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd
   f.sections.forEach(s=>{s.id=uid();for(const x of secFiles(s))delete x.src;const D=s.data||{};
     if(s.form==="isoident")delete D.hm;
     if(s.form==="isoprep"||s.form==="isoconcl")s.data={};
-    if(s.form==="isomes")s.data={meg:D.meg||""};
+    if(s.form==="isomes")s.data={meg:D.meg||"",...(D.neu!=null?{neu:D.neu}:{})};
     if(s.form==="sign")["date","sigT","sigC"].forEach(k=>delete D[k]);
     if(s.form==="iso")s.rows.forEach(r=>{r.c1=r.circ;if(r._dg&&isoNb(r.val)==null)r.on="";["val","val10","ip","res","_rm","_dg","_ia","com"].forEach(k=>delete r[k])})});
   const T=newSection("form","Travaux réalisés après le "+isoOrdN(n-1),"isotrav");T.data={src:P.id,num:n,w:isoFaits(isoD(P,"isoconcl").td)};
