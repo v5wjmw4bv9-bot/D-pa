@@ -237,13 +237,14 @@ function toSimple(){if(!toSimpleOk(E))return;const st=newSection("etapes","Étap
 /* choix de la qualité à chaque ajout de photo (Gio 22/12 : détails d'un schéma ou d'un écran illisibles) */
 function galGo(i,j){PICK={i,j};openOv("qual")}
 function edHtml(){
+  $("#edbody").classList.toggle("isoed",E.iso===2);
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];
-  $("#edbody").innerHTML=`${selHtml("dossier","Dossier (facultatif)")}${E.noEquip?"":selHtml("nature","Nature")}
+  $("#edbody").innerHTML=`${E.iso===2&&!E.dossier?"":selHtml("dossier","Dossier (facultatif)")/* feuille d'isolement : inutile pour Gio (30/12), gardé si elle est déjà dans un dossier */}${E.noEquip?"":selHtml("nature","Nature")}
   <label>Titre *</label><input data-k="titre" value="${E.titre===NOTI?"":esc(E.titre)}" oninput="ein(this)" placeholder="${E.categorie==="Procédures"?"Ex : Capteur, remplacer une entrée automate":"Titre de la fiche"}" spellcheck="true" autocorrect="on" lang="fr">${afHtml()}
   ${E.noEquip?"":eqsHtml()}
   <label>Catégorie</label><input data-k="categorie" list="cats" value="${esc(E.categorie)}" oninput="ein(this)" placeholder="Ex : Dépannage"><datalist id="cats">${cats.map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
-  ${E.sections.map((s,i)=>`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
+  ${E.sections.map((s,i)=>E.iso===2&&s.form==="isoprep"?""/* pense-bête retiré par Gio (30/12) : caché dans les feuilles déjà faites */:`<div class="edsec"><div class="row"><input class="grow" ${fld(i,"titre")} value="${esc(s.titre)}" placeholder="Titre de la rubrique"><button onclick="mvSec(${i},-1)">↑</button><button onclick="mvSec(${i},1)">↓</button><button class="d" onclick="delSec(${i})">×</button></div><div class="mut" style="margin:4px 0">${esc(TYPES[s.type])}</div>${secEditor(s,i)}</div>`).join("")}
   <div class="acts"><button onclick="openOv('addsec')">+ Ajouter une rubrique</button></div>`;
   hydrate($("#edbody"));alertAll();
 }

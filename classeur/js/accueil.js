@@ -369,7 +369,7 @@ function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$(
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
 function secView(s){
   if(s.form==="isotrav"){const W=(s.data.w||[]).filter(a=>a.on&&String(a.t||"").trim());return W.length?`<div class="sec"><h3>${esc(s.titre)}</h3><ol class="steps">${W.map(a=>`<li>${esc(a.t)}</li>`).join("")}</ol></div>`:""}
-  if(!has(s))return "";
+  if(!has(s)||(s.form==="isoprep"&&cur()&&cur().iso===2))return "";
   const phv=L=>L&&L.length?`<div class="ph">${L.map(x=>`${x.cap?`<div>${esc(x.cap)}</div>`:""}<img data-f="${esc(x.rid)}" alt="" onclick="zoom(this.src)">`).join("")}</div>`:"";
   let h=`<div class="sec"><h3>${esc(s.titre)}</h3>`;
   h+=fdata(s).map(([l,v])=>`<div class="kv"><span>${esc(l)}</span><b>${esc(v)}</b></div>`).join("");
