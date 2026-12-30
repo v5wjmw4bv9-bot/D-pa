@@ -20,7 +20,11 @@ const isoCt=f=>f&&f.iso===2?ISOK[isoD(f,"isoident").constr]||null:null;
 const isoNew=f=>!!f&&f.iso===2&&isoD(f,"isoident").constr!==undefined;
 /* constructeur reconnu dans « Marque / Type » */
 const ISOREC=[["ls",/leroy|nidec|\bLSA|\bTAL/i],["stam",/stamford|newage|\b(UC|HC)[IDM]?\s?\d|\bUC[IDM]\b|\bHC[IKM]\b/i],["mecc",/mecc|\bEC[OP]\s?\d/i],["mar",/marelli|\bM[JX]B/i],["std",/kohler|rehlko|sdmo/i]];
-const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":/c[âa]ble/i.test(c)?"cab":/réchauff/i.test(c)?"rch":/rotor|excit|pmg|polaire|induit|inducteur/i.test(c)?"ro":""};
+/* bobinages auxiliaires d'excitation (AREP, Leroy-Somer), bornes X1-X2 et Z1-Z2 (demande de Gio 30/12) */
+const ISOAUX=/auxiliaire.*\b[XZ]1/i;
+/* tension d'essai conseillée. Leroy-Somer : PMG 100 V, auxiliaires 250 V, le reste 500 V (table des notices, identique dans 13 notices). PMG à 500 V seulement si la notice le dit (Stamford HC, table 19 ; Mecc Alte, tous les bobinages) ; sinon 100 V : une tension trop haute peut l'abîmer */
+const isoUt=(f,r)=>{const c=r.circ||"",C=isoCt(f);return /^\s*stator principal/i.test(c)?isoUtOf(isoD(f,"isoident").pt)||500:ISOAUX.test(c)?250:/pmg/i.test(c)?(C===ISOK.stam||C===ISOK.mecc?500:100):500};
+const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":/c[âa]ble/i.test(c)?"cab":/réchauff/i.test(c)?"rch":ISOAUX.test(c)||/rotor|excit|pmg|polaire|induit|inducteur/i.test(c)?"ro":""};
 /* seuils d'une ligne ; pm = PMG quand la notice lui donne ses propres valeurs */
 const isoLim=(C,r)=>/pmg/i.test(r.circ||"")&&C.pm||C[isoGrp(r)];
 /* mesure saisie : « > 1000 » compte pour 1000, « < 1 » pour un peu moins de 1 */
@@ -50,16 +54,50 @@ const isoRchR=f=>f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(
 const isoRch=f=>isoD(f,"isoident").rch==="1"||isoRchR(f).some(rowOn);
 function isoRchSet(el){isoD(E,"isoident").rch=el.checked?"1":"";isoRchR(E).forEach(r=>{r.on=el.checked?"1":""});const y=el.getBoundingClientRect().top;edHtml();if(isoNew(E))isoAuto({});
   const e=document.getElementById("isorch"),b=e&&e.closest(".box");if(b)b.scrollTop+=e.getBoundingClientRect().top-y}
+/* Résultat choisi à la main (Gio 30/12) : plus sévère que le calcul, oui (« si je trouve des choses bizarres ») ; meilleur, jamais, ni dans le tableau ni dans la conclusion.
+   Une fiche déjà faite n'est corrigée que si on la modifie */
+const ISORG={"Conforme":0,"À surveiller":1,"Non conforme":2},isoRg=v=>ISORG[v]??-1;
+const isoMieux=(v,c)=>isoRg(v)>=0&&isoRg(v)<isoRg(c);
+const isoBloc=c=>toast(c==="Non conforme"?"Sous la limite, la machine ne doit pas démarrer : ça reste « Non conforme ».":"Le résultat ne peut pas être meilleur que le calcul : « "+c+" ».");
+/* pire résultat des lignes affichées, calcul compris */
+const isoPireR=f=>f.sections.filter(s=>s.form==="iso").flatMap(s=>s.rows).filter(r=>rowOn(r)&&isoNb(r.val)!=null).flatMap(r=>[r.res,isoSt(f,r)]).reduce((a,b)=>isoRg(b)>isoRg(a)?b:a,"");
+/* choisi à la main et plus sévère que le calcul */
+const isoPlus=(f,r)=>!!r._rm&&isoNb(r.val)!=null&&isoSt(f,r)!==""&&isoRg(r.res)>isoRg(isoSt(f,r));
+/* case « Pourquoi ce résultat ? » sous la mesure ; gardée si le calcul devient aussi sévère ensuite */
+const isoComOn=(f,r)=>isoPlus(f,r)||(!!r._rm&&isoRg(r.res)>0&&!!String(r.com||"").trim());
+const isoComH=(i,n,r)=>`<div class="fl w" id="com-${i}-${n}"${isoComOn(E,r)?"":' style="display:none"'}><span>Pourquoi ce résultat ? (écrit dans Observations)</span><textarea data-s="${i}" data-r="${n}" data-k="com" oninput="ein(this)" placeholder="Ex : trace de brûlure sur une borne" style="min-height:80px" spellcheck="true" autocorrect="on" lang="fr">${esc(r.com||"")}</textarea></div>`;
+/* choix interdits grisés dans les menus, case du commentaire montrée ou cachée */
+function isoOpt(){if(!isoNew(E))return;const g=(e,c)=>{if(e)[...e.options].forEach(o=>{o.disabled=isoMieux(o.value,c)})};
+  E.sections.forEach((s,i)=>{const q=x=>document.querySelector(`#edbody select[data-s="${i}"]${x}`);if(s.form==="isoconcl")g(q('[data-k="verdict"]'),isoPireR(E));
+    if(s.form==="iso")s.rows.forEach((r,n)=>{g(q(`[data-r="${n}"][data-k="res"]`),isoSt(E,r));const c=document.getElementById(`com-${i}-${n}`);if(c)c.style.display=isoComOn(E,r)?"":"none";
+      if(ISOAUX.test(r.circ||"")){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display=isoCt(E)===ISOK.ls||rowOn(r)?"":"none"}})})}
+/* feuille commencée avant l'ajout des bobinages auxiliaires : bouton dans l'aide au diagnostic */
+const isoAuxNo=f=>isoCt(f)===ISOK.ls&&!f.sections.some(s=>s.form==="iso"&&s.rows.some(r=>ISOAUX.test(r.circ||"")));
+function isoAuxAdd(){const s=E.sections.find(x=>x.form==="iso");if(!s||!isoAuxNo(E))return;const k=s.rows.findIndex(r=>/pmg|réchauff|c[âa]ble/i.test(r.circ||""));
+  s.rows.splice(k<0?s.rows.length:k,0,...ISOROWS2.filter(q=>ISOAUX.test(q[0])).map(q=>({circ:q[0],ut:"250",val:"",seuil:"",res:"",on:"1"})));edHtml();isoAuto({});toast("Bobinages auxiliaires X1-X2 et Z1-Z2 ajoutés au tableau.")}
+/* nom de la mesure écrit au client : « Stator principal : Phase U » */
+const isoNomC=r=>String(r.circ||"Mesure").replace(/\s*\/\s*(masse.*|\(.*)$/i,"").trim();
+/* commentaires recopiés dans Observations, une ligne par mesure : D.coms = dernières lignes écrites. Une ligne que Gio a retouchée dans Observations reste telle quelle tant que le commentaire ne change pas */
+function isoComs(i){const D=E.sections[i].data,V=D.coms||[],N=[];let L=String(D.obs||"").split("\n");
+  E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{const t=String(r.com||"").replace(/\s+/g," ").trim();if(!t||!rowOn(r)||!isoComOn(E,r))return;
+    const b=isoNomC(r);let p=b,n=1;while(N.some(a=>a.p===p))p=b+" ("+(++n)+")";N.push({p,t:p+" – "+r.res+" : "+t})})});
+  if(JSON.stringify(N)===JSON.stringify(V))return;
+  V.forEach(o=>{if(!N.some(a=>a.p===o.p))L=L.filter(x=>x!==o.t)});
+  N.forEach(a=>{const o=V.find(x=>x.p===a.p);if(o&&o.t===a.t)return;let k=o?L.indexOf(o.t):-1;if(k<0)k=L.findIndex(x=>x.startsWith(a.p+" – "));if(k>=0)L[k]=a.t;else{if(L.length===1&&!L[0].trim())L=[];L.push(a.t)}});
+  D.coms=N;D.obs=L.join("\n");const e=document.querySelector(`#edbody textarea[data-s="${i}"][data-k="obs"]`);if(e&&e.value!==D.obs)e.value=D.obs}
 /* recalcule toute la feuille ouverte et met l'écran à jour sans perdre le champ en cours de saisie */
 function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{const g=isoGrp(r),put=(k,v)=>{if(r[k]===v)return;r[k]=v;const e=document.querySelector(`#edbody [data-s="${si}"][data-r="${ri}"][data-k="${k}"]`);if(e&&e!==document.activeElement)e.value=v};
     if((g==="st"||g==="ro")&&!r._sm)put("seuil",C[g]?isoLimT(isoLim(C,r)):"");
     if(g==="rch"&&!r._sm)put("seuil",C.mrch?"≥ "+C.mrch+" MΩ":"> 1 MΩ");
-    if(/pmg/i.test(r.circ||"")&&!r._um)put("ut",C===ISOK.ls?"100":"500");
-    if(isoNb(r.val)&&isoNb(r.val10)!=null)put("ip",fr(isoIp(r)));
-    if(!r._rm)put("res",isoSt(E,r));
+    const aux=ISOAUX.test(r.circ||""),vide=isoNb(r.val)==null;/* tension jamais changée après une mesure : elle a été faite à la tension affichée */
+    if((aux||/pmg/i.test(r.circ||""))&&!r._um&&vide)put("ut",String(isoUt(E,r)));
+    if(aux&&vide){const on=C===ISOK.ls&&!r._off?"1":"";if((r.on||"")!==on){r.on=on;const c=document.getElementById(`iso-on-${si}-${ri}`);if(c){c.checked=!!on;c.closest(".pal").querySelector(".g").style.display=on?"":"none"}}}
+    if(isoNb(r.val)&&isoNb(r.val10)!=null){put("ip",fr(isoIp(r)));r._ia=1}else if(r._ia){put("ip","");delete r._ia}/* IP calculé : effacé si une des deux mesures est effacée */
+    const st=isoSt(E,r),bl=r._rm&&isoMieux(r.res,st);if(bl){delete r._rm;isoBloc(st)}
+    if(!r._rm)put("res",st);if(bl){const e=document.querySelector(`#edbody [data-s="${si}"][data-r="${ri}"][data-k="res"]`);if(e)e.value=st}
     const m=document.getElementById(`r40-${si}-${ri}`);if(m)m.textContent=isoR40T(E,r)})});
-  const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH();ptShow()}
+  const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH();ptShow();isoOpt()}
 const isoR40T=(f,r)=>{if(isoNew(f)&&!isoCt(f)&&isoNb(r.val)!=null)return "⚠ Choisis le constructeur dans « Alternateur » : sans lui, pas de seuil ni de résultat.";const x=isoR40(f,r);return x==null?"":"Valeur à 40 °C : "+isoF(x)+" MΩ"};
 /* Saisie dont la conclusion n'est pas encore recalculée. L'iPhone peut laisser le champ ouvert quand on touche « Enregistrer » : le calcul est alors fait à ce moment-là (isoFlush) */
 let ISOP=null;
@@ -72,7 +110,7 @@ function isoRefMaj(c){const e=document.querySelector('#edbody [data-k="type"]');
 function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt")isoUtAll();isoAuto(d)}
 /* après une saisie : un résultat ou un seuil choisi à la main est gardé ; une nouvelle mesure relance le calcul */
 function isoMaj(d){if(!isoNew(E))return;ISOP={k:d.k};const s=E.sections[d.s],r=d.r!=null&&s&&s.form==="iso"?s.rows[d.r]:null;
-  if(r){if(d.k==="res"){if(r.res)r._rm=1;else delete r._rm}if(d.k==="seuil"){if(String(r.seuil||"").trim())r._sm=1;else delete r._sm}if(d.k==="val"||d.k==="val10")delete r._rm}
+  if(r){if(d.k==="res"){if(r.res)r._rm=1;else delete r._rm}if(d.k==="seuil"){if(String(r.seuil||"").trim())r._sm=1;else delete r._sm}if(d.k==="val"||d.k==="val10")delete r._rm;if(d.k==="ip")delete r._ia}
   if(d.k==="constr"){s.data._ca=0;isoRefMaj(s.data.constr)}if(d.k==="verdict")s.data._vm=s.data.verdict?1:0;
   isoAll()}
 /* À la sortie d'un champ (jamais pendant la frappe) : constructeur reconnu, contrôles en plus si le stator est en défaut, conclusion et texte écrits seuls */
@@ -87,8 +125,9 @@ function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
     const c=document.getElementById(`iso-on-${si}-${ri}`);if(c){c.checked=on;c.closest(".pal").querySelector(".g").style.display=on?"":"none"}})});
   if(n)toast("Stator en défaut : "+n+" contrôles ajoutés.");
   G=isoDiag(E);const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i>=0){const D=E.sections[i].data;
+    const pr=isoPireR(E);if(D._vm&&isoMieux(D.verdict,pr)){D._vm=0;isoBloc(pr)}
     if(!D._vm&&(D.verdict||"")!==G.v){D.verdict=G.v;const s=document.querySelector(`#edbody [data-s="${i}"][data-k="verdict"]`);if(s)s.value=G.v}
-    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoTdMaj(i,G);if(isoPrec(E))isoTdMaj(i,G,"pc")}
+    if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoComs(i);isoTdMaj(i,G);if(isoPrec(E))isoTdMaj(i,G,"pc")}
   isoAll()}
 const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchange="ein(this)">${O.map(([a,l])=>`<option value="${esc(a)}"${a===(v||"")?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
@@ -109,7 +148,7 @@ function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!i
   if(["U","V","W"].every(q=>get(isoPh(q)))&&K.length)T.push(K.length===3?"Les trois phases sont basses : humidité ou saleté probable.":K.length===2?"Défaut sur les phases "+K.join(" et ")+" : vers la masse ou entre elles.":"Défaut localisé sur la phase "+K[0]+".");
   if(E2.length)T.push("Isolement faible entre "+E2.map(q=>q.join(" et ")).join(", puis entre ")+".");
   return T.length?T.join(" ")+" ":""}
-const isoNom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").trim().toLowerCase();
+const isoNom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").trim().toLowerCase().replace(/\b(pmg|x1|x2|z1|z2)\b/g,x=>x.toUpperCase());
 /* nom court, dans les alertes à l'écran */
 const isoNom0=c=>String(c||"").replace(/^\s*stator principal\s*:\s*/i,"").replace(/\s*\/?\s*\(.*/,"");
 const isoOk=r=>!r||r==="Conforme";
@@ -127,6 +166,8 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   else{c="ok";v="Conforme";t="CONFORME — Isolement correct, aucun séchage nécessaire."}
   /* bobinage seulement « à surveiller », mais câbles ou réchauffage non conformes : la fiche est non conforme */
   if(p===1&&pire(A)===2){c="nc";v="Non conforme";t="NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"À réparer : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". Bobinages à surveiller : humidité probable. Sécher, puis refaire les mesures."}
+  /* bobinages : seulement des résultats durcis à la main. Le classeur ne connaît pas la raison : ni humidité supposée, ni séchage, elle est dans le commentaire */
+  const main=p>0&&!pire(A)&&B.filter(r=>!isoOk(r.res)).every(r=>isoPlus(f,r)),mt=main?v.toUpperCase()+" — "+(p===2?"Ne pas remettre en service. ":"")+"Décision du technicien après vérification : "+B.filter(r=>!isoOk(r.res)).map(isoNomC).join(" ; ")+".":"";if(main)t=mt;
   const uni=x=>x.replace("humidité ou saleté probable. Humidité probable","humidité ou saleté probable");t=uni(t);/* pas deux fois la même chose */
   if(isoUtOf(isoD(f,"isoident").pt)>500)N.push("Alternateur de 1 000 V ou plus : ces valeurs sont prévues pour la basse tension, suis la notice du constructeur.");
   if(C===ISOK.stam&&/\bP\s?80/i.test(isoD(f,"isoident").type||""))N.push("Stamford P80 : ces valeurs ne conviennent pas. Sa notice demande de mesurer le rotor sous 1 000 V DC : 200 MΩ sur une machine neuve, 100 MΩ sur une machine déjà en service.");
@@ -139,18 +180,19 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   if(tM)N.push(V.chaud?"À chaud, saisis la température du bobinage : sans elle, le calcul à 40 °C n’est pas fait.":"Saisis la température : sans elle, le calcul à 40 °C n’est pas fait.");
   /* appareil au maximum aux deux mesures : l'IP calculé (1) ne veut rien dire */
   if(B.some(r=>isoNb(r.val)>=1000&&isoNb(r.val)===isoNb(r.val10)&&isoIpOk(f,r)))N.push("Même valeur à 1 min et à 10 min : si ton appareil était au maximum, laisse la mesure à 10 min et l’IP vides.");
-  const mm=fait.filter(r=>r._rm&&r.res!==isoSt(f,r));if(mm.length)N.push("Résultat choisi à la main, différent du calcul : "+mm.map(r=>r.circ).join(" ; ")+".");
+  const mm=fait.filter(r=>r._rm&&r.res!==isoSt(f,r)),sc=mm.filter(r=>isoPlus(f,r)&&!String(r.com||"").trim());if(mm.length)N.push("Résultat choisi à la main, différent du calcul : "+mm.map(r=>r.circ).join(" ; ")+"."+(sc.length?" Écris pourquoi sous la mesure : "+sc.map(r=>isoNom0(r.circ)).join(", ")+".":""));
   const rg={"Conforme":0,"À surveiller":1,"Non conforme":2}[isoD(f,"isoconcl").verdict],pt=Math.max(p,pire(A));if(rg!=null&&rg<pt)N.push("La conclusion choisie en bas (« "+isoD(f,"isoconcl").verdict+" ») est meilleure que les résultats du tableau.");
   const mot=L=>["conforme","à surveiller","non conforme"][pire(L)],E1=[];if(V.T!=null)E1.push("air "+fr(V.T)+" °C");if(V.Tb!=null&&V.Tb!==V.T)E1.push("bobinage "+fr(V.Tb)+" °C");if(V.hOk)E1.push("humidité "+fr(V.H)+" %");
   const et=isoD(f,"isomes").etat,G=[];if(st.length)G.push("stator principal "+mot(st));if(ro.length)G.push("rotor / excitation "+mot(ro));if(A.length)G.push("câbles / auxiliaires "+mot(A));
   /* dans Observations : le constat seul, les actions sont dans la liste « À faire » */
-  const ct=c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":c==="nc"&&p===1?"NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"Bobinages à surveiller, humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
+  const ct=main?mt:c==="nc"&&p===2?"NON CONFORME — Interdiction de démarrer. "+isoLoc(fait).trim():c==="as"&&p===1?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable.":c==="nc"&&p===1?"NON CONFORME — Ne pas remettre en service. "+isoLoc(fait)+"Bobinages à surveiller, humidité probable.":v==="Conforme"&&V.cond?"CONFORME, mais air humide.":t;
   const txt=(isoNum(f)>1?isoOrdN(isoNum(f)):"Contrôle")+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+uni(ct.trim()):"")+(V.cond?" Risque de condensation sur les bobinages.":"");
-  return {C,V,N,c,v,t,txt,fait,p,seuil,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)),R}}
+  return {C,V,N,c,v,t,txt,fait,p,seuil,main,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)&&!isoPlus(f,r)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
   const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
   return `<b>Aide au diagnostic</b><p class="mut" style="margin:4px 0">À l’écran seulement, absent du PDF. ${V.R!=null?`Risque de condensation si le bobinage descend à <b>${fr(Math.round(V.R*10)/10)} °C</b>.`:"Saisis la température et l’humidité pour connaître le risque de condensation."}</p>
   <div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${esc(G.t)}</div>${G.N.map(n=>`<p style="margin:6px 0">⚠ ${esc(n)}</p>`).join("")}`
+  +(isoAuxNo(E)?`<div class="acts"><button onclick="isoAuxAdd()">Ajouter les bobinages auxiliaires X1-X2 et Z1-Z2 (AREP)</button></div>`:"")
   +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">Défaut au stator : ajouter les mesures phase par phase, entre phases et sur les câbles</button></div>`:"")
   +(G.def?`<p class="mut">Phases une par une et entre phases : ouvre d’abord le point neutre.</p>`:"")
   +(G.v?(det?`<p style="margin:6px 0">⚠ Tu as modifié le texte automatique dans Observations : il ne se met plus à jour tout seul.</p><div class="acts"><button class="p" onclick="isoObs()">Mettre le diagnostic dans Observations</button></div>`:`<p class="mut">La conclusion et le texte dans Observations s’écrivent tout seuls.</p>`):"")}
@@ -166,6 +208,7 @@ function isoObs(){const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i<0){t
 function isoTodo(G){if(!G.v)return [];const L=[],add=(k,t)=>L.push({k,t}),f=E,R=G.fait,C=G.C,bad=R.filter(r=>!isoOk(r.res)),bob=bad.filter(r=>C[isoGrp(r)]),st=bob.filter(r=>isoGrp(r)==="st"),ro=bob.filter(r=>isoGrp(r)==="ro"),cab=R.find(r=>isoGrp(r)==="cab"),rch=bad.some(r=>isoGrp(r)==="rch"),
     quoi=(st.length?["stator principal"]:[]).concat(ro.map(isoNom)).join(", "),
     but=G.seuil+(bob.some(r=>{const ip=isoIp(r);return ip!=null&&ip<2&&isoIpOk(f,r)})?", IP de 2 ou plus":""),bas=bob.some(r=>(isoR40(f,r)??isoNb(r.val))<=1),cabKo=!!cab&&!isoOk(cab.res),tourne=G.p===1&&!bas&&!cabKo,{K,P2}=isoBas(R),ou=K.length&&K.length<3?(K.length>1?"les phases ":"la phase ")+K.join(" et "):P2.length?"l'isolement entre "+P2.map(q=>q.join(" et ")).join(", puis entre "):"";
+  if(G.main){const quoi=bob.map(isoNomC).join(" ; ");if(G.p===2)add("stop","Ne pas démarrer le groupe : le garder consigné.");add("insp","Contrôler les bornes, branchements et bobinages : "+quoi+".");add("ref","Refaire la mesure après vérification.");if(G.V.cond)add("cond",isoRch(f)?"Vérifier la résistance de réchauffage et la mettre en service.":"Garder le groupe au sec : air trop humide pendant le contrôle.");return L}
   if(G.p===2||bas||cabKo)add("stop","Ne pas démarrer le groupe : le garder consigné.");
   if(cabKo)add("cab","Réparer ou remplacer les câbles de puissance en défaut, puis refaire la mesure.");
   else if(G.p===2&&st.length&&!cab)add("cabm","Contrôler les câbles de puissance à part, débranchés de l'alternateur.");
