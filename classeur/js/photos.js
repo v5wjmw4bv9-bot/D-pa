@@ -12,9 +12,16 @@ const phDirs=k=>(S.listes.photos||{})[k]||[];
 const lightJpg=blob=>imgJpg(blob,PHPX,PHQ);
 async function phSave(){S.listes.photos=phFix(S.listes.photos);await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}
 
-/* Carte « 📷 Photos » en haut du dossier client */
-function phCard(k){const L=phDirs(k);
+/* Carte « Photos » en haut du dossier client : seulement si le client a déjà un dossier photos (Gio 30/12). Il se crée tout seul avec « Photo » dans le « + » (phNew) */
+function phCard(k){const L=phDirs(k);if(!L.length)return "";
   return `<div class="fgrid">${ftile("Photos",plural(L.length,"élément"),"phOpen(null)")}</div>`}
+/* « Photo » dans le « + » du dossier client : les photos vont dans le dossier photos ouvert, sinon dans celui du jour, créé à la première photo (rien n'est créé si on annule) */
+const PHICO=`<svg viewBox="0 0 24 24" aria-hidden="true" class="scico"><path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 1 0 0-7z"/></svg>`;
+let PHC=null;/* client qui attend ses photos (vide = dossier photos ouvert) */
+function phNew(){PHC=S.ph&&S.ph.k===S.client&&S.ph.a!=null?null:S.client;closeOv("tpl");$("#phfile").click()}
+/* dossiers par nom ; ceux créés tout seuls à la fin, le plus récent d'abord */
+const phJour=n=>{const m=/^(\d\d)-(\d\d)-(\d{4})$/.exec(n);return m?m[3]+m[2]+m[1]:""};
+const phTri=(a,b)=>{const x=phJour(a.n),y=phJour(b.n);return x&&y?y.localeCompare(x):x?1:y?-1:a.n.localeCompare(b.n,"fr")};
 const phOpen=a=>{S.ph={k:S.client,a};renderHome();window.scrollTo(0,0)};
 function phView(nom){
   const k=S.ph.k,L=phDirs(k);if(S.ph.a!=null&&!L[S.ph.a])S.ph.a=null;
@@ -25,7 +32,7 @@ function phView(nom){
   const i=S.ph.a,d=L[i];
   return `<div class="dh"><button onclick="phOpen(null)">‹ Photos</button><h2>${esc(d.n)}</h2></div>
     <div class="row" style="margin-bottom:8px"><input id="phren" value="${esc(d.n)}" onkeydown="if(event.key==='Enter')phRen()"><button onclick="phRen()">Renommer</button><button class="d" onclick="phDel(this)">Supprimer</button></div>
-    <div class="acts" style="margin:0 0 4px"><button class="p" onclick="$('#phfile').click()">+ Ajouter des photos</button></div>
+    <div class="acts" style="margin:0 0 4px"><button class="p" onclick="PHC=null;$('#phfile').click()">+ Ajouter des photos</button></div>
     <p class="mut" style="margin:0">Bonne qualité, allégées (1600 px). Touche une photo pour l’agrandir.</p>`
     +(d.ids.length?`<div class="thumbs">${d.ids.map((id,j)=>`<div><img data-f="${esc(id)}" alt="" onclick="zoom(this.src)"><b onclick="phRm(${j},this)">×</b></div>`).join("")}</div>`
       :'<div class="empty">Ce dossier est vide.<br>Touche « + Ajouter des photos ».</div>');
@@ -33,13 +40,13 @@ function phView(nom){
 async function phAdd(){
   const v=(($("#phnew")||{}).value||"").trim(),k=S.ph&&S.ph.k;if(!v||!k)return;
   const L=phDirs(k);if(L.some(d=>norm(d.n)===norm(v))){toast("Ce dossier existe déjà.");return}
-  try{(S.listes.photos[k]=L).push({n:v,ids:[]});L.sort((a,b)=>a.n.localeCompare(b.n,"fr"));await phSave();S.ph.a=L.findIndex(d=>d.n===v);renderHome();toast("Dossier photos créé.")}
+  try{(S.listes.photos[k]=L).push({n:v,ids:[]});L.sort(phTri);await phSave();S.ph.a=L.findIndex(d=>d.n===v);renderHome();toast("Dossier photos créé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
 async function phRen(){
   const L=phDirs(S.ph.k),d=L[S.ph.a],v=(($("#phren")||{}).value||"").trim();if(!d||!v||v===d.n)return;
   if(L.some(x=>x!==d&&norm(x.n)===norm(v))){toast("Ce nom est déjà pris.");return}
-  try{d.n=v;L.sort((a,b)=>a.n.localeCompare(b.n,"fr"));S.ph.a=L.indexOf(d);await phSave();renderHome();toast("Dossier renommé.")}
+  try{d.n=v;L.sort(phTri);S.ph.a=L.indexOf(d);await phSave();renderHome();toast("Dossier renommé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
 let phArm=null;
@@ -47,7 +54,7 @@ async function phDel(btn){
   const L=phDirs(S.ph.k),d=L[S.ph.a];if(!d)return;
   if(phArm!==d){phArm=d;btn.textContent=d.ids.length?`Supprimer ${d.ids.length} photo${d.ids.length>1?"s":""} ?`:"Confirmer ?";setTimeout(()=>{if(phArm===d){phArm=null;btn.textContent="Supprimer"}},3000);return}
   phArm=null;
-  try{L.splice(L.indexOf(d),1);await phSave();for(const id of d.ids)await DB.del("fichiers",id).catch(()=>{});S.ph.a=null;renderHome();toast("Dossier photos supprimé.")}
+  try{L.splice(L.indexOf(d),1);await phSave();for(const id of d.ids)await DB.del("fichiers",id).catch(()=>{});if(L.length)S.ph.a=null;else S.ph=null;renderHome();toast("Dossier photos supprimé.")}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
 async function phRm(j,btn){
@@ -58,10 +65,12 @@ async function phRm(j,btn){
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
 async function phFiles(e){
-  const files=[...e.target.files];e.target.value="";const d=S.ph&&phDirs(S.ph.k)[S.ph.a];if(!d||!files.length)return;
+  const files=[...e.target.files];e.target.value="";const k=PHC;PHC=null;let d=k?null:S.ph&&phDirs(S.ph.k)[S.ph.a];if(!k&&!d||!files.length)return;
   toast("Ajout de "+files.length+" photo"+(files.length>1?"s":"")+"…");let n=0;
-  try{for(const f of files){const b=await lightJpg(f);if(!b)continue;const id=uid();await DB.put("fichiers",{id,name:"photo.jpg",type:"image/jpeg",blob:b});d.ids.push(id);n++}
-    await phSave();renderHome();toast(n?n+" photo"+(n>1?"s":"")+" ajoutée"+(n>1?"s":"")+".":"Aucune photo lisible.")}
+  try{for(const f of files){const b=await lightJpg(f);if(!b)continue;const id=uid();await DB.put("fichiers",{id,name:"photo.jpg",type:"image/jpeg",blob:b});
+      if(!d){const L=S.listes.photos[k]=phDirs(k),v=new Date().toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"numeric"}).replace(/\//g,"-");d=L.find(x=>x.n===v);if(!d){L.push(d={n:v,ids:[]});L.sort(phTri)}}
+      d.ids.push(id);n++}
+    await phSave();if(k&&d&&S.client===k)S.ph={k,a:phDirs(k).findIndex(x=>x.n===d.n)};renderHome();toast(n?n+" photo"+(n>1?"s":"")+" ajoutée"+(n>1?"s":"")+".":"Aucune photo lisible.")}
   catch(err){await phSave().catch(()=>{});renderHome();toast("Échec : "+((err&&err.name)||"erreur"))}
 }
 
