@@ -232,7 +232,7 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hi{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid color-mix(in srgb,var(--hc) 45%,transparent);border-radius:15px}
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
-.fold.hf,.fold.hs{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn,.hs .hn{flex:1}
+.fold.hf{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn{flex:1}
 .ht{flex:none;display:flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #6b5518;border-radius:20px;font-size:.9rem;font-weight:600;color:#fcd34d;background:#33290f}.ht::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .hc svg.hv{flex:none;width:20px;height:20px;stroke:var(--mut)}
 .fold.hc.tgt{outline:2px solid var(--acc)}.fold.hc.drag{box-shadow:0 8px 22px rgba(0,0,0,.25)}
@@ -270,3 +270,5 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 @media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:828px}}
 /* feuille d’isolement : même taille d’écriture partout (Gio 30/12) */
 .isoed .fl span,.isoed .mut,.isoed label,.isoed .fl>button{font-size:1rem}
+.scico{width:30px;height:30px;fill:none;stroke:#8b9cf0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sccl{width:100%}
