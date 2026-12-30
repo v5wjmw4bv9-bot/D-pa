@@ -72,6 +72,7 @@ const isoComH=(i,n,r)=>`<div class="fl w" id="com-${i}-${n}"${isoComOn(E,r)?"":'
 function isoOpt(){if(!isoNew(E))return;const g=(e,c)=>{if(e)[...e.options].forEach(o=>{o.disabled=isoMieux(o.value,c)})};
   E.sections.forEach((s,i)=>{const q=x=>document.querySelector(`#edbody select[data-s="${i}"]${x}`);if(s.form==="isoconcl")g(q('[data-k="verdict"]'),isoPireR(E));
     if(s.form==="iso")s.rows.forEach((r,n)=>{g(q(`[data-r="${n}"][data-k="res"]`),isoSt(E,r));const c=document.getElementById(`com-${i}-${n}`);if(c)c.style.display=isoComOn(E,r)?"":"none";
+      if(ISOPHR.test(r.circ||"")&&isoNeuC(E)){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display="none"}
       if(ISOAUX.test(r.circ||"")){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display=isoCt(E)===ISOK.ls||rowOn(r)?"":"none"}})})}
 /* feuille commencée avant l'ajout des bobinages auxiliaires : bouton dans l'aide au diagnostic */
 const isoAuxNo=f=>isoCt(f)===ISOK.ls&&!f.sections.some(s=>s.form==="iso"&&s.rows.some(r=>ISOAUX.test(r.circ||"")));
@@ -122,21 +123,37 @@ function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
   /* référence d'une autre marque que celle choisie : on prévient, sans rien changer */
   if((d.k==="type"||d.k==="constr")&&ISOK[ID.constr]){const m=ISOREC.find(([,x])=>x.test(ID.type||""));if(m&&m[0]!==ID.constr)toast(`⚠ Cet alternateur ressemble à un ${ISOK[m[0]].n} : vérifie le constructeur choisi.`)}
   isoAll();if(!isoCt(E))return;let G=isoDiag(E),n=0;
-  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(!ISODG.some(x=>x.test(r.circ||"")))return;
+  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(!isoDGL(E).some(x=>x.test(r.circ||"")))return;
     const on=G.def&&!rowOn(r)&&!r._off,off=!G.def&&r._dg&&rowOn(r)&&isoNb(r.val)==null;if(!on&&!off)return;r.on=on?"1":"";if(on){r._dg=1;n++}else delete r._dg;
     const c=document.getElementById(`iso-on-${si}-${ri}`);if(c){c.checked=on;c.closest(".pal").querySelector(".g").style.display=on?"":"none"}})});
-  if(n)toast("Stator en défaut : "+n+" contrôles ajoutés.");
+  if(n)toast("Stator en défaut : "+n+(n>1?" contrôles ajoutés.":" contrôle ajouté."));
   G=isoDiag(E);const i=E.sections.findIndex(s=>s.form==="isoconcl");if(i>=0){const D=E.sections[i].data;
     const pr=isoPireR(E);if(D._vm&&isoMieux(D.verdict,pr)){D._vm=0;isoBloc(pr)}
     if(!D._vm&&(D.verdict||"")!==G.v){D.verdict=G.v;const s=document.querySelector(`#edbody [data-s="${i}"][data-k="verdict"]`);if(s)s.value=G.v}
     if(!D.auto||String(D.obs||"").includes(D.auto))isoObsPut(i,G.v?G.txt:"");isoComs(i);isoTdMaj(i,G);if(isoPrec(E))isoTdMaj(i,G,"pc")}
   isoAll()}
 const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchange="ein(this)">${O.map(([a,l])=>`<option value="${esc(a)}"${a===(v||"")?" selected":""}>${esc(l)}</option>`).join("")}</select>`;
+/* ---- Point neutre (Gio 30/12) : isomes.neu = "d" découplé, "c" couplé, "" pas encore choisi, absent = feuille d'avant ----
+   Couplé : la mesure U+V+W passe en premier ; phase par phase et entre phases sont décochées et cachées, car il faut ouvrir le neutre pour les faire.
+   Les valeurs déjà tapées restent dans les lignes ; r._nu = coche d'avant, remise si on revient à « découplé ». Choix pour la saisie seulement : rien de plus dans le PDF (Gio) */
+const ISOPHR=/phase [uvw]\b/i,ISOUVW=/U ?\+ ?V ?\+ ?W \/ masse/i;
+const isoNeuC=f=>f.iso===2&&isoD(f,"isomes").neu==="c";
+const isoNeuH=D=>`<div class="pal"><b>Point neutre</b><div class="g"><div class="fl w"><span>Pendant la mesure</span><select id="isoneu" onchange="isoNeuSet(this.value)">${[["","— Choisir —"],["d","Neutre découplé (U, V, W)"],["c","Neutre couplé (U+V+W)"]].map(([a,l])=>`<option value="${a}"${a===(D.neu||"")?" selected":""}>${l}</option>`).join("")}</select></div></div></div>`;
+function isoNeuSet(v){const M=isoD(E,"isomes"),av=M.neu==="c",c=v==="c";M.neu=v;let n=0;
+  if(c!==av)E.sections.forEach(s=>{if(s.form!=="iso")return;
+    if(c&&!s.rows.some(r=>ISOUVW.test(r.circ||""))){const q=ISOROWS2.find(q=>ISOUVW.test(q[0]));s.rows.unshift({circ:q[0],ut:String(isoUt(E,{circ:q[0]})),val:"",seuil:"",res:"",on:""})}
+    s.rows.forEach(r=>{const p=ISOPHR.test(r.circ||"");if(!p&&!ISOUVW.test(r.circ||""))return;
+      if(c){r._nu=rowOn(r)?"1":"";r.on=p?"":"1";if(p&&isoNb(r.val)!=null)n++}else{r.on=r._nu||"";delete r._nu;if(!p&&!rowOn(r)&&isoNb(r.val)!=null)n++}})});
+  const e0=document.getElementById("isoneu"),y=e0?e0.getBoundingClientRect().top:0;edHtml();if(isoNew(E))isoAuto({});
+  const e=document.getElementById("isoneu"),b=e&&e.closest(".box");if(b)b.scrollTop+=e.getBoundingClientRect().top-y;
+  if(n)toast(c?"Mesures phase par phase gardées, mais absentes du rapport.":"Mesure U+V+W gardée, mais absente du rapport.")}
+/* contrôles à ajouter quand le stator est en défaut : neutre couplé, seulement les câbles */
+const isoDGL=f=>isoNeuC(f)?ISODG.filter(x=>x.test("Câbles de puissance")):ISODG;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
 function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e);isoFlush()}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
 function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="isot"><input inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
-  return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${fl[2]}${ptH(i,D,t("tbob","Température du bobinage (°C)"))}</div><p class="mut">Bobinage laissé vide = même température que l’air. Si le moteur est préchauffé, mesure le bobinage : il peut être plus chaud. À chaud, après un essai, il faut toujours le mesurer.</p>`}
+  return `<div class="pal"><b>Appareil de mesure</b><div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${fl[2]}${ptH(i,D,t("tbob","Température du bobinage (°C)"))}</div><p class="mut">Bobinage laissé vide = même température que l’air. Si le moteur est préchauffé, mesure le bobinage : il peut être plus chaud. À chaud, après un essai, il faut toujours le mesurer.</p></div>${isoNeuH(D)}`}
 /* ligne « Phase U / (V+W à la masse) », ou « Phase U / Masse (…) » dans les fiches d'avant */
 const isoPh=q=>new RegExp("phase "+q+" \\/ (masse|\\()","i");
 /* lignes de diagnostic proposées si le stator principal est en défaut */
@@ -173,6 +190,7 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   const uni=x=>x.replace("humidité ou saleté probable. Humidité probable","humidité ou saleté probable");t=uni(t);/* pas deux fois la même chose */
   if(isoUtOf(isoVn(isoD(f,"isoident")))>500)N.push("Alternateur de 1 000 V ou plus : ces valeurs sont prévues pour la basse tension, suis la notice du constructeur.");
   if(C===ISOK.stam&&/\bP\s?80/i.test(isoD(f,"isoident").type||""))N.push("Stamford P80 : ces valeurs ne conviennent pas. Sa notice demande de mesurer le rotor sous 1 000 V DC : 200 MΩ sur une machine neuve, 100 MΩ sur une machine déjà en service.");
+  if(isoD(f,"isomes").neu==="")N.push("Choisis « Neutre découplé » ou « Neutre couplé », juste au-dessus du tableau.");
   if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>isoNom0(r.circ)).join(", ")+".");
   if(isoFait(f).some(t=>/tourn/i.test(t))&&nb(isoD(f,"isomes").tbob)==null)N.push("Le groupe a tourné, le bobinage est chaud : choisis « À chaud » et saisis la température du bobinage.");
   if(isoPrec(f)&&isoD(isoPrec(f),"isoconcl").verdict==="Non conforme"&&isoFait(f).some(t=>/tourn/i.test(t)))N.push("Le contrôle d’avant était non conforme : dans ce cas, il ne faut pas faire tourner le groupe pour le sécher.");
@@ -191,15 +209,15 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   const txt=(isoNum(f)>1?isoOrdN(isoNum(f)):"Contrôle")+(et?" "+et.replace(/^À/,"à").replace(/\s*\(.*/,""):"")+(E1.length?" : "+E1.join(", "):"")+". Valeurs de référence "+C.n+(!B.length||tM?"":", résultats calculés à 40 °C")+" : "+G.join(" ; ")+"."+(c?"\n"+uni(ct.trim()):"")+(V.cond?" Risque de condensation sur les bobinages.":"");
   return {C,V,N,c,v,t,txt,fait,p,seuil,main,def:st.some(r=>/masse/i.test(r.circ)&&!/phase . \/ phase/i.test(r.circ)&&!isoOk(r.res)&&!isoPlus(f,r)),R}}
 function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="margin:6px 0">⚠ Choisis d’abord le constructeur dans « Alternateur » : sans lui, aucun résultat n’est calculé.</p>`;
-  const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=ISODG.some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
+  const G=isoDiag(E),V=G.V,D=isoD(E,"isoconcl"),man=isoDGL(E).some(x=>!G.R.some(r=>x.test(r.circ||""))),col={nc:"#b91c1c",as:"#b45309",ok:"#15803d"}[G.c]||"var(--line)",det=D.auto&&!String(D.obs||"").includes(D.auto);
   return `<b>Aide au diagnostic</b><p class="mut" style="margin:4px 0">À l’écran seulement, absent du PDF. ${V.R!=null?`Risque de condensation si le bobinage descend à <b>${fr(Math.round(V.R*10)/10)} °C</b>.`:"Saisis la température et l’humidité pour connaître le risque de condensation."}</p>
   <div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${esc(G.t)}</div>${G.N.map(n=>`<p style="margin:6px 0">⚠ ${esc(n)}</p>`).join("")}`
   +(isoAuxNo(E)?`<div class="acts"><button onclick="isoAuxAdd()">Ajouter les bobinages auxiliaires X1-X2 et Z1-Z2 (AREP)</button></div>`:"")
-  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">Défaut au stator : ajouter les mesures phase par phase, entre phases et sur les câbles</button></div>`:"")
-  +(G.def?`<p class="mut">Phases une par une et entre phases : ouvre d’abord le point neutre.</p>`:"")
+  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">${isoNeuC(E)?"Défaut au stator : ajouter la mesure des câbles":"Défaut au stator : ajouter les mesures phase par phase, entre phases et sur les câbles"}</button></div>`:"")
+  +(G.def?`<p class="mut">${isoNeuC(E)?"Pour trouver la phase en défaut : ouvre le point neutre, puis choisis « Neutre découplé ».":"Phases une par une et entre phases : ouvre d’abord le point neutre."}</p>`:"")
   +(G.v?(det?`<p style="margin:6px 0">⚠ Tu as modifié le texte automatique dans Observations : il ne se met plus à jour tout seul.</p><div class="acts"><button class="p" onclick="isoObs()">Mettre le diagnostic dans Observations</button></div>`:`<p class="mut">La conclusion et le texte dans Observations s’écrivent tout seuls.</p>`):"")}
-function isoDgOn(){E.sections.forEach(s=>{if(s.form!=="iso")return;ISODG.forEach(x=>{const r=s.rows.find(r=>x.test(r.circ||""));if(r){r.on="1";delete r._off}else{const m=ISOROWS2.find(q=>x.test(q[0]));if(m)s.rows.push({circ:m[0],ut:"500",val:"",seuil:m[1],res:"",on:"1"})}});s.rows=isoOrd(s.rows)});
-  edHtml();isoAll();toast("Câbles et mesures entre phases ajoutés au tableau.")}
+function isoDgOn(){E.sections.forEach(s=>{if(s.form!=="iso")return;isoDGL(E).forEach(x=>{const r=s.rows.find(r=>x.test(r.circ||""));if(r){r.on="1";delete r._off}else{const m=ISOROWS2.find(q=>x.test(q[0]));if(m)s.rows.push({circ:m[0],ut:"500",val:"",seuil:m[1],res:"",on:"1"})}});s.rows=isoOrd(s.rows)});
+  edHtml();isoAll();toast(isoNeuC(E)?"Câbles de puissance ajoutés au tableau.":"Câbles et mesures entre phases ajoutés au tableau.")}
 /* remplace le texte automatique, garde ce que le technicien a écrit autour ; t vide = le retire */
 function isoObsPut(i,t){const D=E.sections[i].data,o=String(D.obs||"");
   if(D.auto&&o.includes(D.auto)){const k=o.indexOf(D.auto);D.obs=o.slice(0,k)+t+o.slice(k+D.auto.length);if(!t)D.obs=D.obs.trim()}else if(t)D.obs=o.trim()?o.trimEnd()+"\n"+t:t;D.auto=t;
