@@ -102,7 +102,12 @@ const presSigned=f=>{const st=(f.sections||[]).find(x=>x.form==="stag"||x.form==
   const hok=st.form==="stag2"||["client","site","affaire","fge","finst","faut"].every(k=>t(H[k]));
   return !!(hok&&R.length&&R.every(r=>(t(r.nom)||t(r.prenom))&&r.sig&&(st.form==="stag2"||(t(r.soc)&&t(r.fonc))))&&H.sigF)};
 const signedOf=f=>{const P=presSigned(f);if(P!==null)return P;const L=(f.sections||[]).filter(x=>x.form==="sign");return L.length?L.every(x=>x.data&&x.data.sigT&&(x.data.sigC||!cliSig(f,x.data))):null};
-const okBadge=f=>signedOf(f)?'<span class="okb">✔ Terminé et signé</span>':"";
+/* Coche dessinée : le caractère ✔ s'affiche en gris sur l'iPhone, qui le remplace par un émoji (vu par Gio 30/12) */
+const OKV='<svg class="okv" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5.5 5.5L20 6.5"/></svg>';
+/* Dossier d'un client : coche s'il n'y a plus rien à remplir = au moins une feuille à signer, toutes signées, et aucune fiche « À finir » pour ce client.
+   Les fiches sans signature à faire (dépannage, procédure…) ne comptent pas */
+const clDone=k=>{const L=S.fiches.filter(f=>norm(clientOf(f)||"")===k),v=L.map(signedOf).filter(x=>x!==null);return v.length>0&&v.every(Boolean)&&!L.some(f=>f.afinir)};
+const okBadge=f=>signedOf(f)?'<span class="okb">'+OKV+' Terminé et signé</span>':"";
 const geOf=f=>fget(f,"repere");
 const clientOf=f=>fget(f,"client");
 /* Nom du PDF comme Gio range ses fichiers : « GE-2 essai sur banc de charge », « feuille de présence ».
@@ -230,7 +235,7 @@ const recGet=()=>{try{const R=JSON.parse(localStorage.getItem("recents")||"[]");
 function recAdd(id){try{localStorage.setItem("recents",JSON.stringify([String(id)].concat(recGet().filter(x=>x!==String(id))).slice(0,60)))}catch(e){}
   if(S.auto!=null&&!S.eq&&!S.q&&$("#home").style.display!=="none")renderHome()/* la liste derrière la fiche est déjà à jour au retour */}
 /* Une fiche sur une ligne : titre, puis à droite sa marque ou sa référence */
-const flRow=(f,r)=>{const ge=geOf(f);return `<button class="flr" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><b>${esc(ge?ge+" · "+f.titre:f.titre)}${signedOf(f)?' <span class="okt">✔</span>':""}</b>${r?`<small>${esc(r)}</small>`:""}</button>`};
+const flRow=(f,r)=>{const ge=geOf(f);return `<button class="flr" data-fid="${esc(f.id)}" onclick="openFromList(this.dataset.fid)"><b>${esc(ge?ge+" · "+f.titre:f.titre)}${signedOf(f)?' <span class="okt">'+OKV+'</span>':""}</b>${r?`<small>${esc(r)}</small>`:""}</button>`};
 const flList=(t,L,r)=>L.length?`${t?`<div class="k">${esc(t)}</div>`:""}<div class="fli">${L.map(f=>flRow(f,r?r(f):"")).join("")}</div>`:"";
 const eqMain=f=>{const x=["moteur"].concat(EQUIP.map(e=>e[0])).find(k=>eqVals(f,k).length);if(!x)return "";const V=eqVals(f,x);return V.includes("Tous")?EQTOUS[x]||EQUIP.find(e=>e[0]===x)[1]:V.join(", ")};
 const byRef=(L,k)=>L.slice().sort((a,b)=>{const x=refOf(a,k),y=refOf(b,k);return (!x)-(!y)||x.localeCompare(y,"fr",{numeric:true})||a.titre.localeCompare(b.titre,"fr",{numeric:true})});
@@ -354,7 +359,7 @@ function renderList(){
     el.innerHTML=`<div class="dh"><button onclick="openClient(ALLC)">‹ Clients</button><h2>${esc(g.nom)}</h2><button data-k="${esc(S.client)}" onclick="clSaveOpen(this.dataset.k)">Enregistrer</button></div>`+phCard(S.client)+Object.keys(T).sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<div class="k">${esc(c)}</div>`+T[c].map(f=>cardHtml(f)).join("")).join("");return}
   if(S.client===ALLC){
     el.innerHTML=`<div class="dh"><button onclick="goUp('c')">‹ Accueil</button><h2>Clients</h2></div>`+buildFD(base,"c")
-      +(keys.length?'<div class="fgrid">'+keys.map(k=>{const v=G[k].f.map(signedOf).filter(x=>x!==null),ok=v.length&&v.every(Boolean);return ftile(esc(G[k].nom)+(ok?'<span class="okd" title="Tout est signé">✔</span>':""),plural(G[k].f.length+(phDirs(k).length?1:0),"élément"),"openClient(this.dataset.cl)",` data-cl="${esc(k)}"`)}).join("")+'</div>'
+      +(keys.length?'<div class="fgrid">'+keys.map(k=>ftile(esc(G[k].nom)+(clDone(k)?'<span class="okd" role="img" aria-label="Tout est signé" title="Tout est signé">'+OKV+'</span>':""),plural(G[k].f.length+(phDirs(k).length?1:0),"élément"),"openClient(this.dataset.cl)",` data-cl="${esc(k)}"`)).join("")+'</div>'
         :'<div class="empty">Aucun client pour l’instant.<br>Les rapports (essais sur banc de charge, PV…) où le nom du client est rempli se rangent ici tout seuls.</div>');return}
   /* Accueil : les trois grands dossiers, les autres dossiers, puis les fiches rangées nulle part (normalement aucune, voir afAuto ; gardé pour qu'une fiche ne soit jamais invisible) */
   const loose=base.filter(f=>!clientOf(f)&&!(f.dossier&&PD.includes(f.dossier))&&!autoOf(f));
