@@ -2,7 +2,8 @@
    Garde sur l'appareil une copie du site (page, css, js) pour qu'il s'ouvre à chaque fois, même sans réseau.
    Ce fichier ne touche jamais aux fiches ni aux photos (IndexedDB, voir donnees.js).
    - La copie s'ouvre toujours tout de suite, sans attendre le réseau (demandé par Gio 28/12, trop lent en 3G).
-   - Avec du réseau, la dernière version est cherchée en arrière-plan : elle s'affiche à l'ouverture suivante, et un petit message le dit (demarrage.js).
+   - Avec du réseau, la dernière version est cherchée en arrière-plan : le bouton « Mise à jour appli » apparaît à l'accueil (demarrage.js) ; sinon elle s'affiche à l'ouverture suivante.
+   - Classeur resté ouvert : la page demande « vérifier » quand on y revient.
    - Première ouverture (pas encore de copie) : la page vient d'Internet.
    La liste des fichiers est lue dans index.html : rien à changer ici quand on ajoute un fichier js. */
 const BOITE="classeur-site-1";
@@ -26,12 +27,15 @@ async function garder(r){const c=await caches.open(BOITE),html=await r.clone().t
   for(const q of await c.keys())if(!G.has(q.url))await c.delete(q);
   return old!=null&&old!==html}
 const prevenir=async()=>{for(const w of await self.clients.matchAll({type:"window"}))w.postMessage("nouvelle version")};
+/* la page est demandée seule ; les autres fichiers seulement si elle a changé */
+const verifier=async()=>{const r=await pageNet(),o=await copie(PAGE);if(o&&await o.text()===await r.clone().text())return;if(await garder(r))await prevenir()};
 const copie=async u=>(await caches.open(BOITE)).match(u);
 
 self.addEventListener("install",e=>e.waitUntil(pageNet().then(garder).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
   for(const k of await caches.keys())if(k.startsWith("classeur-site-")&&k!==BOITE)await caches.delete(k);
   await self.clients.claim()})()));
+self.addEventListener("message",e=>{if(e.data==="vérifier")e.waitUntil(verifier().catch(()=>{}))});
 self.addEventListener("fetch",e=>{const q=e.request,u=q.url.split("#")[0];
   if(q.method!=="GET"||!u.startsWith(PAGE))return;
   if(q.mode==="navigate"){const p=u.split("?")[0];if(p!==PAGE&&p!==PAGE+"index.html")return;
