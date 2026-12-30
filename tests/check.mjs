@@ -1068,6 +1068,8 @@ const isA = await pg3.evaluate(async () => { const r = {}; await pjLoad(); docum
   /* point de rosée (Magnus) : 20 °C / 50 % → 9,3 ; 25 °C / 60 % → 16,7 */
   const ro = (T, H) => { M.tamb = T; M.hum = H; const V = isoEnv(F); return [V.R == null ? null : Math.round(V.R * 10) / 10, V.cond].join() };
   r.rosee = [ro("20", "50"), ro("25", "60"), ro("20", "85"), ro("10", "81"), ro("20", "100"), ro("20", "0"), ro("20", "120")].join("|") === "9.3,false|16.7,false|17.4,true|6.9,true|20,true|,false|,false" || [ro("20", "50"), ro("25", "60"), ro("20", "85"), ro("10", "81"), ro("20", "100"), ro("20", "0"), ro("20", "120")].join("|");
+  /* bobinage mesuré : c'est lui qui décide (chaud = pas d'alerte même à 85 %, plus froid que l'air = alerte même à 75 %) */
+  { const cb = (T, H, B) => { Object.assign(M, { tamb: T, hum: H, tbob: B }); return isoEnv(F).cond }; r.condBob = cb("5", "85", "30") === false && cb("15", "75", "8") === true && cb("5", "85", "") === true && cb("15", "75", "") === false && cb("20", "50", "12,2") === true && cb("20", "50", "12,4") === false; M.tbob = "" }
   /* constructeur reconnu dans la marque */
   const rec = x => (ISOREC.find(([, q]) => q.test(x)) || [""])[0]; r.reconnu = ["Leroy-Somer LSA 49.3", "LSA49.3", "TAL046", "Stamford HCI544", "UCI274", "Mecc Alte ECO38", "Marelli MJB250", "Kohler", "Inconnu 12"].map(rec).join() === "ls,ls,ls,stam,stam,mecc,mar,std,";
   /* écran, en automatique : on saisit et on sort du champ */
