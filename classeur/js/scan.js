@@ -92,14 +92,17 @@ const scRev=p=>[p.u,p.vu].forEach(u=>u&&URL.revokeObjectURL(u));
 /* ----- Encadrer en rouge (Gio 30/12) : les cadres sont gardés à part, la page reste propre, donc ils se changent ou s'enlèvent plus tard ----- */
 const scTrait=(w,h)=>Math.max(2,Math.max(w,h)/330);/* 0,9 mm sur le PDF */
 /* page avec ses cadres : pour la vignette et le PDF */
-async function scRed(p){let b=null;if(arr(p.sh).length){const im=await scImg(p.blob),c=document.createElement("canvas");c.width=p.w;c.height=p.h;const g=c.getContext("2d");g.drawImage(im,0,0);drawShapes(g,p.sh,p.w,false,scTrait(p.w,p.h));
-    b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.7));cvFree(c);if(!b)throw new Error("mémoire pleine")}
+async function scRouge(blob,sh){const im=await scImg(blob),w=im.width,h=im.height,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d");g.drawImage(im,0,0);drawShapes(g,sh,w,false,scTrait(w,h));
+  const b=await new Promise(ok=>c.toBlob(ok,"image/jpeg",.7));cvFree(c);if(!b)throw new Error("mémoire pleine");return b}
+async function scRed(p){const b=arr(p.sh).length?await scRouge(p.blob,p.sh):null;
   if(p.vu)URL.revokeObjectURL(p.vu);p.vb=b;p.vu=b&&URL.createObjectURL(b)}
-const scMark=i=>scJob(async()=>{const p=SCN[i],im=await scImg(p.blob),cv=$("#cv");cv.width=p.w;cv.height=p.h;
-  A={i:"scan",j:i,im,n0:0,shapes:arr(p.sh).map(s=>({...s})),cur:null,pend:null,lw:scTrait(p.w,p.h)};
+/* écran « Encadrer en rouge », aussi pour les photos d'un client (photos.js) ; ok(cadres) = « Terminer » */
+const scCadre=(blob,sh,ok)=>scJob(async()=>{const im=await scImg(blob),cv=$("#cv");cv.width=im.width;cv.height=im.height;
+  A={i:"scan",im,ok,n0:0,shapes:arr(sh).map(s=>({...s})),cur:null,pend:null,lw:scTrait(im.width,im.height)};
   $("#annt").textContent="Encadrer en rouge";$("#cm").style.display=$("#anlg").style.display="none";cv.style.width="100%";annDrawOn(true);annDraw();openOv("ann")});
 /* « Terminer » ou « Ignorer » */
-const scMarkOk=save=>save?scJob(async()=>{const p=SCN[A.j],o=p.sh;p.sh=A.shapes;try{await scRed(p);await scSave()}catch(e){p.sh=o;throw e}A=null;closeOv("ann");scDraw()}):(A=null,closeOv("ann"));
+const scMarkOk=save=>save?scJob(async()=>{await A.ok(A.shapes);A=null;closeOv("ann")}):(A=null,closeOv("ann"));
+const scMark=i=>{const p=SCN[i];return scCadre(p.blob,p.sh,async sh=>{const o=p.sh;p.sh=sh;try{await scRed(p);await scSave()}catch(e){p.sh=o;throw e}scDraw()})};
 /* page recadrée ou tournée : les cadres suivent le dessin. o = réglages d'avant {q,r,w,h}, p = page refaite */
 function scSuit(sh,o,p){const m=x=>scProj(SCALL.map((_,i)=>x.q[(i+4-x.r)%4])),[a,b,c,d,e,f,g,h]=m(o),[A1,B1,C1,D1,E1,F1,G1,H1]=m(p);
   const pt=(x,y)=>{const u=x/o.w,v=y/o.h,z=g*u+h*v+1,X=(a*u+b*v+c)/z,Y=(d*u+e*v+f)/z,k=(D1*H1-E1*G1)*X+(B1*G1-A1*H1)*Y+A1*E1-B1*D1;
