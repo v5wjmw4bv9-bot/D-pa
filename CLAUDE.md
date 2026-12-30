@@ -22,7 +22,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)
-- `classeur/js/scan.js` : « Scan » de l'accueil (photos de schémas annotés → PDF pleine page léger : coins trouvés tout seuls, feuille redressée, fond blanchi, couleurs gardées ; rien n'est enregistré dans le classeur)
+- `classeur/js/scan.js` : « Scan » de l'accueil (photos de schémas annotés → PDF pleine page léger : coins trouvés tout seuls, feuille redressée, fond blanchi, couleurs gardées ; les scans restent dans le classeur : `S.listes.scans`, seule la page finie est gardée)
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
 - `classeur/js/code.js` : bouton « Code » de l'écran Sauvegarde (copie du site dans un ZIP, sans les fiches, demandé par Gio 30/12). Le badge devient orange « Code » tant que le code de la version affichée (numéro `?v=`) n'a pas été enregistré sur l'appareil. Sa liste `CODE_PLUS` doit rester d'accord avec `EN_PLUS` de sw.js
 - `classeur/js/jspdf.umd.min.js` : bibliothèque PDF jsPDF 2.5.1, copiée telle quelle (ne pas modifier). Elle est dans le dépôt pour que l'ouverture du site ne dépende d'aucun autre site

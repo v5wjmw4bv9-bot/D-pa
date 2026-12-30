@@ -42,7 +42,7 @@ function afAuto(f,old){const M=afManque(f);
 async function load(){
   S.fiches=(await DB.all("fiches")).map(fixFiche).filter(Boolean).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
   S.fiches.forEach(f=>{f.sections.forEach(s=>{if(s.form==="impact")s.rows.forEach(r=>{if(r.um&&r.umin==null&&r.umax==null){const [a,b]=String(r.um).split("/");r.umin=(a||"").trim();r.umax=(b||"").trim();delete r.um}if(r.fm&&r.fmin==null&&r.fmax==null){const [a,b]=String(r.fm).split("/");r.fmin=(a||"").trim();r.fmax=(b||"").trim();delete r.fm}if(r.res==="OK")r.res="Conforme";else if(r.res==="NOK")r.res="Non conforme"});s.items.forEach(it=>{if(!it.files)it.files=[]});if(s.form==="stag")s.rows.forEach(r=>{if(!r.sig&&(r.sigM||r.sigA))r.sig=r.sigM||r.sigA;delete r.sigM;delete r.sigA})});if(f.pres){const p=f.sections.find(s=>s.form==="pres"),g=f.sections.find(s=>s.form==="fsig");if(p&&g&&p.data.formateur&&!g.data.formateur)g.data.formateur=p.data.formateur;if(p&&g)delete p.data.formateur;if(p)delete p.data.repere}});
-  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};S.listes.photos=phFix(L.photos);S.listes.mots=(Array.isArray(L.mots)?L.mots:[]).filter(w=>typeof w==="string");
+  const m=await DB.get("meta","listes"),L=(m&&m.v)||{};S.listes.ordre=Array.isArray(L.ordre)?L.ordre:[];S.listes.parent=(L.parent&&typeof L.parent==="object")?L.parent:{};S.listes.photos=phFix(L.photos);S.listes.scans=scFix(L.scans);S.listes.mots=(Array.isArray(L.mots)?L.mots:[]).filter(w=>typeof w==="string");
   S.listes.tests=Object.fromEntries(Object.entries(L.tests&&typeof L.tests==="object"?L.tests:{}).filter(([,id])=>S.fiches.some(f=>same(f.id,id))));/* procédure liée à chaque calcul de « Mesures » */
   S.listes.eqx=(Array.isArray(L.eqx)?L.eqx:[]).filter(x=>Array.isArray(x)&&/^x_/.test(x[0])&&String(x[1]||"").trim());
   EQUIP.splice(4);/* repart des 4 équipements de base : après un import, ceux de l'ancien classeur disparaissent */
@@ -90,7 +90,7 @@ let REV=null;/* marque du dernier changement : différente = un autre onglet a m
    Fiche créée puis supprimée = même empreinte = rien à sauvegarder. Sans empreinte connue, ou au moindre écart : orange. */
 function clSig(F,L){
   const srt=(k,v)=>k==="updatedAt"||k==="createdAt"?undefined:v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(x=>[x,v[x]])):v,
-    t=JSON.stringify([F.slice().sort((a,b)=>String(a.id)<String(b.id)?-1:1),(L.dossier||[]).slice().sort(),L.parent||{},L.photos||null].concat(Object.keys(L.tests||{}).length?[L.tests]:[]),srt);
+    t=JSON.stringify([F.slice().sort((a,b)=>String(a.id)<String(b.id)?-1:1),(L.dossier||[]).slice().sort(),L.parent||{},L.photos||null].concat(Object.keys(L.tests||{}).length?[L.tests]:[],(L.scans||[]).length?[{scans:L.scans}]:[]),srt);
   let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}
   return t.length+"-"+(a>>>0).toString(36)+"-"+(b>>>0).toString(36)}
 /* t : heure de la sauvegarde (absente si on ne la connaît pas) */

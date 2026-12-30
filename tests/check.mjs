@@ -588,10 +588,12 @@ const scn = await pg.evaluate(async () => {
   const px = scPix(await scImg(p.blob), 400), at = (x, y) => { const i = ((y * px.height | 0) * px.width + (x * px.width | 0)) * 4; return [...px.data.slice(i, i + 3)] };
   r.blanc = [[.05, .1], [.95, .1], [.9, .9], [.1, .9]].every(q => at(...q).every(v => v > 240)); const ro = at(.5, .53); r.rouge = ro[0] > 120 && ro[1] < 80; r.leger = p.blob.size < b.size;
   scEdit(0); r.quatre = document.querySelectorAll("#scz i").length === 4; await scFin(1); r.tourne = p.h > p.w && !SCK;
-  window.__imgs = []; document.getElementById("scnom").value = "Schéma GE/2"; await scPdf(); const im = window.__imgs[0]; r.pleinePage = im[1] === 0 && im[2] === 0 && Math.abs(im[3] - 210) < 1 && im[4] === 297; r.nom = PV && PV.name === "Schéma GE-2.pdf"; pdfClose();
-  r.rienGarde = [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; r.croise = !scOk([[0, 0], [1, 1], [1, 0], [0, 1]]);
-  const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; scVide(vb); r.vide = SCN.length === 0; closeOv("scan"); return r });
-ok(Object.values(scn).every(Boolean), "« Scan » : feuille trouvée et redressée, fond blanc, couleurs gardées, PDF pleine page (" + JSON.stringify(scn) + ")");
+  window.__imgs = []; const nm = document.getElementById("scnom"); nm.value = "Schéma GE/2"; nm.dispatchEvent(new Event("input")); await scRen(); await scPdf(); const im = window.__imgs[0]; r.pleinePage = im[1] === 0 && im[2] === 0 && Math.abs(im[3] - 210) < 1 && im[4] === 297; r.nom = PV && PV.name === "Schéma GE-2.pdf"; pdfClose();
+  const p0 = SCN[0].blob.size; scBack(); await load(); await cleanup(0);/* site rouvert */
+  r.liste = /Schéma GE\/2/.test(document.getElementById("scanb").textContent) && SCN.length === 0; await scVoir(S.listes.scans[0].id); r.garde = SCN.length === 1 && SCN[0].blob.size === p0 && SCN[0].h > SCN[0].w && document.getElementById("scnom").value === "Schéma GE/2";
+  r.zip = usedIds([]).has(SCN[0].id) && clSig([], S.listes) !== clSig([], { ...S.listes, scans: [] }) && clSig([], { ...S.listes, scans: [] }) === clSig([], { ...S.listes, scans: undefined }); r.croise = !scOk([[0, 0], [1, 1], [1, 0], [0, 1]]);
+  const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; await scVide(vb); await cleanup(0); r.vide = SCN.length === 0 && !S.listes.scans.length && [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; closeOv("scan"); return r });
+ok(Object.values(scn).every(Boolean), "« Scan » : feuille trouvée et redressée, fond blanc, couleurs gardées, scan retrouvé après réouverture et dans la sauvegarde, PDF pleine page (" + JSON.stringify(scn) + ")");
 // Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
 const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
   const big = [...document.querySelectorAll("#flds [data-fix]")].map(x => x.dataset.key).join(",");

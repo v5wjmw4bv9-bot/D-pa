@@ -1,9 +1,10 @@
 /* ---------- SCAN : des photos de feuilles deviennent un PDF pleine page, léger (demandé par Gio 30/12) ----------
    Pour renvoyer les schémas annotés à la main après une mise en service.
    Chaque photo : bords de la feuille trouvés tout seuls (4 coins à déplacer si besoin), feuille redressée, fond blanchi (couleurs du stylo gardées).
-   Rien n'est enregistré dans le classeur : les pages restent en mémoire jusqu'à « Nouveau scan » ou la fermeture du site. */
+   Les scans restent dans le classeur (Gio 30/12) : S.listes.scans = [ { id, n: nom, d: date, ids: [id des pages dans « fichiers »] } ], donc compris dans l'export / l'import.
+   Seule la page finie est gardée (environ 0,4 Mo), pas la photo d'origine : on peut encore la recadrer, mais pas retrouver ce qui a été coupé avant. */
 const SCSRC=3200,SCPX=2600,SCQ=.6;/* photo gardée pour recadrer ; plus grand côté d'une page ; qualité JPEG */
-let SCN=[],SCK=null,SCB=false;/* pages {src,q (coins, de 0 à 1, dans le sens de la montre),r (quarts de tour),blob,w,h,u} ; coins en cours de réglage ; travail en cours */
+let SCO=null,SCN=[],SCK=null,SCB=false;/* scan ouvert (son id) ; ses pages {id (dans « fichiers », vide = à enregistrer),src,q (coins, de 0 à 1, dans le sens de la montre),r (quarts de tour),blob,w,h,u} ; coins en cours de réglage ; travail en cours */
 const SCALL=[[0,0],[1,0],[1,1],[0,1]];
 const scImg=b=>new Promise((ok,ko)=>{const u=URL.createObjectURL(b),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ko(new Error("photo illisible"))};i.src=u});
 /* pixels d'une image, plus grand côté = max */
@@ -70,13 +71,27 @@ async function scPage(p){
     for(let c=0;c<3;c++)D[o+c]=(I[s+c]*(1-a)+I[s+4+c]*a)*(1-b)+(I[n+c]*(1-a)+I[n+4+c]*a)*b;D[o+3]=255}}
   scBlanc(D,W,H);g.putImageData(O,0,0);
   const b=await new Promise(ok=>cv.toBlob(ok,"image/jpeg",SCQ));cvFree(cv);if(!b)throw new Error("mémoire pleine");
-  if(p.u)URL.revokeObjectURL(p.u);Object.assign(p,{blob:b,w:W,h:H,u:URL.createObjectURL(b)})}
+  if(p.u)URL.revokeObjectURL(p.u);Object.assign(p,{id:null,blob:b,w:W,h:H,u:URL.createObjectURL(b)})}
 const scPoids=n=>n<1e6?Math.max(1,Math.round(n/1e3))+" Ko":(n/1e6).toFixed(1).replace(".",",")+" Mo";
 
 /* ----- Écran ----- */
-const scOpen=()=>{SCK=null;scDraw();openOv("scan")};
+const scFix=v=>arr(v).filter(x=>x&&typeof x==="object"&&x.id&&arr(x.ids).length).map(x=>({id:String(x.id),n:String(x.n||""),d:+x.d||0,ids:x.ids.map(String)}));
+const scIds=()=>arr(S.listes.scans).flatMap(x=>x.ids);
+const SCNOM="Schéma modifié",scNom=x=>x.n||SCNOM;
+/* Enregistre le scan ouvert : les pages d'abord, puis la liste. Un scan sans page n'est pas gardé. Les anciennes pages sont effacées par le ménage (cleanup). */
+async function scSave(){const L=arr(S.listes.scans).slice(),i=L.findIndex(x=>x.id===SCO);
+  for(const p of SCN)if(!p.id){const id=uid();await DB.put("fichiers",{id,name:"scan.jpg",type:"image/jpeg",blob:p.blob});p.id=id}
+  if(SCN.length){const x={id:SCO||uid(),n:scDraw.nm.trim(),d:i<0?Date.now():L[i].d,ids:SCN.map(p=>p.id)};if(i<0)L.unshift(x);else L[i]=x;SCO=x.id}else{if(i>=0)L.splice(i,1);SCO=null}
+  await DB.put("meta",{k:"listes",v:{...S.listes,scans:L}});S.listes.scans=L;await setDirty(true)}
+function scFerme(){SCN.forEach(p=>URL.revokeObjectURL(p.u));SCN=[];SCO=SCK=null;scDraw.nm=""}
+const scOpen=()=>{if(!SCB){scFerme();scDraw()}openOv("scan")};
+/* retour : du scan à la liste, de la liste à l'accueil */
+function scBack(){if(SCB)return;const f=!SCN.length;scFerme();if(f)closeOv("scan");else scDraw();renderHome()}
+const scVoir=id=>scJob(async()=>{const x=arr(S.listes.scans).find(s=>s.id===id);if(!x)return;const P=[];let bad=0;
+  for(const i of x.ids){const r=await DB.get("fichiers",i);try{const m=await scImg(r.blob);P.push({id:i,src:r.blob,blob:r.blob,q:SCALL,r:0,w:m.width,h:m.height,u:URL.createObjectURL(r.blob)})}catch(e){bad++}}
+  if(!P.length)throw new Error("pages illisibles");scFerme();SCO=id;SCN=P;scDraw.nm=x.n;scDraw();if(bad)toast(plural(bad,"page")+" illisible"+(bad>1?"s":"")+".")});
 function scDraw(){
-  const T=(t,f)=>`<div class="fh"><button class="hback" aria-label="Retour" onclick="${f}">${BACKSVG}</button><h2>${t}</h2></div>`,b=$("#scanb"),n=SCN.length,nm=$("#scnom")?$("#scnom").value:scDraw.nm||"";scDraw.nm=nm;
+  const T=(t,f)=>`<div class="fh"><button class="hback" aria-label="Retour" onclick="${f}">${BACKSVG}</button><h2>${t}</h2></div>`,b=$("#scanb"),n=SCN.length,nm=scDraw.nm||"",L=arr(S.listes.scans);
   if(SCK){const p=SCN[SCK.i];
     b.innerHTML=T("Page "+(SCK.i+1),"SCK=null;scDraw()")+`<p class="mut">Place les 4 ronds sur les coins de la feuille.</p>
       <div id="scz"><img src="${SCK.u}" alt="" draggable="false"><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polygon/></svg>${SCK.q.map((_,i)=>`<i data-i="${i}"></i>`).join("")}</div>
@@ -86,30 +101,34 @@ function scDraw(){
       e.onpointermove=m=>{const r=$("#scz").getBoundingClientRect(),q=SCK.q.map(x=>x.slice()),f=t=>Math.min(1,Math.max(0,t));q[e.dataset.i]=[f((m.clientX-r.left-dx)/r.width),f((m.clientY-r.top-dy)/r.height)];if(scOk(q)){SCK.q=q;scPose()}}};
       e.onpointerup=e.onpointercancel=()=>{e.onpointermove=null}});
     scPose();return}
-  b.innerHTML=T("Scan","closeOv('scan')")+(n?`<div class="scg">${SCN.map((p,i)=>`<button onclick="scEdit(${i})" aria-label="Page ${i+1}"><img src="${p.u}" alt=""><span>${i+1}</span></button>`).join("")}</div>
+  b.innerHTML=T("Scan","scBack()")+(n?`<div class="scg">${SCN.map((p,i)=>`<button onclick="scEdit(${i})" aria-label="Page ${i+1}"><img src="${p.u}" alt=""><span>${i+1}</span></button>`).join("")}</div>
       <p class="mut">${plural(n,"page")}, ${scPoids(SCN.reduce((s,p)=>s+p.blob.size,0))}. Touche une page pour la recadrer, la tourner ou la supprimer.</p>`
     :'<p class="mut">Prends chaque feuille en photo, bien à plat et en entier. Le classeur la redresse et en fait un PDF léger, une feuille par page.</p>')
     +`<div class="acts"><button${n?"":' class="p"'} onclick="$('#scfile').click()">${n?"+ Ajouter des pages":"Ajouter des photos"}</button></div>`
-    +(n?`<div class="fl" style="margin-top:12px"><span>Nom du PDF</span><input id="scnom" placeholder="Schéma modifié" value="${esc(nm)}"></div><div class="acts"><button class="p" onclick="scPdf()">Voir le PDF</button></div><div class="acts"><button class="d" onclick="scVide(this)">Nouveau scan</button></div>`:"")}
+    +(n?`<div class="fl" style="margin-top:12px"><span>Nom du PDF</span><input id="scnom" placeholder="${SCNOM}" value="${esc(nm)}" oninput="scDraw.nm=this.value" onchange="scRen()"></div><div class="acts"><button class="p" onclick="scPdf()">Voir le PDF</button></div><div class="acts"><button class="d" onclick="scVide(this)">Supprimer ce scan</button></div>`
+      :L.length?`<div class="k">Mes scans</div><div class="fli">${L.map(x=>`<button class="flr" onclick="scVoir('${esc(x.id)}')"><b>${esc(scNom(x))}</b><small>${x.ids.length} p., ${new Date(x.d).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"})}</small></button>`).join("")}</div>`:"")}
+/* scan pas encore enregistré (photos en cours) : le nom part avec lui */
+const scRen=async()=>SCO&&scSave().catch(()=>toast("Nom pas enregistré."));
 function scPose(){const z=$("#scz");if(!z||!SCK)return;z.querySelector("polygon").setAttribute("points",SCK.q.map(c=>c.join(",")).join(" "));z.querySelectorAll("i").forEach((e,i)=>{e.style.left=SCK.q[i][0]*100+"%";e.style.top=SCK.q[i][1]*100+"%"})}
 /* un seul travail à la fois ; les boutons attendent */
 async function scJob(f){if(SCB)return;SCB=true;$("#scanb").classList.add("busy");
   try{await f()}catch(e){toast("Échec : "+((e&&e.message)||"erreur"))}finally{SCB=false;$("#scanb").classList.remove("busy")}}
 function scFiles(e){const F=[...e.target.files];e.target.value="";
   return scJob(async()=>{let bad=0;for(let i=0;i<F.length;i++){toast(`Page ${i+1} sur ${F.length}…`);await new Promise(r=>setTimeout(r,30));
-      try{const src=await imgJpg(F[i],SCSRC,.92);if(!src){bad++;continue}const p={src,q:scCoins(await scImg(src)),r:0};await scPage(p);SCN.push(p);if(!SCK)scDraw()}catch(x){bad++}}
+      try{const src=await imgJpg(F[i],SCSRC,.92);if(!src){bad++;continue}const p={src,q:scCoins(await scImg(src)),r:0};await scPage(p);SCN.push(p);scDraw()}catch(x){bad++}}
+    if(SCN.length)await scSave();
     if(bad)toast(plural(bad,"photo")+" impossible"+(bad>1?"s":"")+" à lire.")})}
 function scEdit(i){if(SCB)return;const p=SCN[i];const u=URL.createObjectURL(p.src);if(scEdit.u)URL.revokeObjectURL(scEdit.u);scEdit.u=u;SCK={i,u,q:p.q.map(c=>c.slice())};scDraw()}
 /* Valider le recadrage ; t = tourner d'un quart de tour en plus */
 const scFin=t=>scJob(async()=>{const p=SCN[SCK.i],o={q:p.q,r:p.r};p.q=SCK.q;p.r=(p.r+t)%4;toast("Page en préparation…");await new Promise(r=>setTimeout(r,30));
-  try{await scPage(p)}catch(e){Object.assign(p,o);throw e}SCK=null;scDraw()});
-function scAvant(){if(SCB)return;const i=SCK.i;SCN.splice(i-1,0,SCN.splice(i,1)[0]);SCK=null;scDraw()}
-function scDel(){if(SCB)return;URL.revokeObjectURL(SCN.splice(SCK.i,1)[0].u);SCK=null;scDraw()}
-function scVide(b){if(SCB)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Effacer ces pages ?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Nouveau scan"},3000);return}
-  SCN.forEach(p=>URL.revokeObjectURL(p.u));SCN=[];$("#scnom").value="";scDraw()}
+  try{await scPage(p)}catch(e){Object.assign(p,o);throw e}await scSave();SCK=null;scDraw()});
+const scAvant=()=>scJob(async()=>{const i=SCK.i;SCN.splice(i-1,0,SCN.splice(i,1)[0]);SCK=null;await scSave();scDraw()});
+const scDel=()=>scJob(async()=>{URL.revokeObjectURL(SCN.splice(SCK.i,1)[0].u);SCK=null;await scSave();if(!SCN.length)scFerme();scDraw()});
+function scVide(b){if(SCB)return;if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Vraiment supprimer ?";setTimeout(()=>{delete b.dataset.ok;b.textContent="Supprimer ce scan"},3000);return}
+  return scJob(async()=>{SCN.forEach(p=>URL.revokeObjectURL(p.u));SCN=[];await scSave();scFerme();scDraw()})}
 /* Une page par photo, sans marge */
 const scPdf=()=>scJob(async()=>{let doc=null;
   for(const p of SCN){const L=p.w>p.h,k=297/Math.max(p.w,p.h),f=[p.w*k,p.h*k],o=L?"l":"p";
     if(doc)doc.addPage(f,o);else doc=pdfNew({unit:"mm",format:f,orientation:o});
     doc.addImage(await toData(p.blob),"JPEG",0,0,f[0],f[1])}
-  await showPdf(doc.output("blob"),safeDir($("#scnom").value.trim()||"Schéma modifié")+".pdf")});
+  await showPdf(doc.output("blob"),safeDir(scDraw.nm.trim()||SCNOM)+".pdf")});
