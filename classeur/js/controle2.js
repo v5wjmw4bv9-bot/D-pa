@@ -19,7 +19,7 @@ function isoC2Btn(f){if(!isoNew(f))return "";const n=isoSuiv(f);
 const ISOFAIT={cab:()=>"Câbles de puissance réparés ou remplacés.",cabm:()=>"Câbles de puissance contrôlés à part.",
   insp:t=>t.replace(/^Contrôler les /,"Contrôle des ").replace(/^Contrôler /,"Contrôle de "),net:t=>t.replace(/^Nettoyer et (sécher à chaud|étuver)/,"Nettoyage et séchage à chaud"),
   atel:()=>"Réparation en atelier de bobinage.",sec:t=>/faire tourner/.test(t)?"Séchage en faisant tourner à vide, régulateur débranché.":t.replace(/^Sécher/,"Séchage"),
-  rch:()=>"Résistance de réchauffage remplacée.",cond:t=>/résistance/.test(t)?"Résistance de réchauffage vérifiée et mise en service.":""};
+  chau:()=>"Bobinage réchauffé et séché.",rch:()=>"Résistance de réchauffage remplacée.",cond:t=>/résistance/.test(t)?"Résistance de réchauffage vérifiée et mise en service.":""};
 const isoFaits=L=>(L||[]).filter(a=>String(a.t||"").trim()&&(!a.k||ISOFAIT[a.k])).map(a=>({t:a.k&&!a.m?ISOFAIT[a.k](a.t):a.t,on:""})).filter(a=>a.t);
 /* nouvelle feuille : client et alternateur repris ; mesures, conditions, conclusion, date et signatures vides */
 function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd();pdfClose();S.cur=P.id;
