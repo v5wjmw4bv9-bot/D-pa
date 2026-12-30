@@ -22,8 +22,10 @@ const isoNew=f=>!!f&&f.iso===2&&isoD(f,"isoident").constr!==undefined;
 const ISOREC=[["ls",/leroy|nidec|\bLSA|\bTAL/i],["stam",/stamford|newage|\b(UC|HC)[IDM]?\s?\d|\bUC[IDM]\b|\bHC[IKM]\b/i],["mecc",/mecc|\bEC[OP]\s?\d/i],["mar",/marelli|\bM[JX]B/i],["std",/kohler|rehlko|sdmo/i]];
 /* bobinages auxiliaires d'excitation (AREP, Leroy-Somer), bornes X1-X2 et Z1-Z2 (demande de Gio 30/12) */
 const ISOAUX=/auxiliaire.*\b[XZ]1/i;
+/* tension nominale : case « Tension (V) », sinon l'ancienne case « Puissance / Tension » */
+const isoVn=ID=>String(ID.volt||"").trim()?ID.volt+" V":ID.pt;
 /* tension d'essai conseillée. Leroy-Somer : PMG 100 V, auxiliaires 250 V, le reste 500 V (table des notices, identique dans 13 notices). PMG à 500 V seulement si la notice le dit (Stamford HC, table 19 ; Mecc Alte, tous les bobinages) ; sinon 100 V : une tension trop haute peut l'abîmer */
-const isoUt=(f,r)=>{const c=r.circ||"",C=isoCt(f);return /^\s*stator principal/i.test(c)?isoUtOf(isoD(f,"isoident").pt)||500:ISOAUX.test(c)?250:/pmg/i.test(c)?(C===ISOK.stam||C===ISOK.mecc?500:100):500};
+const isoUt=(f,r)=>{const c=r.circ||"",C=isoCt(f);return /^\s*stator principal/i.test(c)?isoUtOf(isoVn(isoD(f,"isoident")))||500:ISOAUX.test(c)?250:/pmg/i.test(c)?(C===ISOK.stam||C===ISOK.mecc?500:100):500};
 const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":/c[âa]ble/i.test(c)?"cab":/réchauff/i.test(c)?"rch":ISOAUX.test(c)||/rotor|excit|pmg|polaire|induit|inducteur/i.test(c)?"ro":""};
 /* seuils d'une ligne ; pm = PMG quand la notice lui donne ses propres valeurs */
 const isoLim=(C,r)=>/pmg/i.test(r.circ||"")&&C.pm||C[isoGrp(r)];
@@ -107,7 +109,7 @@ const ISOREF={ls:["LSA 49.3",/^leroy[\s-]*somer(?![\wÀ-ÿ])[\s\-–/:,]*/i],sta
 const isoRefL=c=>c==="std"?"Référence (marque et modèle)":`Référence (ex : ${(ISOREF[c]||ISOREF.ls)[0]})`;
 const isoRefP=ID=>{const x=ISOREF[ID.constr],t=String(ID.type||"").trim();return x?[["Constructeur",ISOK[ID.constr].n],["Référence",t.replace(x[1],"")]]:ID.constr==="std"?[["Référence",t]]:[["Constructeur",""],["Marque / Type",t]]};
 function isoRefMaj(c){const e=document.querySelector('#edbody [data-k="type"]');if(e)e.closest(".fl").querySelector("span").textContent=isoRefL(c)}
-function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt")isoUtAll();isoAuto(d)}
+function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt"||d.k==="volt")isoUtAll();isoAuto(d)}
 /* après une saisie : un résultat ou un seuil choisi à la main est gardé ; une nouvelle mesure relance le calcul */
 function isoMaj(d){if(!isoNew(E))return;ISOP={k:d.k};const s=E.sections[d.s],r=d.r!=null&&s&&s.form==="iso"?s.rows[d.r]:null;
   if(r){if(d.k==="res"){if(r.res)r._rm=1;else delete r._rm}if(d.k==="seuil"){if(String(r.seuil||"").trim())r._sm=1;else delete r._sm}if(d.k==="val"||d.k==="val10")delete r._rm;if(d.k==="ip")delete r._ia}
@@ -169,7 +171,7 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
   /* bobinages : seulement des résultats durcis à la main. Le classeur ne connaît pas la raison : ni humidité supposée, ni séchage, elle est dans le commentaire */
   const main=p>0&&!pire(A)&&B.filter(r=>!isoOk(r.res)).every(r=>isoPlus(f,r)),mt=main?v.toUpperCase()+" — "+(p===2?"Ne pas remettre en service. ":"")+"Décision du technicien après vérification : "+B.filter(r=>!isoOk(r.res)).map(isoNomC).join(" ; ")+".":"";if(main)t=mt;
   const uni=x=>x.replace("humidité ou saleté probable. Humidité probable","humidité ou saleté probable");t=uni(t);/* pas deux fois la même chose */
-  if(isoUtOf(isoD(f,"isoident").pt)>500)N.push("Alternateur de 1 000 V ou plus : ces valeurs sont prévues pour la basse tension, suis la notice du constructeur.");
+  if(isoUtOf(isoVn(isoD(f,"isoident")))>500)N.push("Alternateur de 1 000 V ou plus : ces valeurs sont prévues pour la basse tension, suis la notice du constructeur.");
   if(C===ISOK.stam&&/\bP\s?80/i.test(isoD(f,"isoident").type||""))N.push("Stamford P80 : ces valeurs ne conviennent pas. Sa notice demande de mesurer le rotor sous 1 000 V DC : 200 MΩ sur une machine neuve, 100 MΩ sur une machine déjà en service.");
   if(p&&mq)N.push("Contrôles encore à faire : "+R.filter(r=>isoNb(r.val)==null).map(r=>isoNom0(r.circ)).join(", ")+".");
   if(isoFait(f).some(t=>/tourn/i.test(t))&&nb(isoD(f,"isomes").tbob)==null)N.push("Le groupe a tourné, le bobinage est chaud : choisis « À chaud » et saisis la température du bobinage.");

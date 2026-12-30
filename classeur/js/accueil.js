@@ -46,10 +46,10 @@ function isoProcSet(v){const [si,ri]=IP;E.sections[si].rows[ri].proc=v;isoProcBt
 function isoProcAll(){const [si,ri]=IP,s=E.sections[si],v=s.rows[ri].proc;let n=0;s.rows.forEach((r,k)=>{if(!r.proc){r.proc=v;n++;isoProcBtn(si,k)}});toast(n?`Procédure liée à ${n} autre(s) circuit(s)`:"Tous les circuits ont déjà une procédure")}
 /* Tension d'essai conseillée selon la tension nominale saisie (IEEE 43 ; la notice du constructeur prévaut) */
 function isoUtOf(t){const M=[...String(t||"").matchAll(/(\d+(?:[.,]\d+)?)\s*(kV|V)(?![a-z])/gi)];if(!M.length)return null;const m=M[M.length-1];let v=parseFloat(m[1].replace(",","."));if(/k/i.test(m[2]))v*=1000;return v<1000?500:v<=2500?1000:v<=5000?2500:5000}
-function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&id.data.pt);if(!st)return;
+function isoUtAll(){if(!E)return;const id=E.sections.find(x=>x.form==="isoident"),st=isoUtOf(id&&isoVn(id.data));if(!st)return;
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._um||isoNb(r.val)!=null)return;const u=String(isoUt(E,r));if(r.ut!==u){r.ut=u;const e=document.querySelector(`#edbody input[data-s="${si}"][data-r="${ri}"][data-k="ut"]`);if(e)e.value=u}})});
   toast(`Tension d’essai conseillée : ${st} V DC sur le stator principal, 500 V DC sur rotor, excitation et réchauffage, ${isoUt(E,{circ:"PMG"})} V DC sur PMG${isoCt(E)===ISOK.ls?", 250 V DC sur les bobinages auxiliaires":""} (selon IEEE 43 — la notice du constructeur prévaut)`)}
-document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(d&&d.k==="pt"&&d.d!=null)isoUtAll()});
+document.addEventListener("change",e=>{const d=e.target&&e.target.dataset;if(d&&(d.k==="pt"||d.k==="volt")&&d.d!=null)isoUtAll()});
 /* Titre du tableau d'isolement : la tension indiquée suit celle des relevés */
 function isoTitre(s){const t=s?s.titre:"Relevés d'isolement à 500 V DC (mesures à 1 et 10 minutes)";if(!s)return t;const U=[...new Set((s.rows||[]).map(r=>String(r.ut||"").trim()).filter(Boolean))];if(!U.length)return t;
   const st=(s.rows.find(r=>/^stator principal/i.test(r.circ||"")&&String(r.ut||"").trim())||{}).ut,txt=U.length===1?`à ${U[0]} V DC`:st&&U.filter(u=>u!==String(st).trim()).length===1&&U.includes("500")&&String(st).trim()!=="500"?`à ${String(st).trim()} V DC (stator principal) et 500 V DC`:"(tension d'essai : voir tableau)";
