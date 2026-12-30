@@ -153,7 +153,7 @@ const autoOf=f=>!clientOf(f)&&AUTO.find(a=>norm(a[0])===norm(f.categorie||""));
 /* Dossiers rangés dans un dossier : S.listes.parent = { clé du dossier : "d:<dossier parent>" }
    Les grands dossiers de l'accueil (FIXK) restent toujours à l'accueil. */
 const okKey=v=>v==="c"||(v.startsWith("a:")&&AUTO.some(a=>"a:"+a[0]===v))||(v.startsWith("d:")&&S.listes.dossier.includes(v.slice(2)));
-const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","k","f"]);/* t = « Mesures » (voir calculs.js) ; k = « Calculs » (voir groupe.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
+const FIXK=["c"].concat(AUTO.map(a=>"a:"+a[0]),["t","k","s","f"]);/* s = « Scan » (voir scan.js) ; t = « Mesures » (voir calculs.js) ; k = « Calculs » (voir groupe.js) ; f = dossier « À finir » (fiches pas terminées, demandé par Gio 20/12) */
 const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];return v&&v!==k&&okKey(v)?v:null};
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
 /* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
@@ -170,7 +170,7 @@ const FSVG='<svg viewBox="0 0 100 74" aria-hidden="true"><defs><linearGradient i
 const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} onclick="${click}">${ico||FSVG}<b>${nm}</b><small>${info}</small></div>`;
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
-const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",f:"#C48835"};
+const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",s:"#3F8FB5",f:"#C48835"};
 /* carrés pleins, dessin blanc : hors de l'accueil (Clients dans « + Nouvelle fiche », « À écrire » dans Mesures) */
 const ICO={
   c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
@@ -189,10 +189,11 @@ const LICO={
   "a:Expérience":'<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   t:'<path d="m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0"/>',
   k:'<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M16 14v4M16 10h.01M12 10h.01M8 10h.01M12 14h.01M8 14h.01M12 18h.01M8 18h.01"/>',
+  s:'<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h8M7 12h10M7 16h6"/>',
   f:'<path d="M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>'};
 const DICO='<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>';/* dossier personnel */
 const htile=(k,nm,info,click)=>{const ic=`<span class="hi"><svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]||DICO}</svg></span>`,n=k==="f";
-  return `<div class="card fold hc${k==="f"?" hf":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${ICOL[k]||ICOL.c}" onclick="${click}">${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
+  return `<div class="card fold hc${k==="f"?" hf":k==="s"?" hs":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${ICOL[k]||ICOL.c}" onclick="${click}">${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
 const tile=(k,nm,info,click)=>par(k)===null?htile(k,nm,info,click):ftile(esc(nm),info,click,` data-key="${esc(k)}"`);
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm).concat(phKeys())).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
@@ -201,6 +202,7 @@ function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boo
   S.listes.dossier.forEach((v,i)=>{const k="d:"+v,n=base.filter(f=>f.dossier===v).length;FD.push([k,tile(k,v,cnt(n,k),`openPd(${i})`)])});
   FD.push(["t",tile("t","Mesures",plural(CALC.length,"mesure"),"openTst()")]);
   FD.push(["k",tile("k","Calculs",plural(GEC.length,"calcul"),"openTst(true,'k')")]);
+  FD.push(["s",tile("s","Scan","photos en PDF léger","scOpen()")]);
   const nf=S.fiches.filter(f=>f.afinir).length;if(nf)FD.push(["f",tile("f","À finir",plural(nf,"fiche"),"openAf()")]);/* seulement s'il y a des fiches à finir (choix de Gio) ; en dernier, sur toute la largeur */
   const L=FD.filter(x=>par(x[0])===want),O=S.listes.ordre||[],pos=k=>{const i=O.indexOf(k);return i<0?1e6:i},fx=k=>{const i=FIXK.indexOf(k);return k==="f"?100:i<0?99:i};
   L.forEach((x,i)=>x.i=i);L.sort((a,b)=>fx(a[0])-fx(b[0])||pos(a[0])-pos(b[0])||a.i-b.i);

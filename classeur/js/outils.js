@@ -16,6 +16,7 @@
    editeur.js   modifier une fiche, rubriques, photos annotées
    pdf.js       fabrication et aperçu des PDF, signature du client
    photos.js    dossiers photos du client (photos allégées)
+   scan.js      « Scan » : photos de feuilles → PDF pleine page, léger
    orthographe.js bouton « Corriger l’orthographe » (LanguageTool)
    demarrage.js lancement du classeur (toujours en dernier)
    Tous les fichiers partagent les mêmes variables : un nom ne doit être déclaré qu'une fois.

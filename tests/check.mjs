@@ -575,6 +575,23 @@ await pg.mouse.up(); await wait(300);
 const ord = await pg.evaluate(() => [...document.querySelectorAll("#flds .fold")].map(x => x.dataset.key).filter(k => k.startsWith("d:")).join(","));
 ok(ord === "d:B,d:Z,d:A", "glisser un dossier change l'ordre (" + ord + ")");
 
+// « Scan » : photo d'une feuille de travers sur une table → page redressée, blanchie, pleine page
+await wait(700);/* après le glisser d'un dossier, les touchers sont ignorés un instant */
+const scn = await pg.evaluate(async () => {
+  const r = {}, c = document.createElement("canvas"); c.width = 2000; c.height = 1500; const g = c.getContext("2d");
+  g.fillStyle = "#7a5a3a"; g.fillRect(0, 0, 2000, 1500); g.fillStyle = "#c8c2b4"; g.beginPath();[[300, 200], [1700, 260], [1760, 1250], [240, 1200]].forEach(p => g.lineTo(...p)); g.fill();
+  const o = g.createLinearGradient(0, 0, 2000, 0); o.addColorStop(.4, "rgba(0,0,0,0)"); o.addColorStop(.9, "rgba(0,0,0,.4)"); g.fillStyle = o; g.fillRect(0, 0, 2000, 1500); g.fillStyle = "#c02020"; g.fillRect(900, 650, 200, 120);
+  const b = await new Promise(z => c.toBlob(z, "image/jpeg", .9)), av = [S.fiches.length, (await DB.keys("fichiers")).length].join(), F = [new File([b], "a.jpg", { type: "image/jpeg" }), new File(["x"], "b.jpg", { type: "image/jpeg" })];
+  goUp('c'); document.querySelector('#flds [data-key="s"]').click(); r.ouvert = document.getElementById("scan").classList.contains("on") && !document.getElementById("scnom");
+  await scFiles({ target: { files: F, value: "" } }); r.uneSeule = SCN.length === 1/* photo illisible refusée */; const p = SCN[0];
+  r.coins = [[.15, .133], [.85, .173], [.88, .833], [.12, .8]].every((q, i) => Math.hypot(p.q[i][0] - q[0], p.q[i][1] - q[1]) < .02); r.a4 = Math.abs(p.w / p.h - Math.SQRT2) < .01;
+  const px = scPix(await scImg(p.blob), 400), at = (x, y) => { const i = ((y * px.height | 0) * px.width + (x * px.width | 0)) * 4; return [...px.data.slice(i, i + 3)] };
+  r.blanc = [[.05, .1], [.95, .1], [.9, .9], [.1, .9]].every(q => at(...q).every(v => v > 240)); const ro = at(.5, .53); r.rouge = ro[0] > 120 && ro[1] < 80; r.leger = p.blob.size < b.size;
+  scEdit(0); r.quatre = document.querySelectorAll("#scz i").length === 4; await scFin(1); r.tourne = p.h > p.w && !SCK;
+  window.__imgs = []; document.getElementById("scnom").value = "Schéma GE/2"; await scPdf(); const im = window.__imgs[0]; r.pleinePage = im[1] === 0 && im[2] === 0 && Math.abs(im[3] - 210) < 1 && im[4] === 297; r.nom = PV && PV.name === "Schéma GE-2.pdf"; pdfClose();
+  r.rienGarde = [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; r.croise = !scOk([[0, 0], [1, 1], [1, 0], [0, 1]]);
+  const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; scVide(vb); r.vide = SCN.length === 0; closeOv("scan"); return r });
+ok(Object.values(scn).every(Boolean), "« Scan » : feuille trouvée et redressée, fond blanc, couleurs gardées, PDF pleine page (" + JSON.stringify(scn) + ")");
 // Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
 const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
   const big = [...document.querySelectorAll("#flds [data-fix]")].map(x => x.dataset.key).join(",");
@@ -588,10 +605,10 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, sans filtres (" + acc.big + ")");
+ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k,s" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, Scan, sans filtres (" + acc.big + ")");
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
-ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+ok(acc.back && acc.cl && acc.home === 7, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
