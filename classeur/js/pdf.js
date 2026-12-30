@@ -152,7 +152,8 @@ function isoDoc(f,dn,doc0,nf){
    HD.forEach(([t],c)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,TW2[c],RH2+1,"FD");rt(t,xx+TW2[c]/2,y+RH2/2+1.6,true,8,"center");xx+=TW2[c]});y+=RH2+1;
    ROWS2.forEach(([q,col,a,b2,c2])=>{xx=M;[q,a,b2,c2].forEach((t,c)=>{doc.setDrawColor(60);doc.rect(xx,y,TW2[c],RH2);rt(t,xx+TW2[c]/2,y+RH2/2+1.1,c===0,8,"center",c===0?col:null);xx+=TW2[c]});y+=RH2});
    if(f.iso===2)wrap("IP = isolement à 10 min / isolement à 1 min. Si l'isolement à 1 min dépasse 5 000 MΩ (5 GΩ)"+(CR?" à 40 °C":"")+", l'isolant est très bon et l'IP n'est pas pris en compte.",TW,false,7.5).forEach((l,n)=>{y+=n?3.3:3.4;rt(l,M,y,false,7.5,null,G)});
-   else{y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
+   if(CT===ISOK.mar){y+=3.3;rt("La notice Marelli ne donne pas de valeur pour le rotor et l'excitatrice : les valeurs ci-dessus sont retenues par prudence.",M,y,false,7.5,null,G)}
+   if(f.iso!==2){y+=3.4;rt("L'IP est peu significatif si l'isolement à 1 min dépasse 5 000 MΩ.",M,y,false,7.5,null,G);
    y+=3.3;rt("Seuils : minimum constructeur courant / recommandation IEEE 43 (stator BT, à 40 °C) ; la notice du modèle prévaut.",M,y,false,7.5,null,G);
    y+=3.3;rt("Références : IEEE Std 43-2013 · IEC 60034-27-4:2018 (NF EN IEC 60034-27-4) · notice du constructeur de l'alternateur.",M,y,false,7.5,null,G)}}
   // 5. observations

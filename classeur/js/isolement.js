@@ -4,13 +4,15 @@
 /* seuils des notices, valeurs ramenées à 40 °C : Leroy-Somer réf. 5382 fr (5 MΩ minimum au stator, rotor, excitatrice et PMG ; non conforme en dessous, choix de Gio 26/12), Stamford HC (5 en service, 10 neuf), Mecc Alte ECP (5 MΩ minimum), Marelli MJB 160 (30 MΩ à 20 °C = 7,5 à 40 °C, interdit en dessous) */
 /* Standard : fiche générique (pas un document REHLKO), mêmes seuils partout, 1 et 5 MΩ (choix de Gio 26/12) */
 /* [non conforme sous, conforme à partir de, 1 = strictement au-dessus] en MΩ ; st = stator principal, ro = rotor, excitation, PMG */
+/* sec : température de séchage de la notice (sinon 50-80 °C : Marelli 80 au plus, Stamford 90 au plus) ; mrch : isolement minimum de la résistance de réchauffage (Leroy-Somer 5 MΩ, sinon plus de 1 MΩ) */
 const ISOK={
   std:{n:"Standard",st:[1,5,1],ro:[1,5,1]},
-  ls:{n:"Leroy-Somer",st:[5,5],ro:[5,5]},
+  ls:{n:"Leroy-Somer",sec:"75 °C maximum",mrch:5,st:[5,5],ro:[5,5]},
   stam:{n:"Stamford",st:[5,10],ro:[5,10],pm:[3,5]},
-  mecc:{n:"Mecc Alte",st:[5,5],ro:[5,5]},
+  mecc:{n:"Mecc Alte",sec:"50-60 °C",st:[5,5],ro:[5,5]},
   mar:{n:"Marelli Motori",ip:1.5,st:[7.5,7.5],ro:[2,5]}};
 const ISOETAT=["À froid (avant démarrage)","À chaud (après essai)"];
+const isoSec=C=>"("+(C.sec||"50-80 °C")+")";
 const fr=x=>String(x).replace(".",",");
 const isoD=(f,k)=>(f.sections.find(s=>s.form===k)||{}).data||{};
 const isoCt=f=>f&&f.iso===2?ISOK[isoD(f,"isoident").constr]||null:null;
@@ -39,7 +41,7 @@ function isoIp(r){const v=isoNb(r.val),w=isoNb(r.val10);return v&&w!=null?Math.r
 const isoIpOk=(f,r)=>(isoR40(f,r)??isoNb(r.val))<=5000;
 function isoSt(f,r){const C=isoCt(f),g=isoGrp(r),v=isoNb(r.val);if(!C||v==null)return "";
   const bob=g==="st"||g==="ro";let L=bob&&!r._sm?isoLim(C,r):null,sm=false;
-  if(!L){const N=[...String(r.seuil||"").matchAll(/([0-9]+(?:[.,][0-9]+)?)/g)].map(m=>nb(m[1]));if(!N.length)return "";L=[N[0],N[1]==null?N[0]:N[1]];sm=true}
+  if(!L){const N=[...String(r.seuil||"").matchAll(/([0-9]+(?:[.,][0-9]+)?)/g)].map(m=>nb(m[1]));if(!N.length)return "";L=[N[0],N[1]==null?N[0]:N[1]];sm=!/^\s*≥/.test(r.seuil)}
   const x=isoR40(f,r)??v,ip=bob&&isoIpOk(f,r)?isoIp(r):null;
   if(x<L[0]||(sm&&x<=L[0])||(ip!=null&&ip<(g==="st"&&C.ip||1)))return "Non conforme";
   return (L[2]?x<=L[1]:x<L[1])||(ip!=null&&ip<2)?"À surveiller":"Conforme"}
@@ -52,6 +54,7 @@ function isoRchSet(el){isoD(E,"isoident").rch=el.checked?"1":"";isoRchR(E).forEa
 function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{const g=isoGrp(r),put=(k,v)=>{if(r[k]===v)return;r[k]=v;const e=document.querySelector(`#edbody [data-s="${si}"][data-r="${ri}"][data-k="${k}"]`);if(e&&e!==document.activeElement)e.value=v};
     if((g==="st"||g==="ro")&&!r._sm)put("seuil",C[g]?isoLimT(isoLim(C,r)):"");
+    if(g==="rch"&&!r._sm)put("seuil",C.mrch?"≥ "+C.mrch+" MΩ":"> 1 MΩ");
     if(/pmg/i.test(r.circ||"")&&!r._um)put("ut",C===ISOK.ls?"100":"500");
     if(isoNb(r.val)&&isoNb(r.val10)!=null)put("ip",fr(isoIp(r)));
     if(!r._rm)put("res",isoSt(E,r));
@@ -106,7 +109,7 @@ function isoDiag(f){const C=isoCt(f),RC=isoRch(f),V=isoEnv(f),R=f.sections.filte
     pire=L=>L.some(r=>r.res==="Non conforme")?2:L.some(r=>r.res==="À surveiller")?1:0,x=r=>isoR40(f,r)??isoNb(r.val),st=B.filter(r=>isoGrp(r)==="st"),ro=B.filter(r=>isoGrp(r)==="ro"),p=pire(B),N=[],mq=R.length-fait.length;
   const tM=B.length&&V.Tb==null,seuil=[["st",st,"stator"],["ro",ro,"rotor / excitation"]].filter(([,L])=>pire(L)).map(([,L,n])=>{const l=L.filter(r=>!isoOk(r.res)).map(r=>isoLim(C,r)).sort((a,b)=>b[1]-a[1])[0];return (l[2]?"plus de ":"au moins ")+fr(l[1])+" MΩ ("+n+")"}).join(", ");let c="",t="",v="";
   if(!fait.length)t="Saisis les mesures : la décision s’affiche ici.";
-  else if(p===2){c="nc";v="Non conforme";t="NON CONFORME — Interdiction de démarrer. "+isoLoc(fait)+"Débrancher les câbles de puissance et refaire la mesure. Si le défaut persiste : nettoyer et sécher à chaud (50-80 °C). Valeur attendue : "+seuil+"."}
+  else if(p===2){c="nc";v="Non conforme";t="NON CONFORME — Interdiction de démarrer. "+isoLoc(fait)+"Débrancher les câbles de puissance et refaire la mesure. Si le défaut persiste : nettoyer et sécher à chaud "+isoSec(C)+". Valeur attendue : "+seuil+"."}
   else if(p===1){c="as";v="À surveiller";t=B.some(r=>r.res==="À surveiller"&&x(r)<=1)?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et mesure trop basse (1 MΩ ou moins) : ne pas faire tourner. Sécher à l’air chaud"+(RC?" ou avec la résistance de réchauffage":"")+", puis refaire les mesures.":A.some(r=>isoGrp(r)==="cab"&&!isoOk(r.res))?"À SURVEILLER — "+isoLoc(fait)+"Humidité probable et câbles de puissance en défaut : ne pas faire tourner. Réparer les câbles, sécher, puis refaire les mesures.":"À SURVEILLER — "+isoLoc(fait)+"Humidité probable. Faire tourner le groupe à vide 15 à 30 min, régulateur débranché, pour sécher, puis refaire les mesures."}
   else if(pire(A)){c="nc";v="Non conforme";t="Bobinages conformes, mais défaut sur : "+A.filter(r=>!isoOk(r.res)).map(isoNom).join(", ")+". À débrancher et à réparer avant de remettre en service."}
   else if(!B.length)t="Aucune mesure de bobinage pour le moment.";
@@ -159,7 +162,7 @@ function isoTodo(G){if(!G.v)return [];const L=[],add=(k,t)=>L.push({k,t}),f=E,R=
   if(cabKo)add("cab","Réparer ou remplacer les câbles de puissance en défaut, puis refaire la mesure.");
   else if(G.p===2&&st.length&&!cab)add("cabm","Contrôler les câbles de puissance à part, débranchés de l'alternateur.");
   if(st.some(r=>r.res==="Non conforme")&&ou)add("insp","Contrôler "+ou+" : bornes, branchements et bobinages.");
-  if(G.p===2){add("net","Nettoyer et sécher à chaud (50-80 °C) : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".");add("atel","Si la mesure reste trop basse : envoyer l'alternateur dans un atelier de bobinage.")}
+  if(G.p===2){add("net","Nettoyer et sécher à chaud "+isoSec(C)+" : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".");add("atel","Si la mesure reste trop basse : envoyer l'alternateur dans un atelier de bobinage.")}
   else if(G.p===1){add("sec",tourne?"Sécher : faire tourner à vide 15 à 30 min, régulateur débranché.":"Sécher à l'air chaud"+(rch||!isoRch(f)?"":" ou avec la résistance de réchauffage")+" : "+quoi+".");add("ref","Refaire le contrôle après séchage. Valeur attendue : "+but+".")}
   if(rch)add("rch","Remplacer la résistance de réchauffage en défaut.");else if(G.V.cond)add("cond",isoRch(f)?"Vérifier la résistance de réchauffage et la mettre en service.":"Garder le groupe au sec : air trop humide pendant le contrôle.");
   if(!bad.length){add("reb","Rebrancher et resserrer tout ce qui a été débranché (câbles, régulateur, sondes).");add("ess","Faire un essai de fonctionnement.")}
