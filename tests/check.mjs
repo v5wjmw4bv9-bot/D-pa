@@ -816,10 +816,17 @@ const pa = await pg.evaluate(async () => { const r = [], f = modelOf("presence")
   const jr = phDirs("client photos")[1]; r.push(phDirs("client photos").length, /^\d\d-\d\d-\d{4}$/.test(jr.n) && jr.ids.length === 2, S.ph.a === 1);
   openOv("tpl"); $("#tplph").click(); await phFiles(un()); r.push(jr.ids.length + phDirs("client photos")[1].ids.length > 4); inp.click = clic;
   const d2 = document.querySelector('#list .dh + .row button.d'); await phDel(d2); await phDel(d2); phOpen(0);
+  // « Encadrer » : l'original ne change pas, l'enregistrement prend la photo encadrée, le cadre s'enlève, rien ne traîne
+  { const k = "client photos", c0 = (await DB.get("fichiers", ids[0])).blob.size, nb = async () => (await DB.keys("fichiers")).length, n0 = await nb(), an = () => phDirs(k)[0].an, red = async b => { const d = scPix(await scImg(b), 1600).data; let n = 0; for (let i = 0; i < d.length; i += 4)if (d[i] > 180 && d[i + 1] < 130) n++; return n > 500 };
+    const cadre = async () => { document.querySelector("#list .thumbs .scr").click(); for (let i = 0; i < 100 && (!A || SCB); i++) await new Promise(z => setTimeout(z, 20)) };
+    await cadre(); A.shapes.push({ t: "r", x: 800, y: 600, rx: 300, ry: 200 }); await annClose(false); r.push(!an() && await nb() === n0);
+    await cadre(); A.shapes.push({ t: "r", x: 800, y: 600, rx: 300, ry: 200 }); await annClose(true); await load(); await cleanup(0); const x = an()[ids[0]], zb = await clientPhotoEntries(k, [], "P/");
+    r.push(!!x && await red((await DB.get("fichiers", x.rid)).blob) && (await DB.get("fichiers", ids[0])).blob.size === c0 && zb.length === 1 && document.querySelector("#list .thumbs img").dataset.f === x.rid && usedIds([]).has(x.rid));
+    phOpen(0); await cadre(); r.push(A.shapes.length); annUndo(); await annClose(true); r.push(!an() && await nb() === n0 && document.querySelector("#list .thumbs img").dataset.f === ids[0]) }
   const z = await clientPhotoEntries("client photos", clientFiches("client photos"), "Photos Client Photos/"); r.push(z.map(x => x.n).join(","));
   const del = document.querySelector('#list .dh + .row button.d'); await phDel(del); await phDel(del); r.push(phDirs("client photos").length, !!(await DB.get("fichiers", ids[0])), S.ph === null);
   await DB.del("fiches", f.id); await load(); S.client = null; S.ph = null; renderHome(); return r.join("|") });
-ok(pa === "false|true|1|1600|true|Client/Scan document/Photo|false|1|2|true|true|true|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false|true", "dossiers photos du client (" + pa + ")");
+ok(pa === "false|true|1|1600|true|Client/Scan document/Photo|false|1|2|true|true|true|true|true|1|true|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false|true", "dossiers photos du client (" + pa + ")");
 
 // Anciennes fiches (enregistrées avant les dernières modifications, parfois incomplètes) : elles s'ouvrent, se modifient et donnent un PDF
 const anc = await pg.evaluate(async () => {
