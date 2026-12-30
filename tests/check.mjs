@@ -1043,7 +1043,10 @@ const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); c
   G2.sections.find(s => s.form === "iso").rows.forEach(x => { x.on = "1" }); [n, t] = await lire(G2); r.cochee = n === 1 && cl();
   E = modelOf("iso2"); edOpen(); const ch = k => document.querySelector(`#edbody input[data-k="${k}"]`); r.ecran = !!ch("tnom") && !ch("cnom"); document.getElementById("clion").click(); r.ecran2 = !!ch("cnom") && document.getElementById("clion").checked; closeOv("ed");
   E = modelOf("iso"); edOpen(); r.ecran1 = !!ch("cnom") && !document.getElementById("clion"); closeOv("ed"); E = null;
-  [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && cl() && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); return r }).catch(e => ({ erreur: String(e), ok: false }));
+  [n, t] = await lire(exOf("iso")); r.feuille1 = n === 1 && cl() && t.includes("IEEE Std 43-2013") && !t.includes("Déconnectés") && t.includes("PMG (si équipé)"); /* date du jour mise à la première signature, date déjà choisie gardée ; phrase sur la tension d'essai (PMG seule à 100 V) */
+  E = modelOf("iso2"); edOpen(); { const sg = isoD(E, "sign"), k = E.sections.findIndex(s => s.form === "sign"), go = q => { sigOpen(k, q); SG.d = true; sigClose(true) }; go("sigT"); const t = new Date(), v = sg.date; r.dateSign = /^\d{4}-\d\d-\d\d$/.test(v || "") && +v.slice(8) === t.getDate() && +v.slice(5, 7) === t.getMonth() + 1; sg.date = "2027-01-04"; go("sigC"); r.dateGardee = sg.date === "2027-01-04" }
+  isoD(E, "isoident").constr = "ls"; isoD(E, "isoident").pt = "400 V"; { const o = window.toast; let m = ""; window.toast = x => { m = x }; isoUtAll(); window.toast = o; r.phraseTension = m.includes("excitation et réchauffage, 100 V DC sur PMG (") } closeOv("ed"); E = null;
+  return r }).catch(e => ({ erreur: String(e), ok: false }));
 ok(Object.values(is2).every(v => v === true), "contrôle d'isolement 2 : lignes au choix (" + JSON.stringify(is2) + ")");
 
 // Feuille d'isolement 2 : seuils constructeur, correction à 40 °C, point de rosée, assistant, 1 page A4
