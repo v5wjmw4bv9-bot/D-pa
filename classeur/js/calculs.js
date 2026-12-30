@@ -1,25 +1,27 @@
 /* ---------- MESURES et CALCULS : tuiles « Mesures » et « Calculs » de l'accueil, l'écran d'un calcul (listes dans capteurs.js et groupe.js) ----------
    Le technicien tape ses mesures, le résultat s'affiche tout de suite. Les mesures ne sont pas enregistrées (gardées tant que la page est ouverte).
    Un calcul peut être lié à une fiche du classeur : S.listes.tests = { clé du calcul : id de la fiche } (compris dans l'export). */
-const CCV={};let CCK=null,CCO=null;/* mesures tapées, par calcul ; calcul ouvert ; titre ouvert dans « Mesures » ou « Calculs » */
+const CCV={};let CCK=null,CCO=null,CCU=null,CCR=null;/* mesures tapées, par calcul ; calcul ouvert ; titre ouvert dans « Mesures » ou « Calculs » ; case de l’unité touchée (GEU) ; unité où revenir */
 const ccDef=k=>CALC.concat(GEC).find(c=>c.k===k);
 const ccNew=c=>Object.fromEntries(c.f.map(([k,,o={}])=>[k,o.opt?o.opt[0]:o.def||""]).concat([["#",{}]]));/* "#" = ordre dans lequel les cases ont été tapées */
 const ccProc=k=>{const id=(S.listes.tests||{})[k];return id&&S.fiches.find(f=>same(f.id,id))};
 /* S.tk = l'icône ouverte ("t" Mesures, "k" Calculs) ; S.tst : true = l'écran de l'icône, "w" = À écrire */
 const openTst=(v,k)=>{openAf();S.af=false;CCO=null;S.tst=v||true;S.tk=k||"t";renderHome()};
 const ccSet=()=>S.tk==="k"?GEC:CALC,ccNom=()=>S.tk==="k"?"Calculs":"Mesures";
-/* contenu de « Mesures » ou « Calculs » (appelé par renderList) : « À écrire » en haut (Mesures seulement), puis une grande ligne par titre, sans dossiers, qui s’ouvre sur place (Gio 28/12) ; pendant une recherche, seulement les calculs trouvés (nom, autres mots, titre de la procédure liée) */
+/* contenu de « Mesures » ou « Calculs » (appelé par renderList) : « À écrire » en haut (Mesures seulement), puis une grande ligne par titre, sans dossiers, qui s’ouvre sur place (Gio 28/12) ; dans « Calculs », des icônes (Gio 30/12) ; pendant une recherche, seulement les calculs trouvés (nom, autres mots, titre de la procédure liée) */
 const ccFind=W=>ccSet().filter(c=>{const p=ccProc(c.k),t=" "+norm([c.n,c.ti,c.d,c.mo,p?p.titre:""].join(" ")).replace(/[(’']/g," ");return W.every(w=>t.includes(" "+w))/* début de mot : « pt » ne trouve pas « capteur » */});
 /* une ligne par calcul : le nom seul, toucher ouvre le calcul */
-const ccRows=L=>`<div class="ccrows">${L.map(c=>`<button onclick="ccOpen('${c.k}')">${esc(c.n)}</button>`).join("")}</div>`;
+const ccRows=(L,u)=>`<div class="ccrows">${L.map(c=>`<button onclick="ccOpen('${c.k}'${u?`,null,'${u}'`:""})">${esc(c.n)}</button>`).join("")}</div>`;
 /* les titres : toucher ouvre ou referme ses calculs dessous, un seul ouvert à la fois ; la ligne touchée ne bouge pas sous le doigt */
-const ccTits=()=>ccDoss().map((d,i)=>`<div class="ccx${d===CCO?" on":""}"><button class="cct" aria-expanded="${d===CCO}" onclick="ccTit(${i})">${esc(d)}<i>${ccDe(d).length}</i></button>${d===CCO?ccRows(ccDe(d)):""}</div>`).join("");
-function ccTit(i){const y=()=>document.querySelectorAll("#list .cct")[i].getBoundingClientRect().top,a=y(),d=ccDoss()[i];CCO=CCO===d?null:d;renderHome();document.querySelectorAll("#list .cct")[i].focus({preventScroll:true});window.scrollBy(0,y()-a)}
+const ccTits=()=>ccDoss().map((d,i)=>`<div class="ccx${d===CCO?" on":""}"><button class="cct" data-d aria-expanded="${d===CCO}" onclick="ccTit(${i})">${esc(d)}<i>${ccDe(d).length}</i></button>${d===CCO?ccRows(ccDe(d)):""}</div>`).join("");
+/* « Calculs » : une icône ovale par unité, puis une par mot (« Puissance » s'ouvre par les unités) ; un mot avec un seul calcul l'ouvre directement, sinon ses calculs se montrent sous sa rangée */
+const ccIcos=()=>`<div class="cci">${GEU.map(([u,k])=>`<button class="ccun" onclick="ccOpen('p','${k}')">${u}</button>`).join("")}${ccDoss().map((d,i)=>{const L=ccDe(d),on=d===CCO;return `<button data-d ${L.length<2?`onclick="ccOpen('${L[0].k}')"`:`aria-expanded="${on}" onclick="ccTit(${i})"`}>${esc(d)}</button>`+(on?ccRows(L):"")}).join("")}</div>`;
+function ccTit(i){const b=()=>document.querySelectorAll("#list [data-d]")[i],y=()=>b().getBoundingClientRect().top,a=y(),d=ccDoss()[i];CCO=CCO===d?null:d;renderHome();b().focus({preventScroll:true});window.scrollBy(0,y()-a)}
 /* titres = le « do » de chaque calcul, dans l'ordre de la liste */
-const ccDoss=()=>[...new Set(ccSet().map(c=>c.do))],ccDe=d=>ccSet().filter(c=>c.do===d);
+const ccDoss=()=>[...new Set(ccSet().map(c=>c.do).filter(Boolean))],ccDe=d=>ccSet().filter(c=>c.do===d);
 const ccList=W=>{const n=S.tk==="k"?0:ccTodo().length,F=W.length?ccFind(W):[],hd=`<div class="dh"><button onclick="${W.length?"qClear()":"goUp(S.tk)"}">‹ ${W.length?ccNom():"Accueil"}</button><h2>${ccNom()}</h2></div>`;
   if(W.length)return hd+(F.length?ccRows(F):`<div class="empty">${S.tk==="k"?"Aucun calcul":"Aucune mesure"} ne correspond.</div>`);
-  return hd+(n?`<div class="ccrows ccaf"><button id="cctodo" onclick="openTst('w')">À écrire<i>${plural(n,"procédure")}</i></button></div>`:"")+ccTits()};
+  return hd+(n?`<div class="ccrows ccaf"><button id="cctodo" onclick="openTst('w')">À écrire<i>${plural(n,"procédure")}</i></button></div>`:"")+(S.tk==="k"?ccIcos():ccTits())};
 /* « À écrire » (demandé par Gio 27/12, comme « À finir ») : un calcul y reste tant qu'aucune procédure ne lui est liée */
 const ccTodo=()=>CALC.filter(c=>!ccProc(c.k));
 const ccTodoH=()=>`<div class="dh"><button onclick="openTst()">‹ Mesures</button><h2>À écrire</h2></div>`+ccTodo().map(c=>`<div class="card" style="border-left-color:${ICOL.f}" onclick="ccWrite('${c.k}')"><h2>${esc(c.ti)}</h2><span class="mut">Toucher pour l’écrire</span></div>`).join("")
@@ -29,7 +31,9 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
   try{await DB.put("meta",{k:"listes",v:S.listes})}catch(e){toast("Échec de l’enregistrement.");return}E=f;edOpen()}
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
-function ccOpen(k){CCK=k;ccDraw();openOv("calc");$("#calc").scrollTop=0}
+/* u = case mise en grand en haut de « Puissance » ; r = unité d'où l'on vient (le retour y ramène) */
+function ccBack(){if(CCR)ccOpen("p",CCR);else closeOv("calc")}
+function ccOpen(k,u,r){CCK=k;CCU=u||null;CCR=r||null;ccDraw();openOv("calc");$("#calc").scrollTop=0}
 /* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « En choisir une autre » dans le menu de l'appui long, on la remontre */
 function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(),p=ccProc(CCK),E=ccLies(c,V);
   const F=k=>c.f.find(x=>x[0]===k),sel=k=>`<select data-c="${k}" onchange="ccIn(this)"${F(k)[2].dans?' class="ccu" aria-label="Unité"':""}>${F(k)[2].opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
@@ -37,13 +41,13 @@ function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}${E.includes(k)?`<button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(F(k)[1])}">×</button>`:""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)"${c.eq?' onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"':""}>`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
   const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`:o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
-  if(c.duo){$("#calcb").className="box ccge ccduo";$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><h2>${esc(c.n)}</h2><button class="lk" onclick="ccClr()">Effacer</button></div>`
+  if(c.duo){const u=GEU.find(x=>x[1]===CCU);$("#calcb").className="box ccge ccduo";$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="ccBack()">${BACKSVG}</button><h2>${esc(u?u[0]:c.n)}</h2><button class="lk" onclick="ccClr()">Effacer</button></div>`
     +`<div class="ccsr"><div class="ccseg">${F("ty")[2].opt.map(x=>`<button data-ty="${x}" onclick="ccTy(this)">${x}</button>`).join("")}</div><button id="ccfb" aria-expanded="false" aria-controls="ccfo" onclick="ccFo(this)">Formules</button></div><div hidden>${sel("ty")}</div><div id="ccfo" class="ccl" hidden></div>`
-    +`<div class="ccg2">${c.f.filter(x=>x[0]!=="ty").map(([k,l,o])=>`<label class="ccn" data-l="${k}"><small>${o.un||l}</small><button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(l)}">×</button><input inputmode="decimal" autocomplete="off" data-c="${k}" aria-label="${esc(l)}" value="${esc(V[k])}" oninput="ccIn(this)" onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"></label>`).join("")}</div>`
-    +'<div id="ccres" class="ccbas" aria-live="polite"></div>';return ccShow()}
+    +`<div class="ccg2">${(u?[F(CCU)]:[]).concat(c.f.filter(x=>x[0]!=="ty"&&x[0]!==CCU)).map(([k,l,o])=>`<label class="ccn${k===CCU?" ccgr":""}" data-l="${k}"><small>${o.un||l}</small><button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(l)}">×</button><input inputmode="decimal" autocomplete="off" data-c="${k}" aria-label="${esc(l)}" value="${esc(V[k])}" oninput="ccIn(this)" onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"></label>`).join("")}</div>`
+    +'<div id="ccres" class="ccbas" aria-live="polite"></div>'+(u&&u[2].length?`<p class="ccau">Autres calculs avec des ${esc(u[0])}</p>`+ccRows(u[2].map(ccDef),CCU):"");return ccShow()}
   $("#calcb").classList.remove("ccduo");
   const RES=`<div id="ccres"${c.eq?' class="ccbas"':""} aria-live="polite"></div>`;
-  $("#calcb").classList.toggle("ccge",!c.ti);$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
+  $("#calcb").classList.toggle("ccge",!c.ti);$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="ccBack()">${BACKSVG}</button><button class="lk" onclick="ccClr()">Effacer</button></div><h2>${esc(c.n)}</h2>`
     +(c.eq?["",RES]:[RES,""]).join(`<div class="ccl">${c.f.map(inp).join("")}</div>`)+`<p class="mut">${esc(c.aide)}</p>`
     +(!c.ti?"":p&&!ch?`<div class="ccl"><button class="ccgo" id="ccvoir" onclick="ccGo()">Voir la procédure</button></div>`
       :L.length||p?`<div class="ccl"><label class="ccf ccp"><span>Ma procédure pour cette mesure</span><select id="ccproc" onchange="ccLink(this.value)"><option value="">— aucune —</option>${L.concat(p&&!L.includes(p)?[p]:[]).map(f=>`<option value="${esc(f.id)}"${f===p?" selected":""}>${esc(f.titre)}</option>`).join("")}</select></label></div>`
