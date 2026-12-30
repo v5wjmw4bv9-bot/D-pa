@@ -276,7 +276,8 @@ function afSet(v){const n=resOf(E).length;
   saveDraft();edHtml()}
 /* « Photos à placer » (Gio 23/12) : réserve de photos propre à une fiche « À finir ». E.res = [{fid: photo d'origine, telle que donnée par l'iPhone, rid: miniature, et si elle est entourée : shapes, lg, w}].
    « Ajouter une photo » propose d'abord ces photos ; une photo placée est allégée à la qualité choisie et quitte la réserve. */
-function rsAdd(){PICK={res:1};const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+function rsAdd(){const T=PICK={res:1};camChoix(()=>camOpen(f=>addRun(()=>rsFiles([f]))),()=>{PICK=T;picOpen()})}
+const picOpen=()=>{const f=$("#file");f.accept="image/*";f.multiple=true;f.click()};
 /* 2e petit logo, avec le nombre de photos (Gio 23/12) : voir les photos mises de côté, les agrandir, les entourer, les supprimer */
 function rsOpen(){rsDraw();openOv("rsv")}
 function rsDraw(){const R=resOf(E);if(!R.length)return closeOv("rsv");$("#rsvn").textContent="Photos à placer ("+R.length+")";
@@ -309,11 +310,11 @@ function rsDel(k,btn){const x=resOf(E)[k];if(!x)return;
   if(rsArm!==x){rsArm=x;btn.textContent="?";setTimeout(()=>{if(rsArm===x){rsArm=null;btn.textContent="×"}},3000);return}
   rsArm=null;E.res.splice(k,1);saveDraft();edHtml();rsDraw()}
 async function rsFiles(files){let bad=0;const F=E;
-  toast("Ajout de "+plural(files.length,"photo")+"…");
+  if(!CAM)toast("Ajout de "+plural(files.length,"photo")+"…");
   try{for(const file of files){const mini=await imgJpg(file,400,.7);if(!mini){bad++;continue}
       const fid=uid(),rid=uid();await DB.put("fichiers",{id:fid,name:file.name||"photo.jpg",type:file.type||"image/jpeg",blob:file});
       await DB.put("fichiers",{id:rid,name:"miniature.jpg",type:"image/jpeg",blob:mini});(F.res=resOf(F)).push({fid,rid});F.afinir=1}
-    toast(bad?badMsg(bad):"Photos mises de côté.")}
+    if(bad||!CAM)toast(bad?badMsg(bad):"Photos mises de côté.")}
   catch(err){toast(phErr(err))}
   saveDraft();if(E===F)edHtml()}
 /* Fenêtre « Ajouter une photo » : les photos à placer d'abord ; on les touche dans l'ordre voulu, puis on choisit la qualité */
@@ -323,6 +324,7 @@ function rsPick(k){const x=resOf(E)[k],n=RSEL.indexOf(x);if(!x)return;if(n<0)RSE
 function rsQualDraw(){const R=resOf(E),el=$("#qualr"),n=RSEL.length;
   $("#qualm").textContent=n?`${plural(n,"photo")} à placer ici : choisis la qualité.`:R.length?"Touche tes photos à placer. Ou choisis directement la qualité pour prendre une autre photo.":"Choisis la qualité de la photo.";
   el.innerHTML=R.length?`<div class="k">Photos à placer</div><div class="thumbs">${R.map((x,k)=>{const o=RSEL.indexOf(x);return `<div class="${o<0?"":"sel"}" onclick="rsPick(${k})"><img data-f="${esc(x.rid)}" alt="">${o<0?"":`<b>${o+1}</b>`}</div>`}).join("")}</div>`:"";
+  $("#qualc").style.display=!n&&camOk()?"":"none";/* photos à placer choisies : pas de caméra */
   hydrate(el)}
 /* Fiche « À finir » : toute photo retirée d'une étape (ou étape supprimée) va dans les photos à placer, avec ses dessins : rien ne se perd (Gio 23/12).
    On la supprime pour de bon depuis la réserve. Une fois la fiche finie et enregistrée, une photo retirée est supprimée comme avant. */
@@ -358,7 +360,9 @@ function phSz(i,j,m,v){const ph=getPh(i,j,m==null?undefined:m);if(!ph)return;if(
 const getPh=(i,j,m)=>i==="res"?resOf(E)[j]:m==null?E.sections[i].files[j]:String(m)[0]==="r"?E.sections[i].rows[+String(m).slice(1)].files[j]:itemOf(i,m).files[j];
 function pickFile(i,j){PICK={i,j};if(j!=null||E.sections[i].type!=="docs")return openOv("qual");const f=$("#file");f.accept="*/*";f.multiple=true;f.click()}
 /* Qualité choisie à l'ajout d'une photo : normale (2000 px, JPEG 75 % : compromis netteté / poids, Gio 21/12) ou « haute qualité » (3000 px, JPEG 85 %, gardée dans la photo : q=85) */
-function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL,T=PICK;RSEL=[];return addRun(()=>rsPlace(T,s))}const f=$("#file");f.accept="image/*";f.multiple=true;f.click()}
+function qualGo(q){PICK.q=q;closeOv("qual");if(RSEL.length){const s=RSEL,T=PICK;RSEL=[];return addRun(()=>rsPlace(T,s))}picOpen()}
+/* plusieurs photos d'affilée (camera.js) : chacune est ajoutée à l'étape dès qu'elle est prise */
+function qualCam(q){const T=PICK;T.q=q;closeOv("qual");return camOpen(f=>addRun(()=>addPhotos(T,[f])))}
 const shrink=(file,q)=>imgJpg(file,q?3000:2000,q?q/100:.75);
 const NOPLACE="Plus de place sur le téléphone : exporte puis supprime des fiches.";
 const badMsg=n=>n+" photo"+(n>1?"s":"")+" illisible"+(n>1?"s":"")+" (format non reconnu) : non ajoutée"+(n>1?"s":"")+".";

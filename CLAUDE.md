@@ -22,6 +22,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client. Aperçu : sur ordinateur (souris), la page est dessinée exactement à la taille affichée (`pvScale`), sinon elle est floue ; au doigt, toujours en grand pour zoomer
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)
+- `classeur/js/camera.js` : « Plusieurs photos d’affilée » (caméra dans la page, un toucher = une photo, sans validation ; Gio 30/12), pour les étapes, les photos à placer, les photos du client et « Scan ». L'appareil photo de l'iPhone reste proposé à côté. Sur téléphone ou tablette seulement (`camOk`)
 - `classeur/js/scan.js` : « Scan » de l'accueil (photos de schémas annotés → PDF pleine page léger : coins trouvés tout seuls, feuille redressée, fond blanchi, couleurs gardées ; les scans restent dans le classeur : `S.listes.scans`, seule la page finie est gardée)
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
 - `classeur/js/code.js` : bouton « Code » de l'écran Sauvegarde (copie du site dans un ZIP, sans les fiches, demandé par Gio 30/12). Le badge devient orange « Code » tant que le code de la version affichée (numéro `?v=`) n'a pas été enregistré sur l'appareil. Sa liste `CODE_PLUS` doit rester d'accord avec `EN_PLUS` de sw.js

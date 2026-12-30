@@ -104,7 +104,7 @@ function scDraw(){
   b.innerHTML=T("Scan","scBack()")+(n?`<div class="scg">${SCN.map((p,i)=>`<button onclick="scEdit(${i})" aria-label="Page ${i+1}"><img src="${p.u}" alt=""><span>${i+1}</span></button>`).join("")}</div>
       <p class="mut">${plural(n,"page")}, ${scPoids(SCN.reduce((s,p)=>s+p.blob.size,0))}. Touche une page pour la recadrer, la tourner ou la supprimer.</p>`
     :'<p class="mut">Prends chaque feuille en photo, bien à plat et en entier. Le classeur la redresse et en fait un PDF léger, une feuille par page.</p>')
-    +`<div class="acts"><button${n?"":' class="p"'} onclick="$('#scfile').click()">${n?"+ Ajouter des pages":"Ajouter des photos"}</button></div>`
+    +`<div class="acts"><button${n?"":' class="p"'} onclick="camChoix(scCam,()=>$('#scfile').click())">${n?"+ Ajouter des pages":"Ajouter des photos"}</button></div>`
     +(n?`<div class="fl" style="margin-top:12px"><span>Nom du PDF</span><input id="scnom" placeholder="${SCNOM}" value="${esc(nm)}" oninput="scDraw.nm=this.value" onchange="scRen()"></div><div class="acts"><button class="p" onclick="scPdf()">Voir le PDF</button></div><div class="acts"><button class="d" onclick="scVide(this)">Supprimer ce scan</button></div>`
       :L.length?`<div class="k">Mes scans</div><div class="fli">${L.map(x=>`<button class="flr" onclick="scVoir('${esc(x.id)}')"><b>${esc(scNom(x))}</b><small>${x.ids.length} p., ${new Date(x.d).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"})}</small></button>`).join("")}</div>`:"")}
 /* scan pas encore enregistré (photos en cours) : le nom part avec lui */
@@ -113,8 +113,10 @@ function scPose(){const z=$("#scz");if(!z||!SCK)return;z.querySelector("polygon"
 /* un seul travail à la fois ; les boutons attendent */
 async function scJob(f){if(SCB)return;SCB=true;$("#scanb").classList.add("busy");
   try{await f()}catch(e){toast("Échec : "+((e&&e.message)||"erreur"))}finally{SCB=false;$("#scanb").classList.remove("busy")}}
-function scFiles(e){const F=[...e.target.files];e.target.value="";
-  return scJob(async()=>{let bad=0;for(let i=0;i<F.length;i++){toast(`Page ${i+1} sur ${F.length}…`);await new Promise(r=>setTimeout(r,30));
+function scFiles(e){const F=[...e.target.files];e.target.value="";return scAdd(F)}
+/* photos d'affilée : les pages sont préparées à la fin (quelques secondes par page) */
+function scCam(){const F=[];camOpen(f=>{F.push(f)});if(CAM)CAM.done=()=>{if(F.length)scAdd(F)}}
+function scAdd(F){return scJob(async()=>{let bad=0;for(let i=0;i<F.length;i++){toast(`Page ${i+1} sur ${F.length}…`);await new Promise(r=>setTimeout(r,30));
       try{const src=await imgJpg(F[i],SCSRC,.92);if(!src){bad++;continue}const p={src,q:scCoins(await scImg(src)),r:0};await scPage(p);SCN.push(p);scDraw()}catch(x){bad++}}
     if(SCN.length)await scSave();
     if(bad)toast(plural(bad,"photo")+" impossible"+(bad>1?"s":"")+" à lire.")})}
