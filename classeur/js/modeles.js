@@ -39,7 +39,7 @@ const rowOn=r=>r.on!=="";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];
 const fval=(kd,v)=>kd==="cb"?(v?"Oui":""):kd==="rc"?((PVR.find(x=>x[0]===v)||[,""])[1]):kd==="d"&&v?new Date(v+"T12:00").toLocaleDateString("fr-FR"):v;
-const fdata=s=>fieldsOf(s).map(([k,l,kd])=>[l,fval(kd,String((s.data||{})[k]||"").trim())]).filter(x=>x[1]);
+const fdata=s=>fieldsOf(s).flatMap(([k,l,kd])=>s.form==="isoident"&&k==="type"&&s.data&&s.data.constr?isoRefP(s.data):[[l,fval(kd,String((s.data||{})[k]||"").trim())]]).filter(x=>x[1]);
 const frows=s=>(s.rows||[]).filter(r=>rowOn(r)&&colsOf(s).some(([k])=>String(r[k]||"").trim()));
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
@@ -135,7 +135,7 @@ function exOf(k){
     F("impact").rows.forEach(r=>Object.assign(r,{ui:"400",umin:"360",umax:"430",fi:"50",fmin:"47",fmax:"52"}));
     F("concl").data.obs="Observations d’exemple : essai réalisé sans défaut.";signs()}
   else if(k==="iso"||k==="iso2"){
-    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
+    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:k==="iso2"?"":"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
     Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});if(k==="iso2")F("isoident").data.constr="std";
     F("iso").rows.forEach(r=>{r.val="500";r.val10="1200";r.ip="2,4";r.res="Conforme"});
     Object.assign(F("isoconcl").data,{verdict:"Conforme",obs:"Valeurs d’exemple."});signs()}
