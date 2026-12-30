@@ -216,6 +216,11 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .ccx.on .cct{background:var(--fd);color:#fff}.ccx.on .cct i{color:#fff}.ccx .ccrows button{padding-left:26px;font-weight:500}
 .ccrows button+button{border-top:1px solid var(--line)}.ccrows button:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
 .ccrows button::after{content:"";flex:none;width:9px;height:9px;margin-right:3px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}
+/* « Calculs » en icônes ovales, le mot écrit dedans (choix de Gio 30/12) ; la liste d'un mot s'ouvre sous sa rangée (dense : les icônes suivantes restent à leur place) */
+.cci{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:dense;gap:12px 10px;margin:16px 0 90px}.cci>button{min-height:66px;padding:4px;border:1.5px solid color-mix(in srgb,var(--fd) 60%,var(--card));border-radius:33px;background:var(--card);color:var(--ink);font-size:clamp(.84rem,4vw,1rem);font-weight:600}.cci>.ccun{font-size:1.35rem;font-weight:700}
+.cci>[aria-expanded="true"]{background:var(--fd);color:#fff}.cci>button:active{background:color-mix(in srgb,var(--mut) 28%,var(--card))}.cci>.ccrows{grid-column:1/-1}
+/* unité touchée : sa case en grand, en haut de « Puissance » */
+.ccg2 .ccgr{grid-column:1/-1;height:108px}.ccg2 .ccgr input{padding-top:34px;font-size:3rem}.ccg2 .ccgr~.ccn:last-child{grid-column:1/-1}#calcb .ccau{margin:22px 4px 8px;color:var(--mut);font-weight:600}
 
 /* ---------- Accueil en cartes (demandé par Gio 28/12) ---------- */
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
