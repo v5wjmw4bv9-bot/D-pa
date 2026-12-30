@@ -228,7 +228,7 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hi{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid color-mix(in srgb,var(--hc) 45%,transparent);border-radius:15px}
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
-.fold.hf{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn{flex:1}
+.fold.hf,.fold.hs{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn,.hs .hn{flex:1}
 .ht{flex:none;display:flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #6b5518;border-radius:20px;font-size:.9rem;font-weight:600;color:#fcd34d;background:#33290f}.ht::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .hc svg.hv{flex:none;width:20px;height:20px;stroke:var(--mut)}
 .fold.hc.tgt{outline:2px solid var(--acc)}.fold.hc.drag{box-shadow:0 8px 22px rgba(0,0,0,.25)}
@@ -252,5 +252,15 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 .flr{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--lh);padding:8px 15px;border:0;border-radius:0;background:none;text-align:left}.flr+.flr{border-top:1px solid var(--line)}.flr:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
 .flr b{flex:1;min-width:0;font-size:var(--lf);font-weight:600;line-height:1.25;overflow-wrap:anywhere}.flr small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem;font-weight:400;color:var(--mut)}
 .flr::after{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}
+
+/* ---------- Scan (photos → PDF pleine page) ---------- */
+.scg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.scg button{position:relative;padding:6px;display:flex;align-items:center;justify-content:center}.scg img{max-width:100%;max-height:220px;display:block;background:#fff}
+.scg span{position:absolute;left:4px;top:4px;min-width:26px;height:26px;line-height:26px;border-radius:13px;background:#3f51b0;color:#fff;font-size:.85rem;font-weight:600}
+#scz{position:relative;width:fit-content;margin:14px auto;touch-action:pan-y;user-select:none;-webkit-user-select:none}#scz img{display:block;max-width:100%;max-height:60vh}
+#scz svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#scz polygon{fill:rgba(0,122,255,.14);stroke:#007aff;stroke-width:2px;vector-effect:non-scaling-stroke}
+#scz i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid #007aff;border-radius:50%;background:rgba(255,255,255,.15);box-shadow:0 0 0 1px #fff;box-sizing:border-box;touch-action:none;cursor:move}
+#scanb .fh{background:none;position:static}
+#scanb.busy button{opacity:.5;pointer-events:none}
+
 /* ordinateur : page du PDF affichée à sa vraie taille (A4), sinon l'écriture est trop petite pour être nette */
 @media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:828px}}
