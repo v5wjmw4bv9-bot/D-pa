@@ -158,7 +158,7 @@ const par=k=>{if(FIXK.includes(k))return null;const v=(S.listes.parent||{})[k];r
 const isIn=(dest,k)=>{let x=dest,n=0;while(x&&n++<50){if(x===k)return true;x=par(x)}return false};
 /* Fiche rangée dans un sous-dossier (même lointain) du dossier k : elle n'apparaît que dans ce sous-dossier */
 const inSub=(f,k)=>!!f.dossier&&S.listes.dossier.includes(f.dossier)&&isIn(par("d:"+f.dossier),k);
-const keyName=k=>k==="t"?"Mesures":k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
+const keyName=k=>k==="t"?"Mesures":k==="k"?"Calculs":k==="f"?"À finir":k==="c"?"Clients":k.startsWith("a:")?(AUTO.find(a=>"a:"+a[0]===k)||[,,k])[2]:k.slice(2);
 const openKey=k=>{if(k==="f")openAf();else if(k==="c")openClient(ALLC);else if(k.startsWith("a:"))openAuto(AUTO.findIndex(a=>"a:"+a[0]===k));else openPdN(k.slice(2))};
 const openPdN=n=>{const i=S.listes.dossier.indexOf(n);openPd(i<0?null:i)};
 const goUp=k=>{S.ph=null;S.af=false;S.tst=false;const p=par(k);if(p)openKey(p);else{S.auto=null;S.client=null;S.pd=null;renderHome();window.scrollTo(0,0)}};
@@ -375,7 +375,7 @@ function secView(s){
   if(s.data&&s.data.sigF)h+=`<div class="k">Signature du formateur</div><img class="sg" src="${esc(s.data.sigF)}" alt="">`;
   if(s.data&&s.data.sigT)h+=`<div class="k">Signature du technicien</div><img class="sg" src="${esc(s.data.sigT)}" alt="">`;
   if(s.data&&s.data.sigC)h+=`<div class="k">Signature du client</div><img class="sg" src="${esc(s.data.sigC)}" alt="">`;
-  const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,l,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${esc(r[k])}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
+  const R=frows(s);if(R.length)h+=`<div class="tw"><table><tr><th>#</th>${colsOf(s).map(c=>`<th>${esc(c[1])}</th>`).join("")}</tr>${R.map((r,n)=>`<tr><td>${n+1}</td>${colsOf(s).map(([k,,kd])=>`<td>${kd==="cb"?(r[k]?"✓":""):kd==="sig"?(r[k]?`<img src="${esc(r[k])}" alt="" style="height:32px;background:#fff">`:""):esc(r[k]||"")}</td>`).join("")}</tr>`).join("")}</table></div>`;
   if(s.form==="iso")h+=[...new Set((s.rows||[]).map(r=>r.proc).filter(Boolean))].map(id=>procBtn({proc:id})).join("");
   if(s.texte)h+=`<div class="v">${esc(s.texte)}</div>`;
   if(s.items.length)h+=`<ol class="steps">${s.items.map((x,n)=>`<li>${x.ti?`<b>${esc(x.ti)}</b>`:""}${stepView(x)}${procBtn(x)}${phv(x.files)}${(x.subs||[]).map((u,j)=>`<div style="margin-top:8px"><b>${n+1}.${j+1}</b> ${esc(u.t)}</div>${procBtn(u)}${phv(u.files)}`).join("")}</li>`).join("")}</ol>`;
@@ -399,10 +399,12 @@ async function delSheet(btn){
   armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
 /* la copie utilise les mêmes photos que la fiche d'origine, sans les enregistrer une 2e fois ; une photo n'est effacée que quand plus aucune fiche ne s'en sert (usedIds) */
-async function dupSheet(){
+let DUP=false;/* touché deux fois de suite : une seule copie */
+async function dupSheet(){if(DUP||!cur())return;DUP=true;try{
   const c=JSON.parse(JSON.stringify(cur()));c.id=uid();c.titre+=" (copie)";c.createdAt=c.updatedAt=Date.now();
   for(const s of c.sections){s.id=uid();for(const x of secFiles(s))delete x.src/* l'original reste à la fiche d'origine */}
   /* les photos à placer restent à la fiche d'origine (sauf celles qu'elle n'a pas encore enregistrées, pour ne pas les perdre) */
   {const o=new Set(resIds(S.fiches.find(f=>same(f.id,S.cur))));c.res=resOf(c).filter(x=>!o.has(x.fid));if(!c.res.length)delete c.res}
   await DB.put("fiches",c);await load();await setDirty(true);toast("Fiche dupliquée.");S.cur=c.id;E=JSON.parse(JSON.stringify(c));edOpen();
+  }catch(e){toast("Copie impossible : "+((e&&e.name)||"erreur"))}finally{DUP=false}
 }

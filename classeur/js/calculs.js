@@ -85,7 +85,7 @@ function ccDuo(c,V,T){$("#ccfo").innerHTML=c.fo(V).map(x=>`<span>${esc(x)}</span
 function ccFo(b){const e=$("#ccfo");e.hidden=!e.hidden;b.setAttribute("aria-expanded",!e.hidden)}
 function ccTy(b){const e=document.querySelector('#calcb [data-c="ty"]');e.value=b.dataset.ty;ccIn(e)}
 function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,V,T):c.eq&&T.v?T.filter(x=>x[1]!=="g"&&x[1]!=="c"):T,/* case rose : pas de grand résultat ni de ligne qui répète une case (Gio 29/12) */
-    tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W|L\/h|h|jours|ch|N·m)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
+    tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
     li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k==="c"?"":k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
   $("#ccres").innerHTML=(R||!T.length?`<div class="ccr">${R||'<div class="mut">Le résultat s’affiche ici.</div>'}</div>`:"")+li(true);
   c.f.forEach(([k,,o={}])=>{const e=(o.si||o.nom)&&document.querySelector(`#calcb [data-l="${k}"]`);if(!e)return;if(o.si)e.style.display=o.si(V)?"":"none";if(o.nom)e.querySelector("span>span").textContent=o.nom[V[o.us]]});/* cases cachées et noms qui dépendent de l'unité */
@@ -96,7 +96,7 @@ function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,
 function ccIn(e){ccNeuf=null;const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
   if(!o.opt){const v=(o.neg&&/^\s*[-−]/.test(e.value)?"-":"")+e.value.replace(/[^0-9.,]/g,"").replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v}
   V[k]=e.value;if(e.value===""||o.opt)delete V["#"][k];else V["#"][k]=++ccNum;
-  if(o.sw){const [t,m,f]=o.sw;if(f||!V[t]&&!ccDef(CCK).eq||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
+  if(o.sw){const [t,m]=o.sw;if(!V[t]&&!ccDef(CCK).eq||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
   if(ccDef(CCK).eq)ccTri(ccDef(CCK),V,k);ccShow()}
 /* bouton de « Je cherche » : les cases déjà remplies restent */
 function ccQu(b){CCV[CCK].qu=b.dataset.q;ccShow()}

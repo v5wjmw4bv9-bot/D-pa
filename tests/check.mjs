@@ -599,8 +599,17 @@ const scn = await pg.evaluate(async () => {
   /* plus aucune fiche : le dossier du client reste, avec son scan */
   await DB.del("fiches", fc.id); await load(); openClient(ALLC); r.sansFiche = !!document.querySelector('[data-cl="' + cz + '"]');
   r.zip = usedIds([]).has(SCN[0].id) && clSig([], S.listes) !== clSig([], { ...S.listes, scans: [] }) && clSig([], { ...S.listes, scans: [] }) === clSig([], { ...S.listes, scans: undefined }); r.croise = !scOk([[0, 0], [1, 1], [1, 0], [0, 1]]);
+  /* iPhone : la flèche est touchée sans quitter la case du nom, le nom tapé est gardé */
+  { const e = document.getElementById("scnom"), id = SCO; e.value = "Armoire 12"; scDraw.nm = e.value; await scBack(); r.nomGarde = S.listes.scans.find(x => x.id === id).n === "Armoire 12"; await scVoir(id) }
   const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; await scVide(vb); await cleanup(0); goUp("c"); r.vide = SCN.length === 0 && !S.listes.scans.length && [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; closeOv("scan"); return r });
 ok(Object.values(scn).every(Boolean), "« Scan » : feuille trouvée et redressée, fond blanc, couleurs gardées, scan retrouvé après réouverture et dans la sauvegarde, PDF pleine page (" + JSON.stringify(scn) + ")");
+// iPhone : référence tapée puis « Enregistrer » touché sans quitter la case = référence gardée ; « Dupliquer » touché deux fois de suite = une seule copie
+const dbl = await pg.evaluate(async () => { const r = {}, M = S.listes.moteur, L0 = await DB.get("meta", "listes"), n = S.fiches.length; S.listes.moteur = ["Marque A"]; E = modelOf("procedure"); E.titre = "Réf tapée"; E.moteur = "Marque A"; edOpen(); eqPick("moteur");
+  const id = E.id, e = document.querySelector('#edbody [data-newref="moteur"]'); if (e) e.value = "S12R"; await edSave(); r.ref = ((await DB.get("fiches", id)).refs || {}).moteur === "S12R"; pdfClose();
+  S.cur = id; await Promise.all([dupSheet(), dupSheet()]); r.copie = S.fiches.length === n + 2; const c = E.id; await dropDraft(); edOn = false; closeOv("ed"); E = null; S.cur = null;
+  await DB.del("fiches", id); await DB.del("fiches", c); if (L0) await DB.put("meta", L0); else await DB.del("meta", "listes"); S.listes.moteur = M; await load(); renderHome(); return r });
+ok(Object.values(dbl).every(Boolean), "référence tapée gardée sans quitter la case, une seule copie si « Dupliquer » est touché deux fois (" + JSON.stringify(dbl) + ")");
+
 // Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
 const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
   const big = [...document.querySelectorAll("#flds [data-fix]")].map(x => x.dataset.key).join(",");

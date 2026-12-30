@@ -18,11 +18,12 @@ function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.tit
    sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
 /* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12 */
 function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");addEnd().then(()=>{if(edOn)edBack()});return}
+  refFlush();
   if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu&&!isoPrec(E)&&!ccBtns(E).length/* ouverte depuis « À écrire » : retour à cette liste */){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */
-async function edDup(){if(!E)return;if(ADDN)await addEnd();isoFlush();const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
+async function edDup(){if(!E)return;if(ADDN)await addEnd();await refFlush();isoFlush();const src=E;S.cur=E.id;dropDraft();closeOv("ed");PREF=src;try{await dupSheet()}finally{PREF=null}}
 async function edDel(btn){if(!E)return;S.cur=E.id;const ok=await delSheet(btn);if(ok){dropDraft();closeOv("ed")}}
 setInterval(saveDraft,1500);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")saveDraft()});
@@ -37,6 +38,8 @@ function refHtml(k,l){if(!refOk(E,k))return "";const v=refOf(E,k),L=refList(k,eq
 function refSet(k,v){const R=Object.assign({},E.refs);if(v)R[k]=v;else delete R[k];if(Object.keys(R).length)E.refs=R;else delete E.refs}
 /* autre marque : l'ancienne référence ne va plus */
 function refReset(k){refSet(k,"");adding=null;edHtml()}
+/* l'iPhone laisse la case ouverte quand on touche « Enregistrer », « Dupliquer » ou la flèche retour : la référence tapée est prise à ce moment-là */
+const refFlush=()=>{const e=E&&document.querySelector("#edbody [data-newref]");return e&&refNew(e)};
 /* enregistrée dès qu'on quitte la case, ou avec « Ajouter » */
 async function refNew(el){const k=el.dataset.newref,v=el.value.trim();if(!v||el.dataset.ok||!E)return;el.dataset.ok="1";
   const m=eqVals(E,k)[0],sq=x=>norm(x).replace(/\s+/g,""),old=refList(k,m).find(x=>sq(x)===sq(v));/* « s12r » = « S12R » : pas de doublon */
@@ -73,7 +76,7 @@ async function addList(k){
   }
   adding=null;edHtml();toast("Ajouté à la liste.");
 }
-function editSheet(){E=JSON.parse(JSON.stringify(cur()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
+function editSheet(){if(!cur())return;E=JSON.parse(JSON.stringify(cur()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
 const fld=(i,k)=>`data-s="${i}" data-k="${k}" oninput="ein(this)"`;
 const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)">`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}">`;
 /* Fonction du stagiaire : menu déroulant + « Autre » en texte libre */
@@ -393,7 +396,7 @@ async function addPhotos(T,files,from){
 }
 async function edSave(){
   if(ADDN){toast("Un instant : photos en cours d’ajout…");await addEnd();if(!edOn)return}
-  isoFlush();
+  await refFlush();isoFlush();
   E.titre=E.titre.trim()||NOTI;const auto0=E.afauto;afAuto(E);
   if(!E.afinir)srcPh(E).forEach(x=>delete x.src);/* fiche finie : les originaux ne servent plus */
   /* rien de changé (fiche juste ouverte puis enregistrée) : pas de demande d'export */
@@ -461,7 +464,7 @@ function annPaint(ctx,x,W0,H0,mm){let nums=[];
           /* … dans les deux sens : des flèches dont les pointes se rejoignent sont retournées (pointes vers les choses montrées, départ commun = le numéro) */
           {const tol=Math.max(W0,H0)/18,A0=sh.filter(q=>q.t==="a"),HG=new Map();
             A0.forEach((q,k)=>{if(String(q.c||"").trim())return;/* une flèche avec son propre nom garde son numéro */const l=A0.slice(0,k).find(o=>(!HG.has(o)||HG.get(o)===o)&&Math.hypot(o.x2-q.x2,o.y2-q.y2)<tol);if(l){HG.set(q,l);if(!HG.has(l))HG.set(l,l)}});
-            if(HG.size){const P0=new Map();HG.forEach((l,q)=>{if(!P0.has(l))P0.set(l,{x:l.x2,y:l.y2})});
+            if(HG.size){const P0=new Map();HG.forEach(l=>{if(!P0.has(l))P0.set(l,{x:l.x2,y:l.y2})});
               sh=sh.map(q=>{if(!HG.has(q))return q;const c=P0.get(HG.get(q));return Object.assign({},q,{x1:c.x,y1:c.y,x2:q.x1,y2:q.y1})})}}
           const FOL=new Map(),AR=sh.filter(q=>q.t==="a");AR.forEach((q,k)=>{if(String(q.c||"").trim())return;const l=AR.slice(0,k).find(o=>!FOL.has(o)&&Math.hypot(o.x1-q.x1,o.y1-q.y1)<Math.max(W0,H0)/25);if(l)FOL.set(q,l)});
           sh.forEach(q=>{if(q.t==="t"&&q.s){if(!nom)P.push({x:q.x+r,y:q.y-fs*.35,s:q.s})}
