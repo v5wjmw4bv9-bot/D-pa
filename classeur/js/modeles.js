@@ -10,7 +10,7 @@ const FORMS={
   defaut:[["aff","Texte affiché sur l’automate","",1],["quand","Quand ça arrive (démarrage, en charge, moteur chaud…)","t",1],["symp","Ce qu’on constate","t",1]],
   isotrav:[],/* travaux avant un 2e contrôle : voir controle2.js */
   isoconcl:[["verdict","Conclusion","ok",0],["obs","Observations","t",1]],
-  isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["gemod","Marque / modèle du groupe","",1,"g"],["geserie","N° de série du groupe","",1,"g"],["moteur","Moteur (marque / type)","",1,"g"],["hm","Heures moteur","n",1,"g"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
+  isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["gemod","Marque / modèle du groupe","",1,"g"],["geserie","N° de série du groupe","",1,"g"],["moteur","Moteur (marque / type)","",1,"g"],["hm","Heures moteur","n",1,"g"],["marque","Marque","",1,"e"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
   isoprep:[["p1","Groupe consigné (démarrage verrouillé, disjoncteur ouvert)","cb",1],["p2","Absence de tension vérifiée","cb",1],["p3","Câbles de puissance déconnectés","cb",1],["p4","AVR et électronique débranchés","cb",1],["p5","Diodes, excitatrice, PMG : procédure de la notice respectée","cb",1],["p6","Sondes débranchées (et résistance de réchauffage, s’il y en a une)","cb",1],["p7","Bobinages propres et secs","cb",1],["p8","Température et humidité relevées","cb",1],["p9","Mesures à 1 min et à 10 min notées","cb",1],["p10","Bobinages déchargés après chaque essai","cb",1],["p11","Tout reconnecté et resserré","cb",1],["p12","Essai de fonctionnement fait","cb",1]],
   isomes:[["meg","Mégohmmètre (Marque / Modèle)","",1],["tamb","Température ambiante (°C)","n",0],["hum","Humidité relative (%)","n",0]],
   pv:[["indice","Indice"],["client","Client","",1],["repere","Nom du GE (ex : GE 1)","",1],["affaire","Affaire","",1],["om","OM","",1],["descr","Descriptif","t",1],["recep","Ce jour nous réceptionnons l’installation ci dessus référencée","rc",1],["nbres","Nombre de réserves (liste jointe)","n"],["comm","Commentaires","t",1]],
@@ -39,7 +39,7 @@ const rowOn=r=>r.on!=="";
 const colsOf=s=>s&&s.form==="impact"?IMPCOLS:s&&s.form==="stag"?STAGCOLS:s&&s.form==="stag2"?STAG2COLS:s&&s.form==="iso"?ISOCOLS:PALCOLS;
 const fieldsOf=s=>FORMS[s.form]||[];
 const fval=(kd,v)=>kd==="cb"?(v?"Oui":""):kd==="rc"?((PVR.find(x=>x[0]===v)||[,""])[1]):kd==="d"&&v?new Date(v+"T12:00").toLocaleDateString("fr-FR"):v;
-const fdata=s=>fieldsOf(s).map(([k,l,kd])=>[l,fval(kd,String((s.data||{})[k]||"").trim())]).filter(x=>x[1]);
+const fdata=s=>fieldsOf(s).flatMap(([k,l,kd])=>s.form==="isoident"&&k==="marque"?[]:s.form==="isoident"&&k==="type"&&s.data&&s.data.constr?isoRefP(s.data):[[l,fval(kd,String((s.data||{})[k]||"").trim())]]).filter(x=>x[1]);
 const frows=s=>(s.rows||[]).filter(r=>rowOn(r)&&colsOf(s).some(([k])=>String(r[k]||"").trim()));
 const has=s=>!!(s.data&&(s.data.sigT||s.data.sigC||s.data.sigF)||s.texte||s.items.length||s.files.length||fdata(s).length||frows(s).length);
 
@@ -135,7 +135,7 @@ function exOf(k){
     F("impact").rows.forEach(r=>Object.assign(r,{ui:"400",umin:"360",umax:"430",fi:"50",fmin:"47",fmax:"52"}));
     F("concl").data.obs="Observations d’exemple : essai réalisé sans défaut.";signs()}
   else if(k==="iso"||k==="iso2"){
-    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
+    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:k==="iso2"?"":"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",pt:"500 kVA / 400 V"});
     Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});if(k==="iso2")F("isoident").data.constr="std";
     F("iso").rows.forEach(r=>{r.val="500";r.val10="1200";r.ip="2,4";r.res="Conforme"});
     Object.assign(F("isoconcl").data,{verdict:"Conforme",obs:"Valeurs d’exemple."});signs()}

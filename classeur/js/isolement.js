@@ -63,23 +63,28 @@ function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
 const isoR40T=(f,r)=>{if(isoNew(f)&&!isoCt(f)&&isoNb(r.val)!=null)return "⚠ Choisis le constructeur dans « Alternateur » : sans lui, pas de seuil ni de résultat.";const x=isoR40(f,r);return x==null?"":"Valeur à 40 °C : "+isoF(x)+" MΩ"};
 /* Saisie dont la conclusion n'est pas encore recalculée. L'iPhone peut laisser le champ ouvert quand on touche « Enregistrer » : le calcul est alors fait à ce moment-là (isoFlush) */
 let ISOP=null;
-/* constructeur choisi en haut, puis sa référence seule dessous (Gio 30/12) ; « Standard » : la vraie marque s'écrit avec la référence.
-   Dans le PDF, la marque déjà écrite sur la ligne « Constructeur » n'est pas répétée (anciennes fiches « Leroy-Somer LSA 49.3 ») */
+/* constructeur choisi en haut, puis sa référence seule dessous ; « Standard » : une case « Marque » en plus, et c'est elle qui est écrite dans le PDF (Gio 30/12).
+   La marque n'est jamais répétée devant la référence (anciennes fiches « Leroy-Somer LSA 49.3 ») */
 const ISOREF={ls:["LSA 49.3",/^leroy[\s-]*somer(?![\wÀ-ÿ])[\s\-–/:,]*/i],stam:["HCI 544",/^stamford(?![\wÀ-ÿ])[\s\-–/:,]*/i],mecc:["ECO 38",/^mecc[\s-]*alte(?![\wÀ-ÿ])[\s\-–/:,]*/i],mar:["MJB 250",/^marelli(\s+motori)?(?![\wÀ-ÿ])[\s\-–/:,]*/i]};
-const isoRefL=c=>c==="std"?"Marque et référence":`Référence (ex : ${(ISOREF[c]||ISOREF.ls)[0]})`;
-const isoRefP=ID=>{const x=ISOREF[ID.constr],t=String(ID.type||"").trim();return x?["Référence",t.replace(x[1],"")]:["Marque / Type",ID.type]};
+const isoRefL=c=>c==="std"?"Référence":`Référence (ex : ${(ISOREF[c]||ISOREF.ls)[0]})`;
+const isoRefP=ID=>{const x=ISOREF[ID.constr],t=String(ID.type||"").trim(),m=ID.constr==="std"?String(ID.marque||"").trim():"",n=ISOK[ID.constr]?ISOK[ID.constr].n:"";
+  if(x)return [["Constructeur",n],["Référence",t.replace(x[1],"")]];
+  if(m)return [["Constructeur",m],["Référence",(t.toLowerCase()+" ").startsWith(m.toLowerCase()+" ")?t.slice(m.length).trim():t]];
+  return [["Constructeur",n],["Marque / Type",t]]};
+/* à l'écran : exemple de référence selon le constructeur, case « Marque » seulement avec « Standard » */
+function isoRefMaj(c){const g=k=>{const e=document.querySelector(`#edbody [data-k="${k}"]`);return e&&e.closest(".fl")},t=g("type"),m=g("marque");if(t)t.querySelector("span").textContent=isoRefL(c);if(m)m.style.display=c==="std"?"":"none"}
 function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt")isoUtAll();isoAuto(d)}
 /* après une saisie : un résultat ou un seuil choisi à la main est gardé ; une nouvelle mesure relance le calcul */
 function isoMaj(d){if(!isoNew(E))return;ISOP={k:d.k};const s=E.sections[d.s],r=d.r!=null&&s&&s.form==="iso"?s.rows[d.r]:null;
   if(r){if(d.k==="res"){if(r.res)r._rm=1;else delete r._rm}if(d.k==="seuil"){if(String(r.seuil||"").trim())r._sm=1;else delete r._sm}if(d.k==="val"||d.k==="val10")delete r._rm}
-  if(d.k==="constr"){s.data._ca=0;const e=document.querySelector('#edbody [data-k="type"]');if(e)e.closest(".fl").querySelector("span").textContent=isoRefL(s.data.constr)}if(d.k==="verdict")s.data._vm=s.data.verdict?1:0;
+  if(d.k==="constr"){s.data._ca=0;isoRefMaj(s.data.constr)}if(d.k==="verdict")s.data._vm=s.data.verdict?1:0;
   isoAll()}
 /* À la sortie d'un champ (jamais pendant la frappe) : constructeur reconnu, contrôles en plus si le stator est en défaut, conclusion et texte écrits seuls */
 document.addEventListener("change",e=>{if(isoNew(E)&&e.target.closest&&e.target.closest("#edbody"))isoAuto(e.target.dataset||{})});
 function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
-  if(d.k==="type"&&(!ID.constr||ID._ca)){const m=ISOREC.find(([,x])=>x.test(ID.type||"")),v=m?m[0]:"";if(v!==ID.constr){ID.constr=v;ID._ca=1;const s=document.querySelector('#edbody [data-k="constr"]');if(s){s.value=v;document.querySelector('#edbody [data-k="type"]').closest(".fl").querySelector("span").textContent=isoRefL(v)}if(v)toast("Constructeur reconnu : "+ISOK[v].n)}}
+  if(d.k==="type"&&(!ID.constr||ID._ca)){const m=ISOREC.find(([,x])=>x.test(ID.type||"")),v=m?m[0]:"";if(v!==ID.constr){ID.constr=v;ID._ca=1;const s=document.querySelector('#edbody [data-k="constr"]');if(s)s.value=v;isoRefMaj(v);if(v)toast("Constructeur reconnu : "+ISOK[v].n)}}
   /* référence d'une autre marque que celle choisie : on prévient, sans rien changer */
-  if((d.k==="type"||d.k==="constr")&&ISOREF[ID.constr]){const m=ISOREC.find(([,x])=>x.test(ID.type||""));if(m&&m[0]!==ID.constr)toast(`⚠ Cette référence ressemble à ${ISOK[m[0]].n} : vérifie le constructeur choisi.`)}
+  if(["type","constr","marque"].includes(d.k)&&ISOK[ID.constr]){const m=ISOREC.find(([,x])=>x.test((ID.constr==="std"?(ID.marque||"")+" ":"")+(ID.type||"")));if(m&&m[0]!==ID.constr)toast(`⚠ Cet alternateur ressemble à un ${ISOK[m[0]].n} : vérifie le constructeur choisi.`)}
   isoAll();if(!isoCt(E))return;let G=isoDiag(E),n=0;
   E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(!ISODG.some(x=>x.test(r.circ||"")))return;
     const on=G.def&&!rowOn(r)&&!r._off,off=!G.def&&r._dg&&rowOn(r)&&isoNb(r.val)==null;if(!on&&!off)return;r.on=on?"1":"";if(on){r._dg=1;n++}else delete r._dg;
