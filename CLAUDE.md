@@ -4,7 +4,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 
 ## Plan des fichiers (aller directement au bon fichier, ne pas toucher aux autres sans raison)
 - `classeur/index.html` : la page (boutons, fenêtres) et la liste des fichiers chargés. Garder la ligne `noindex` : Gio ne veut pas que son site apparaisse dans Google (ne pas ajouter de robots.txt, il empêcherait Google de la lire)
-- `classeur/icone.png` : icône du classeur sur l'écran d'accueil de l'iPhone (choisie par Gio 29/12)
+- `classeur/icone.png` : icône du classeur sur l'écran d'accueil de l'iPhone (choisie par Gio 30/12, 540 px pour rester nette)
 - `classeur/css/style.css` : l'apparence (couleurs, tailles). Le site est toujours en noir, même si le téléphone est en mode clair (Gio 30/12) ; seuls les pages du PDF, les signatures et les photos gardent un fond blanc
 - `classeur/js/outils.js` : petites fonctions communes
 - `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, badge de sauvegarde (vert « À jour », orange « Sauvegarder », appui long = Exporter / Importer)
