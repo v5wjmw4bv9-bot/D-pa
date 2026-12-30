@@ -788,17 +788,27 @@ ok(nm === "GE-2 essai sur banc de charge.pdf|GE-1 et GE-2 procès verbal de réc
 
 // Dossiers photos du client : création, ajout (photo allégée 1600 px), gardés après rechargement et nettoyage, enregistrement en ZIP
 const pa = await pg.evaluate(async () => { const r = [], f = modelOf("presence"); f.sections.find(s => s.form === "pres").data.client = "Client Photos"; await DB.put("fiches", f); await load();
-  openClient("client photos"); r.push(!!document.querySelector(`#list [onclick="phOpen(null)"]`)); phOpen(null);
+  const card = () => { openClient("client photos"); return !!document.querySelector(`#list [onclick="phOpen(null)"]`) };
+  r.push(card()); /* aucune photo : pas de carte « Photos » */ phOpen(null);
   $("#phnew").value = "Armoire TGBT"; await phAdd(); r.push(S.ph.a === 0);
   const cv = document.createElement("canvas"); cv.width = 4000; cv.height = 3000; cv.getContext("2d").fillRect(0, 0, 10, 10);
   const blob = await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9));
   await phFiles({ target: { files: [new File([blob], "a.jpg", { type: "image/jpeg" })], value: "" } });
   await load(); await cleanup(); const ids = phDirs("client photos")[0].ids, rec = ids.length && await DB.get("fichiers", ids[0]);
   const im = rec && await createImageBitmap(rec.blob); r.push(ids.length, im && im.width);
+  r.push(card()); /* photos déjà rangées : carte toujours là */ phOpen(null); phOpen(0);
+  // « + » dans un client : Client, Scan document, Photo ; la première photo crée le dossier du jour, la suivante y va aussi, annuler ne crée rien
+  openClient("client photos"); openOv("tpl"); r.push([...document.querySelectorAll("#tplbtns .nm")].map(b => b.textContent).join("/"));
+  const inp = $("#phfile"), clic = inp.click; inp.click = () => {}; const un = () => ({ target: { files: [new File([blob], "b.jpg", { type: "image/jpeg" })], value: "" } });
+  $("#tplph").click(); r.push($("#tpl").classList.contains("on")); await phFiles({ target: { files: [], value: "" } }); r.push(phDirs("client photos").length);
+  for (let i = 0; i < 2; i++) { openClient("client photos"); openOv("tpl"); $("#tplph").click(); await phFiles(un()) }
+  const jr = phDirs("client photos")[1]; r.push(phDirs("client photos").length, /^\d\d-\d\d-\d{4}$/.test(jr.n) && jr.ids.length === 2, S.ph.a === 1);
+  openOv("tpl"); $("#tplph").click(); await phFiles(un()); r.push(jr.ids.length + phDirs("client photos")[1].ids.length > 4); inp.click = clic;
+  const d2 = document.querySelector('#list .dh + .row button.d'); await phDel(d2); await phDel(d2); phOpen(0);
   const z = await clientPhotoEntries("client photos", clientFiches("client photos"), "Photos Client Photos/"); r.push(z.map(x => x.n).join(","));
-  const del = document.querySelector('#list .dh + .row button.d'); await phDel(del); await phDel(del); r.push(phDirs("client photos").length, !!(await DB.get("fichiers", ids[0])));
+  const del = document.querySelector('#list .dh + .row button.d'); await phDel(del); await phDel(del); r.push(phDirs("client photos").length, !!(await DB.get("fichiers", ids[0])), S.ph === null);
   await DB.del("fiches", f.id); await load(); S.client = null; S.ph = null; renderHome(); return r.join("|") });
-ok(pa === "true|true|1|1600|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false", "dossiers photos du client (" + pa + ")");
+ok(pa === "false|true|1|1600|true|Client/Scan document/Photo|false|1|2|true|true|true|Photos Client Photos/Armoire TGBT/photo 1.jpg|0|false|true", "dossiers photos du client (" + pa + ")");
 
 // Anciennes fiches (enregistrées avant les dernières modifications, parfois incomplètes) : elles s'ouvrent, se modifient et donnent un PDF
 const anc = await pg.evaluate(async () => {
