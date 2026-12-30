@@ -17,7 +17,8 @@ Pour remettre le site en ligne :
 Pour modifier le site : donner ce ZIP à Claude ou à un développeur.
 `;
 /* version du site (numéro ?v= de la page) dont le code est déjà enregistré, notée sur chaque appareil : [celle du ZIP, celle affichée ce jour-là] (la copie gardée peut être en avance d'une version sur la page) */
-const verOf=t=>(/js\/demarrage\.js\?v=(\w+)/.exec(t)||[])[1]||"",CODEV=verOf(document.documentElement.innerHTML);
+/* lue sur le 1er fichier js : quand ce script se lance, la fin de la page (demarrage.js) n'est pas encore arrivée */
+const verOf=t=>(/\.js\?v=(\w+)/.exec(t)||[])[1]||"",CODEV=verOf(document.documentElement.innerHTML);
 let CODEOK=null;/* null : pas encore lu */
 const codeLoad=async()=>{const m=await DB.get("meta","code");CODEOK=arr(m&&m.v)};
 const codeDue=()=>!!CODEOK&&!CODEOK.includes(CODEV)&&!!(S.fiches.length||phIds().length);/* classeur vide : pas de rappel */

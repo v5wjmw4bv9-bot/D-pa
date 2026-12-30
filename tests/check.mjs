@@ -1333,7 +1333,7 @@ console.log("3. Ouverture sans Internet");
   for (let i = 0; i < 3; i++) hs.push(await visite());
   // bouton « Code » sans réseau : tous les fichiers du site, à l'identique, sans aucune fiche ; refusé par « Importer »
   const dansSite = (d => { const L = []; (function lire(x) { for (const e of readdirSync(path.join(d, x), { withFileTypes: true })) { if (e.name.startsWith(".")) continue; const n = x + e.name; if (e.isDirectory()) lire(n + "/"); else L.push(n) } })(""); return L })(path.join(here, "..", "classeur"));
-  const cd = await visite(async p => p.evaluate(async noms => { const r = {}, d0 = dl; let nom, Z, tap = null; window.dl = async (n, b) => { nom = n; Z = b; return tap };
+  const cd = await visite(async p => p.evaluate(async noms => { const r = {}, d0 = dl; let nom, Z, tap = null; r.version = CODEV === "A"; window.dl = async (n, b) => { nom = n; Z = b; return tap };
     openMenu(); const B = document.getElementById("codeb"); await codeSave(); r.pret = B.textContent === "Enregistrer le code" && !B.disabled; tap = true; await codeSave(); r.fin = B.textContent === "Code";/* rappel orange : éteint après l’enregistrement, revient avec une nouvelle version, après les fiches */ const G = document.getElementById("svb"), vu = () => G.textContent + G.className + "/" + B.className; await codeLoad(); await setDirty(false); r.vert = vu() === "À jour/"; CODEOK = ["avant"]; saveMark(); r.orange = vu() === "Codecod/cod" && getComputedStyle(G).backgroundColor === "rgb(217, 108, 0)" && getComputedStyle(B).backgroundColor === "rgb(217, 108, 0)"; S.dirty = true; saveMark(); r.fiches = vu() === "Sauvegarderdue/cod"; S.dirty = false; saveMark(); window.dl = async () => false; svbGo(); await new Promise(k => setTimeout(k, 600)); r.annule = vu() === "Codecod/cod"; window.dl = async () => true; svbGo(); await new Promise(k => setTimeout(k, 600)); r.touche = vu() === "À jour/" && !document.getElementById("menu").classList.contains("on"); window.dl = d0; menuClose();
     r.nom = /^code-du-site-\d{4}-\d\d-\d\d\.zip$/.test(nom); const z = await unzip(Z), L = Object.keys(z);
     r.liste = JSON.stringify(L.slice().sort()) === JSON.stringify(noms.map(n => "classeur/" + n).concat("LISEZ-MOI.txt").sort()) || L.join();
@@ -1348,14 +1348,25 @@ console.log("3. Ouverture sans Internet");
     r.calc = await p.evaluate(() => { openTst(); ccOpen("ma"); for (const [k, v] of [["hi", "10"], ["m", "12"]]) { const e = document.querySelector(`#calcb [data-c="${k}"]`); e.value = v; ccIn(e) } const t = document.getElementById("ccres").textContent; closeOv("calc"); return /^5.bar$/.test(t) });
     r.save = await p.evaluate(async () => { const f = modelOf("procedure"); f.id = uid(); f.titre = "Sans réseau"; f.createdAt = f.updatedAt = 2; E = f; edOpen(); await edSave(); await load(); return S.fiches.length === 2 }); return r });
   ok(u.f && Object.values(u.f).every(Boolean), "sans réseau : PDF, photo, calcul et nouvelle fiche (" + JSON.stringify(u) + ")");
-  const msg = p => p.waitForFunction(() => /^Nouvelle version/.test(document.getElementById("toast").textContent), null, { timeout: 4000 }).then(() => true, () => false);
-  N.mode = "ok"; const m0 = await visite(async p => { await p.waitForTimeout(1500); return p.evaluate(() => document.getElementById("toast").textContent) });
-  N.v = "B"; const m1 = await visite(async p => await copie("B")(p) && await msg(p)); N.mode = "coupé"; const m2 = await visite();
-  ok(m0.f === "" && m1.v === "A" && m1.f && m2.v === "B" && m2.n === 2, "nouvelle version cherchée derrière, annoncée une fois, affichée à l'ouverture suivante (" + JSON.stringify([m0, m1, m2]) + ")");
+  // bouton « Mise à jour appli » : visible seulement si une nouvelle version est prête, et seulement à l'accueil
+  const bouton = p => p.waitForSelector("#maj button", { state: "visible", timeout: 4000 }).then(() => true, () => false), majVu = p => p.isVisible("#maj button");
+  const ver = p => p.evaluate(() => document.querySelector("meta[name=ver]").content);
+  N.mode = "ok"; const m0 = await visite(async p => { await p.waitForTimeout(1500); return majVu(p) });
+  N.v = "B"; const m1 = await visite(async p => await copie("B")(p) && await bouton(p)); N.mode = "coupé"; const m2 = await visite(majVu);
+  ok(m0.f === false && m1.v === "A" && m1.f === true && m2.v === "B" && m2.f === false && m2.n === 2, "« Mise à jour appli » seulement quand une nouvelle version est prête, sinon affichée à l'ouverture suivante (" + JSON.stringify([m0, m1, m2]) + ")");
+  // classeur resté ouvert : la nouvelle version est vue au retour ; toucher le bouton recharge, même réseau coupé, sans perdre une fiche en cours
+  N.mode = "ok"; const m8 = await visite(async p => { const r = {}, retour = () => p.evaluate(() => { const n = Date.now; Date.now = () => n() + 61000;/* plus d’une minute après */ document.dispatchEvent(new Event("visibilitychange")) });
+    await p.waitForTimeout(800); await retour(); await p.waitForTimeout(1000); r.pareil = !await majVu(p);
+    N.v = "B2"; await retour(); r.retour = await bouton(p) && await ver(p) === "B";
+    await p.evaluate(() => openSheet(S.fiches[0].id)); r.fiche = !await majVu(p); await p.evaluate(() => { document.getElementById("sheet").style.display = "none"; document.getElementById("home").style.display = ""; renderHome() }); r.accueil = await majVu(p);
+    await p.evaluate(async () => { E = modelOf("procedure"); E.id = uid(); E.titre = "Pas finie"; edOpen(); E.titre = "Pas finie, suite"; await saveDraft(); closeOv("ed") });
+    N.mode = "coupé"; await Promise.all([p.waitForEvent("load"), p.click("#maj button")]); await p.waitForFunction(() => typeof E !== "undefined" && E && document.getElementById("ed").classList.contains("on"), null, { timeout: 5000 }).catch(() => {});
+    r.recharge = await ver(p) === "B2" && !await majVu(p); r.brouillon = await p.evaluate(() => !!E && E.titre === "Pas finie, suite" && S.fiches.length === 2); await p.evaluate(() => dropDraft()); return r });
+  ok(m8.f && Object.values(m8.f).every(Boolean), "« Mise à jour appli » : vu au retour sur le classeur, recharge la nouvelle version, fiches et brouillon gardés (" + JSON.stringify(m8) + ")");
   const m3 = []; N.v = "C"; for (const k of ["incomplet", "moitié"]) { N.mode = k; await visite(p => p.waitForTimeout(1500)); N.mode = "coupé"; m3.push(await visite()) }
-  ok(m3.every(x => x.v === "B" && x.pdf), "version reçue à moitié ou coupure pendant la mise à jour : la copie complète d'avant reste (" + JSON.stringify(m3) + ")");
+  ok(m3.every(x => x.v === "B2" && x.pdf), "version reçue à moitié ou coupure pendant la mise à jour : la copie complète d'avant reste (" + JSON.stringify(m3) + ")");
   N.mode = "wifi"; const m4 = await visite(); N.mode = "lent"; const t0 = Date.now(), m5 = await visite(), dt = Date.now() - t0;
-  ok(m4.v === "B" && m5.v === "B" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
+  ok(m4.v === "B2" && m5.v === "B2" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
   N.mode = "ok"; const m6 = await visite(copie("C")), m7 = await visite(); ok(m6.f && m7.v === "C" && m7.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify([m6, m7]) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();

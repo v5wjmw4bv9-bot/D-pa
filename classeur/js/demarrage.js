@@ -12,16 +12,21 @@
 /* l'outil d'aperçu PDF se prépare en arrière-plan, une fois l'accueil affiché : le premier PDF s'ouvre plus vite */
 window.addEventListener("load",()=>setTimeout(()=>pjLoad().catch(()=>{}),800));
 /* ouverture sans Internet (sw.js) : une copie du site est gardée sur l'appareil. L'état est écrit dans « Sauvegarde ». */
+/* recharge la page : la copie gardée, déjà complète, s'affiche (même sans réseau) */
+function majGo(b){b.disabled=true;b.textContent="Mise à jour…";location.reload()}
 const hlShow=t=>{$("#hl").textContent=t};
 if("serviceWorker" in navigator&&location.protocol!=="file:"){
-/* la copie s'ouvre d'abord ; une nouvelle version reçue derrière s'affiche à l'ouverture suivante */
-let maj=false;
-const majShow=()=>{if(maj)return;if(PORTE){if(PORTE==="attente"||PORTE==="lent")setTimeout(majShow,500);/* fiches encore en lecture */return}maj=true;toast("Nouvelle version reçue : ferme et rouvre le site pour la voir.")};
+/* La copie s'ouvre d'abord. Une nouvelle version reçue derrière fait apparaître « Mise à jour appli » à l'accueil (demandé par Gio 30/12) ; sinon elle s'affiche à l'ouverture suivante. */
+const majShow=()=>document.body.classList.add("maj");
+/* la copie gardée n'a plus le même numéro ?v= que la page affichée : elle est plus récente */
+const majVoir=()=>caches.match(new URL("./",location.href).href).then(r=>r&&r.text()).then(t=>{if(t&&verOf(t)!==CODEV)majShow()}).catch(()=>{});
 navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="nouvelle version")majShow()});
+/* retour sur le classeur resté ouvert (icône de l'iPhone) : on demande à sw.js s'il y a du nouveau, une fois par minute au plus */
+let majT=Date.now();
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;majVoir();
+  const w=navigator.serviceWorker.controller;if(w&&Date.now()-majT>60000){majT=Date.now();w.postMessage("vérifier")}});
 window.addEventListener("load",()=>{
-  /* reçue avant que la page soit prête à écouter : la copie gardée n'a déjà plus le même numéro ?v= que la page */
-  const v=document.querySelector('script[src*="demarrage.js"]').getAttribute("src");
-  caches.match(new URL("./",location.href).href).then(r=>r&&r.text()).then(t=>{if(t&&!t.includes(v))majShow()}).catch(()=>{});
+  majVoir();/* reçue avant que la page soit prête à écouter */
   const neuf=!navigator.serviceWorker.controller;hlShow("Ouverture sans Internet : pas encore prête.");
   navigator.serviceWorker.register("sw.js").catch(()=>{});
   navigator.serviceWorker.ready.then(()=>{hlShow("✓ Le site s’ouvre sans Internet sur cet appareil.");if(neuf&&!PORTE)toast("Prêt : le site s’ouvre maintenant sans Internet.")})})}
