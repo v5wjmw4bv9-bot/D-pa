@@ -20,7 +20,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/accueil.js` : accueil en cartes (icônes au trait : `LICO`, couleurs : `ICOL`), liste, recherche, dossiers, affichage d'une fiche. Procédures, Dépannage et Expérience (`autoHtml`) : équipements sur une seule rangée (dessins : `EQICO`), marques en onglets, une ligne par fiche dessous, dernières fiches ouvertes (`recents`, gardées sur l’appareil seulement)
 - `classeur/js/experience.js` : retours d'expérience (fiche « Expérience » à cinq questions, « Déjà vécu » sous une fiche liée)
 - `classeur/js/editeur.js` : modifier une fiche, rubriques, photos annotées, signatures
-- `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client
+- `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client. Aperçu : sur ordinateur (souris), la page est dessinée exactement à la taille affichée (`pvScale`), sinon elle est floue ; au doigt, toujours en grand pour zoomer
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
 - `classeur/js/code.js` : bouton « Code » de l'écran Sauvegarde (copie du site dans un ZIP, sans les fiches, demandé par Gio 30/12). Le badge devient orange « Code » tant que le code de la version affichée (numéro `?v=`) n'a pas été enregistré sur l'appareil. Sa liste `CODE_PLUS` doit rester d'accord avec `EN_PLUS` de sw.js
