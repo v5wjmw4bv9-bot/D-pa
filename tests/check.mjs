@@ -592,10 +592,10 @@ ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k" && !acc.chips, "
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
-const dark = await pg.evaluate(() => { document.documentElement.dataset.theme = "dark"; openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
+const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
-  pdfClose(); delete document.documentElement.dataset.theme; goUp("a:Procédures"); return res + "|" + sh });
-ok(dark === "rgb(28, 28, 30)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(242, 241, 238)", "mode sombre : fond noir, fiches gris foncé dans les listes, fenêtre de la fiche claire (" + dark + ")");
+  pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
+ok(dark === "rgb(28, 28, 30)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(0, 0, 0)", "site en noir même si le téléphone est en mode clair : accueil, listes et fenêtre de la fiche (" + dark + ")");
 
 // Barre de recherche : cachée sur l'accueil et dans Clients, visible dans Procédures et Dépannage, et ne cherche que dans ce dossier
 const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Zorglub proc"; const d = modelOf("depannage"); d.titre = "Zorglub dep"; S.fiches.push(p, d);
