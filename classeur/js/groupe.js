@@ -1,7 +1,7 @@
 /* ---------- CALCULS : icône « Calculs » de l'accueil, séparée de « Mesures » (Mesures = contrôler un équipement, Calculs = calculer ; choix de Gio 27/12) ----------
    Une fiche par calcul, chacune avec son icône ovale (do = le nom écrit dedans, deux petites lignes au plus) ; même écran que « Mesures » (calculs.js), sans procédure liée (pas de ti).
    Même forme qu'un calcul de capteurs.js ; les clés (k) ne doivent pas exister déjà dans capteurs.js.
-   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée (3e valeur à 1 : change toujours).
+   Triphasé au départ. sw = [autre champ, {choix : valeur}] : changer le réseau change aussi la tension, si elle n'a pas été modifiée.
    us = champ qui donne l'unité, choisie à droite du chiffre (ce champ-là porte dans:1) ; nom = {unité : nom de la case} ; si = la case ne se montre que si c'est vrai.
    Dix calculs retirés à la demande de Gio le 30/12 (statisme, partages, moteur diesel, gasoil, démarrage d'un moteur, batterie, court-circuit, 400 / 230 V, déséquilibre) : ils restent dans l'historique GitHub (avant la version 20261230za), ne pas les remettre sans sa demande.
    Calculs dans tous les sens (Gio 29/12 : « il y a toutes les valeurs, je rentre celles que je veux et celle que je n'ai pas rentrée passe en rose ») :

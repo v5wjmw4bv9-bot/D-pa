@@ -91,7 +91,8 @@ async function scSave(){const L=arr(S.listes.scans).slice(),i=L.findIndex(x=>x.i
 function scFerme(){SCN.forEach(p=>URL.revokeObjectURL(p.u));SCN=[];SCO=SCK=null;scDraw.nm=SCNOM}
 /* nouveau scan, depuis le « + » du dossier d'un client : il s'y range tout seul */
 const scOpen=()=>{closeOv("tpl");if(!SCB){scFerme();SCC=S.client&&S.client!==ALLC?S.client:"";scDraw()}openOv("scan")};
-function scBack(){if(SCB)return;scFerme();closeOv("scan");renderHome()}
+/* l'iPhone laisse la case du nom ouverte quand on touche la flèche : un nom changé est enregistré avant de fermer */
+async function scBack(){if(SCB)return;const x=arr(S.listes.scans).find(s=>s.id===SCO);if(x&&scNom(x)!==(scDraw.nm.trim()||SCNOM))await scRen();scFerme();closeOv("scan");renderHome()}
 const scListe=(t,L)=>L.length?`<div class="k">${t}</div><div class="fli">${L.map(x=>`<button class="flr" data-sc="${esc(x.id)}" onclick="scVoir(this.dataset.sc)"><b>${esc(scNom(x))}</b><small>${x.ids.length} p., ${new Date(x.d).toLocaleDateString("fr-FR",{day:"2-digit",month:"2-digit",year:"2-digit"})}</small></button>`).join("")}</div>`:"";
 /* « Client » : ranger le scan, ou le changer de dossier */
 const scClients=()=>[...new Set(S.fiches.map(clientOf).filter(Boolean).map(norm).concat(phKeys()))].map(k=>[k,clientNom(k)]).sort((a,b)=>a[1].localeCompare(b[1],"fr"));
@@ -101,7 +102,7 @@ const scVoir=id=>scJob(async()=>{const x=arr(S.listes.scans).find(s=>s.id===id);
   if(!P.length)throw new Error("pages illisibles");scFerme();SCO=id;SCC=x.c||"";SCN=P;scDraw.nm=scNom(x);scDraw();openOv("scan");if(bad)toast(plural(bad,"page")+" illisible"+(bad>1?"s":"")+".")});
 function scDraw(){
   const T=(t,f)=>`<div class="fh"><button class="hback" aria-label="Retour" onclick="${f}">${BACKSVG}</button><h2>${t}</h2></div>`,b=$("#scanb"),n=SCN.length,nm=scDraw.nm;
-  if(SCK){const p=SCN[SCK.i];
+  if(SCK){
     b.innerHTML=T("Page "+(SCK.i+1),"SCK=null;scDraw()")+`<p class="mut">Place les 4 ronds sur les coins de la feuille.</p>
       <div id="scz"><img src="${SCK.u}" alt="" draggable="false"><svg viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true"><polygon/></svg>${SCK.q.map((_,i)=>`<i data-i="${i}"></i>`).join("")}</div>
       <div class="acts"><button onclick="SCK.q=SCALL.map(c=>c.slice());scPose()">Toute la photo</button><button class="p" onclick="scFin(0)">Valider</button></div>
