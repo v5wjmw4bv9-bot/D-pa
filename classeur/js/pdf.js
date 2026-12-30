@@ -83,8 +83,8 @@ function symText(doc){const T=doc.text.bind(doc);
 /* feuille 2 : 1 seule page A4, la mise en page se resserre par paliers seulement si besoin */
 /* 2e contrôle : le rapport contient toutes les feuilles, dans l'ordre (1er contrôle, puis 2e), et l'annexe une seule fois à la fin */
 async function isoPdf(f){const L=f.iso===2?isoChain(f):[f];let doc=null;
-  /* feuille aérée (Gio 30/12) : on garde le plus d'espace possible au-dessus des titres (sp, en mm), puis on serre, puis on réduit l'écriture, pour rester sur 1 page */
-  const ES=f.iso===2?[[0,3],[1,3],[2,3],[2,2.5],[3,2.5],[3,2],[4,2.5],[4,2],[4,1.5],[5,2],[5,1.5],[5,1],[5,.5],[5,0],[6,0],[7,0],[8,0],[9,0]]:[[0,0]];
+  /* mêmes espaces sur toutes les feuilles (Gio 30/12) ; très remplie : on serre un peu, puis on réduit toute l'écriture, pour rester sur 1 page */
+  const ES=f.iso===2?[[4,1.5],[4,1],[5,1],[5,.5],[5,0],[6,0],[7,0],[8,0],[9,0]]:[[0,0]];
   for(const g of L){let e,t;for(e of ES){t=isoDoc(g,e[0],null,L.length,e[1]);if(t.internal.getNumberOfPages()===1)break}
     if(!doc)doc=t;else{doc.addPage();isoDoc(g,e[0],doc,L.length,e[1])}}
   if(anxOn(f)){doc.addPage();isoAnx(doc,f)}
@@ -114,7 +114,8 @@ function isoDoc(f,dn,doc0,nf,sp=0){
   let fz=14;while(rw(TT,true,fz)>HC[1]-4&&fz>9)fz-=.5;
   rt(TT,M+HC[0]+HC[1]/2,y+(NC?5.6:HH/2+fz*.13),true,fz,"center");if(NC)rt(NC,M+HC[0]+HC[1]/2,y+10.6,true,11,"center");
   rt("Date : "+(SG.date?fval("d",SG.date):"___/___/______"),M+HC[0]+HC[1]+HC[2]/2,y+HH/2+1.5,true,10.5,"center");
-  y+=HH+P(4,3.5,3,2.5,2);
+  const EB=(...v)=>f.iso===2&&dn<6?3+sp:P(...v);/* même espace sous le bandeau et entre les deux rangées de cadres */
+  y+=HH+EB(4,3.5,3,2.5,2);
   // 2. blocs côte à côte
   const half=TW/2,lh=P(5.2,4.9,4.6,4.4,4.2),hh=v=>{v=String(v||"").trim();return v&&/^[0-9 ,.]+$/.test(v)?v+" h":v};
   /* valeurs en entier, retour à la ligne aligné après le libellé ; le cadre s'agrandit */
@@ -127,7 +128,7 @@ function isoDoc(f,dn,doc0,nf,sp=0){
   /* client et mesure en haut, groupe et alternateur dessous (Gio 26/12) */
   const tamb=String(MS.tamb||"").trim(),hum=String(MS.hum||"").trim(),tbob=NW?String(MS.tbob||"").trim():"",etat=NW?String(MS.etat||"").trim():"";
   box2("Client","Mesure & conditions",[["Nom",ID.client],["Site",ID.site],["Adresse",ID.adresse]],[["Mégohmmètre",MS.meg],["Température",[tamb?tamb+" °C":"",tbob?"bobinage "+tbob+" °C":""].filter(Boolean).join(" – ")],...(NW?ptPdf(MS):[]),["Humidité",hum?hum+" %":""]].concat(NW?[["État machine",etat]]:[]));
-  y+=P(5,4,3,2.5,2);
+  y+=EB(5,4,3,2.5,2);
   box2("Groupe électrogène : "+String(ID.repere||"").trim(),"Alternateur",[["Marque / modèle",ID.gemod],["N° de série",ID.geserie],...(f.iso!==2||String(ID.moteur||"").trim()?[["Moteur",ID.moteur]]:[]),...(f.iso===2&&String(ID.gkva||"").trim()?[["Puissance",ID.gkva+" kVA"]]:[]),["Heures moteur",hh(ID.hm)]],[...(NW?isoRefP(ID):[["Marque / Type",ID.type]]),["N° de série",ID.serie],...(f.iso!==2||String(ID.pt||"").trim()?[["Puissance / Tension",ID.pt]]:[]),...(f.iso===2&&(String(ID.volt||"").trim()||!String(ID.pt||"").trim())?[["Tension",String(ID.volt||"").trim()?ID.volt+" V":""]]:[])]);
   /* listes numérotées dans un cadre (travaux faits, à faire, précautions), chaque ligne en entier */
   const FO=FU||P(10,9.5,9,8.5,8,7.5),LO=FU?P(4.6,4.4,4.2,4.1,4,3.9,3.6,3.4,3.2,3):P(4.8,4.5,4.2,3.9,3.6,3.3);
@@ -145,7 +146,7 @@ function isoDoc(f,dn,doc0,nf,sp=0){
   const hdr=()=>{const HL=COLS.map((c,i)=>wrap(c[1],W[i]-3,true,FH)),h=Math.max(...HL.map(a=>a.length))*3.3+2.4;let xx=M;
     HL.forEach((a,i)=>{doc.setDrawColor(60);doc.setFillColor(229,231,235);doc.rect(xx,y,W[i],h,"FD");a.forEach((l,n)=>rt(l,xx+W[i]/2,y+h/2+1.1-(a.length-1)*1.65+n*3.3,true,FH,"center"));xx+=W[i]});y+=h};
   const TI=f.iso===2&&(rows.length>9||dn>0);/* beaucoup de lignes cochées : lignes un peu plus serrées pour rester sur 1 page */
-  y+=ET(5.5,5.5,5,4.5,4.5);need(30);rt(isoTitre(s),window.__C?105:M,y,true,11,window.__C?"center":"");y+=2.2;hdr();
+  y+=ET(5.5,5.5,5,4.5,4.5);need(30);rt(isoTitre(s),M,y,true,11);y+=2.2;hdr();
   for(const r of rows){const L=COLS.map(([k],i)=>wrap(val(r,k),W[i]-3,k==="res"||k==="av",FC)),RH=Math.max(TI?P(5,5,4.8,4.6,4.4):5.8,Math.max(...L.map(a=>a.length))*3.5+(TI?P(1.5,1.5,1.2,1,.8):2.2))+sp*.2;if(need(RH))hdr();let xx=M;
     COLS.forEach(([k],i)=>{doc.setDrawColor(60);doc.rect(xx,y,W[i],RH);const a=L[i],q=k==="av"?(isoAv(f,r)||{}).res:k==="res"?r.res:"",col=q?(q==="Non conforme"?[185,28,28]:q==="Conforme"?[21,128,61]:q==="À surveiller"?[194,120,3]:null):null;
       a.forEach((l,n)=>{const yy=y+RH/2+1.2-(a.length-1)*1.75+n*3.5;if(i===0)rt(l,xx+2,yy,false,FC);else rt(l,xx+W[i]/2,yy,!!q,FC,"center",col)});xx+=W[i]});y+=RH}
