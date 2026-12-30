@@ -1014,6 +1014,16 @@ ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20);
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
 ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.text("deux", 20, 20); await showPdf(d.output("blob"), "deux"); return !!document.querySelector("#pvpages canvas") && (await pjLoad()) === w && !w.destroyed }).catch(() => false), "l'outil d'aperçu est préparé une fois et resservi");
 
+// aperçu net sur ordinateur : un point dessiné = un point de l'écran, aussi après un changement de fenêtre ; au doigt (iPhone), toujours dessiné en grand
+for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 }, deviceScaleFactor: 1.25 }], ["iPhone", { viewport: { width: 393, height: 760 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]]) {
+  const cx = await browser.newContext(o), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.goto("file://" + page); await p.waitForTimeout(500);
+  const mes = () => p.evaluate(() => [...document.querySelectorAll("#pvpages canvas")].map(c => [c.width, c.clientWidth * devicePixelRatio, c.height / c.width]));
+  await p.evaluate(async () => { const d = pdfNew(); d.text("un", 20, 20); d.addPage(); d.text("deux", 20, 20); await showPdf(d.output("blob"), "net") });
+  const L = [await mes()]; if (nom === "ordinateur") { await p.setViewportSize({ width: 600, height: 700 }); await p.waitForTimeout(1500); L.push(await mes()) }
+  ok(L.every(x => x.length === 2 && x.every(([w, e, f]) => Math.abs(f - 297 / 210) < .01 && (nom === "iPhone" ? w > 1890 : Math.abs(w - e) <= 1))) && (!L[1] || L[1][0][0] < L[0][0][0]), "aperçu PDF net sur " + nom + " (" + JSON.stringify(L) + ")");
+  await cx.close();
+}
+
 // Contrôle d'isolement, feuille 2 : seules les lignes cochées sortent dans le PDF, sur 1 page même toutes cochées ; la feuille 1 ne change pas
 const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };

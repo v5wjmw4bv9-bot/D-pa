@@ -261,3 +261,6 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 #scz i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;border:3px solid #007aff;border-radius:50%;background:rgba(255,255,255,.15);box-shadow:0 0 0 1px #fff;box-sizing:border-box;touch-action:none;cursor:move}
 #scanb .fh{background:none;position:static}
 #scanb.busy button{opacity:.5;pointer-events:none}
+
+/* ordinateur : page du PDF affichée à sa vraie taille (A4), sinon l'écriture est trop petite pour être nette */
+@media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:828px}}
