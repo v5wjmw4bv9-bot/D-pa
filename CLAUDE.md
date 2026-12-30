@@ -23,10 +23,11 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/pdf.js` : fabrication et aperçu des PDF, signature du client
 - `classeur/js/photos.js` : dossiers photos dans le dossier d'un client (photos allégées 1600 px)
 - `classeur/js/orthographe.js` : bouton « Corriger l’orthographe » (correcteur en ligne LanguageTool)
+- `classeur/js/code.js` : bouton « Code » de l'écran Sauvegarde (copie du site dans un ZIP, sans les fiches, demandé par Gio 30/12). Le badge devient orange « Code » tant que le code de la version affichée (numéro `?v=`) n'a pas été enregistré sur l'appareil. Sa liste `CODE_PLUS` doit rester d'accord avec `EN_PLUS` de sw.js
 - `classeur/js/jspdf.umd.min.js` : bibliothèque PDF jsPDF 2.5.1, copiée telle quelle (ne pas modifier). Elle est dans le dépôt pour que l'ouverture du site ne dépende d'aucun autre site
 - `classeur/js/pdfjs/` : bibliothèque pdf.js 3.11.174 (aperçu des PDF à l'écran), copiée telle quelle (ne pas modifier), préparée en arrière-plan après l'ouverture (pjLoad dans pdf.js)
 - `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
-- `classeur/sw.js` : ouverture sans Internet (la copie du site gardée sur l'appareil s'ouvre toujours en premier ; la nouvelle version est cherchée derrière et s'affiche à l'ouverture suivante). Il lit la liste des fichiers dans `index.html` ; un fichier chargé autrement (comme `js/pdfjs/`) doit être ajouté à sa liste `EN_PLUS`. Ne jamais le supprimer ni le renommer : les appareils garderaient l'ancien
+- `classeur/sw.js` : ouverture sans Internet (la copie du site gardée sur l'appareil s'ouvre toujours en premier ; la nouvelle version est cherchée derrière et s'affiche à l'ouverture suivante). Il lit la liste des fichiers dans `index.html` ; un fichier chargé autrement (comme `js/pdfjs/`) doit être ajouté à sa liste `EN_PLUS` et à `CODE_PLUS` (code.js). Ne jamais le supprimer ni le renommer : les appareils garderaient l'ancien
 
 Règles :
 - Les fichiers js/ sont de simples scripts qui partagent les mêmes variables : un nom ne doit être déclaré qu'une fois dans l'ensemble des fichiers. Pas d'outil de compilation.

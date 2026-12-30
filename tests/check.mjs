@@ -2,7 +2,7 @@
 // 1) recherche d'erreurs dans tout le JavaScript (ESLint), fichiers de classeur/js/
 // 2) test des fonctions principales dans un vrai navigateur (Chromium)
 // Lancer : cd tests && npm install && npx playwright install chromium && node check.mjs
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import http from "node:http";
@@ -56,7 +56,7 @@ await pg.addInitScript(mock);
 // les vrais modules PDF sont testés à part, à la fin
 await pg.route(/^https?:|jspdf\.umd/, r => r.abort());
 await pg.goto("file://" + page); await pg.waitForTimeout(800);
-await pg.evaluate(() => porte(""));/* appareil vide : on ouvre le classeur pour la suite (écran testé à part, plus bas) */
+await pg.evaluate(async () => { CODEOK = [CODEV]; await DB.put("meta", { k: "code", v: CODEOK }); saveMark(); porte("") });/* rappel « Code » testé à part ; appareil vide : on ouvre le classeur pour la suite (écran testé à part, plus bas) */
 await pg.evaluate(() => document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")));
 // aperçu : version de test qui ouvre juste la fenêtre (le vrai est testé à la fin)
 await pg.evaluate(() => { window.showPdf = async (blob, name) => { PV = { blob, name }; openOv("pv") } });
@@ -518,7 +518,7 @@ const az = await pg.evaluate(async () => {
   btn("Annuler").click(); await impGo(); r.no = !vis("impq") && (await DB.all("fiches")).length === before;
   await imp(z); btn("Remplacer mon classeur").click(); await new Promise(ok => setTimeout(ok, 300)); r.yes = S.fiches.length === 1 && S.fiches[0].id === "z2";
   await DB.clr("fiches"); await load(); await imp(keep); r.empty = !vis("impq") && S.fiches.length === before; return r });
-ok(az.btns === "Exporter|Importer" && az.back, "écran Sauvegarde : flèche retour, Exporter, Importer (" + az.btns + ")");
+ok(az.btns === "Exporter|Importer|Code" && az.back, "écran Sauvegarde : flèche retour, Exporter, Importer, Code (" + az.btns + ")");
 ok(az.ask && az.no, "Importer : demande confirmation, Annuler ne change rien");
 ok(az.yes && az.empty, "Importer : remplace après accord, sans question si le classeur est vide");
 
@@ -1331,6 +1331,16 @@ console.log("3. Ouverture sans Internet");
   ok(/^✓/.test(d.f || ""), "copie du site gardée à la première ouverture (" + JSON.stringify(d) + ")");
   N.mode = "coupé"; const hs = [];
   for (let i = 0; i < 3; i++) hs.push(await visite());
+  // bouton « Code » sans réseau : tous les fichiers du site, à l'identique, sans aucune fiche ; refusé par « Importer »
+  const dansSite = (d => { const L = []; (function lire(x) { for (const e of readdirSync(path.join(d, x), { withFileTypes: true })) { if (e.name.startsWith(".")) continue; const n = x + e.name; if (e.isDirectory()) lire(n + "/"); else L.push(n) } })(""); return L })(path.join(here, "..", "classeur"));
+  const cd = await visite(async p => p.evaluate(async noms => { const r = {}, d0 = dl; let nom, Z, tap = null; window.dl = async (n, b) => { nom = n; Z = b; return tap };
+    openMenu(); const B = document.getElementById("codeb"); await codeSave(); r.pret = B.textContent === "Enregistrer le code" && !B.disabled; tap = true; await codeSave(); r.fin = B.textContent === "Code";/* rappel orange : éteint après l’enregistrement, revient avec une nouvelle version, après les fiches */ const G = document.getElementById("svb"), vu = () => G.textContent + G.className + "/" + B.className; await codeLoad(); await setDirty(false); r.vert = vu() === "À jour/"; CODEOK = ["avant"]; saveMark(); r.orange = vu() === "Codecod/cod" && getComputedStyle(G).backgroundColor === "rgb(217, 108, 0)" && getComputedStyle(B).backgroundColor === "rgb(217, 108, 0)"; S.dirty = true; saveMark(); r.fiches = vu() === "Sauvegarderdue/cod"; S.dirty = false; saveMark(); window.dl = async () => false; svbGo(); await new Promise(k => setTimeout(k, 600)); r.annule = vu() === "Codecod/cod"; window.dl = async () => true; svbGo(); await new Promise(k => setTimeout(k, 600)); r.touche = vu() === "À jour/" && !document.getElementById("menu").classList.contains("on"); window.dl = d0; menuClose();
+    r.nom = /^code-du-site-\d{4}-\d\d-\d\d\.zip$/.test(nom); const z = await unzip(Z), L = Object.keys(z);
+    r.liste = JSON.stringify(L.slice().sort()) === JSON.stringify(noms.map(n => "classeur/" + n).concat("LISEZ-MOI.txt").sort()) || L.join();
+    const T = {}; for (const n of L) { const d = await z[n](); T[n] = d.length + ":" + crc(d) } r.T = T;
+    await importFile({ target: { files: [Z], value: "" } }); r.import = /code du site/.test(document.getElementById("toast").textContent) && S.fiches.length === 1; return r }, dansSite));
+  { const T = (cd.f || {}).T || {}, crcN = await import("node:zlib"); if (cd.f) { delete cd.f.T; cd.f.pareil = dansSite.filter(n => n !== "index.html").every(n => { const b = readFileSync(path.join(here, "..", "classeur", n)); return T["classeur/" + n] === b.length + ":" + crcN.crc32(b) }) } }
+  ok(cd.f && Object.values(cd.f).every(x => x === true), "« Code » : tout le site dans un ZIP, même sans réseau, sans les fiches (" + JSON.stringify(cd) + ")");
   hs.push(await visite(async p => { await p.reload(); await p.waitForTimeout(800); return p.evaluate(() => S.fiches.length) }), await visite(null, url + "index.html"));
   ok(hs.every(x => x.v === "A" && x.n === 1 && x.pdf), "sans réseau : s'ouvre à chaque fois, même en actualisant (" + JSON.stringify(hs) + ")");
   const u = await visite(async p => { await p.evaluate(() => openFiche(S.fiches[0].id)); await p.waitForTimeout(2500);
@@ -1354,7 +1364,7 @@ console.log("3. Ouverture sans Internet");
 // Appareil vide : seul « Importer » ; un appareil déjà utilisé s'ouvre toujours ; stockage en panne ≠ appareil vide
 {
   const nav = async (cx, init) => { const p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.route(/^https?:/, r => r.abort()); if (init) await p.addInitScript(init); await p.goto("file://" + page); await p.waitForTimeout(700); return p };
-  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => /À jour|Sauvegarder/.test(t) && t.includes("Procédures") && !t.includes("Aucune donnée");
+  const vu = p => p.evaluate(() => document.body.innerText.trim().replace(/\s*\n\s*/g, " | ")), vide = "Aucune donnée | Importer", ouvert = t => /À jour|Sauvegarder|Code/.test(t) && t.includes("Procédures") && !t.includes("Aucune donnée");
   const neuf = () => browser.newContext({ viewport: { width: 400, height: 800 } });
   const c1 = await neuf(), a = await nav(c1), r = {};
   r.vide = await vu(a) === vide && await a.title() === "Classeur"; await a.reload(); await a.waitForTimeout(700); r.vide2 = await vu(a) === vide;
