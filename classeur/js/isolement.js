@@ -80,7 +80,7 @@ const isoAuxNo=f=>isoCt(f)===ISOK.ls&&!f.sections.some(s=>s.form==="iso"&&s.rows
 function isoAuxAdd(){const s=E.sections.find(x=>x.form==="iso");if(!s||!isoAuxNo(E))return;const k=s.rows.findIndex(r=>/pmg|réchauff|c[âa]ble/i.test(r.circ||""));
   s.rows.splice(k<0?s.rows.length:k,0,...ISOROWS2.filter(q=>ISOAUX.test(q[0])).map(q=>({circ:q[0],ut:"250",val:"",seuil:"",res:"",on:"1"})));edHtml();isoAuto({});toast("Bobinages auxiliaires X1-X2 et Z1-Z2 ajoutés au tableau.")}
 /* nom de la mesure écrit au client : « Stator principal : Phase U » */
-const isoNomC=r=>String(r.circ||"Mesure").replace(/\s*\/\s*(masse.*|\(.*)$/i,"").trim();
+const isoNomC=r=>/phase [uvw] \/ masse\s*$/i.test(r.circ||"")?r.circ.trim():String(r.circ||"Mesure").replace(/\s*\/\s*(masse.*|\(.*)$/i,"").trim();
 /* commentaires recopiés dans Observations, une ligne par mesure : D.coms = dernières lignes écrites. Une ligne que Gio a retouchée dans Observations reste telle quelle tant que le commentaire ne change pas */
 function isoComs(i){const D=E.sections[i].data,V=D.coms||[],N=[];let L=String(D.obs||"").split("\n");
   E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{const t=String(r.com||"").replace(/\s+/g," ").trim();if(!t||!rowOn(r)||!isoComOn(E,r))return;
@@ -161,16 +161,22 @@ function isoSecH(f){const M=isoD(f,"isomes"),V=isoEnv(f);if(!V.imp&&!M.sech)retu
   return `${V.imp?`<p style="margin:8px 0">⚠ Bobinage trop près du point de rosée (${fr(Math.round(V.R*10)/10)} °C) : contrôle non réalisable. Il faut sécher avant.</p>`:""}<label style="display:flex;align-items:center;gap:10px;margin:8px 0"><input type="checkbox" id="isosec" style="width:22px;height:22px;flex:none"${M.sech?" checked":""} onchange="isoSecSet(this.checked)"><span style="flex:1;text-align:left">Séchage fait</span></label>${M.sech?`<p class="mut">Relève à nouveau l’air, l’humidité et le bobinage, puis fais toutes les mesures.</p>`:""}`}
 function isoSecSet(v){const M=isoD(E,"isomes"),V=isoEnv(E);if(v&&V.imp)M.sech=fr(V.Tb)+";"+fr(Math.round(V.R*10)/10);else delete M.sech;isoAuto({})}
 /* ligne « Phase U / (V+W à la masse) », ou « Phase U / Masse (…) » dans les fiches d'avant */
-const isoPh=q=>new RegExp("phase "+q+" \\/ (masse|\\()","i");
+const isoPh=q=>new RegExp("phase "+q+" \\/ (masse )?\\(","i");
+/* ligne « Phase U / Masse » : une phase seule, les deux autres libres (Gio 30/12, en option) */
+const isoMs=q=>new RegExp("phase "+q+" \\/ masse\\s*$","i");
 /* lignes de diagnostic proposées si le stator principal est en défaut */
-const ISODG=[isoPh("U"),isoPh("V"),isoPh("W"),/c[âa]bles de puissance/i,/phase u \/ phase v/i,/phase v \/ phase w/i,/phase u \/ phase w/i];
+const ISODG=[isoPh("U"),isoPh("V"),isoPh("W"),isoMs("U"),isoMs("V"),isoMs("W"),/c[âa]bles de puissance/i,/phase u \/ phase v/i,/phase v \/ phase w/i,/phase u \/ phase w/i];
 /* phases basses et paires de phases basses, parmi les contrôles faits */
 function isoBas(fait){const bad=x=>{const r=fait.find(r=>x.test(r.circ||""));return !!r&&!isoOk(r.res)};
-  return {K:["U","V","W"].filter(q=>bad(isoPh(q))),P2:[["U","V"],["V","W"],["U","W"]].filter(([a,b])=>bad(new RegExp("phase "+a+" \\/ phase "+b,"i")))}}
+  const Q=["U","V","W"];return {K:Q.filter(q=>bad(isoPh(q))||bad(isoMs(q))),C:Q.filter(q=>bad(isoPh(q))),M:Q.filter(q=>bad(isoMs(q))),P2:[["U","V"],["V","W"],["U","W"]].filter(([a,b])=>bad(new RegExp("phase "+a+" \\/ phase "+b,"i")))}}
 /* où est le défaut, d'après les contrôles déjà faits. Les deux autres phases étant à la masse, deux phases basses = défaut vers la masse ou entre elles */
-function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!isoOk(r.res),T=[],{K,P2:E2}=isoBas(fait);
+function isoLoc(fait){const get=x=>fait.find(r=>x.test(r.circ||"")),bad=r=>r&&!isoOk(r.res),T=[],{C:K,M,P2:E2}=isoBas(fait),ph=L=>(L.length>1?"les phases ":"la phase ")+L.join(L.length>2?", ":" et ");
   if(bad(get(/c[âa]bles de puissance/i)))T.push("Défaut sur les câbles de puissance.");
-  if(["U","V","W"].every(q=>get(isoPh(q)))&&K.length)T.push(K.length===3?"Les trois phases sont basses : humidité ou saleté probable.":K.length===2?"Défaut sur les phases "+K.join(" et ")+" : vers la masse ou entre elles.":"Défaut localisé sur la phase "+K[0]+".");
+  /* phases mesurées seules : basse seule = vers la masse ; bonne seule mais basse avec les deux autres à la masse = entre phases */
+  if(M.length===3)T.push("Les trois phases sont basses vers la masse : humidité ou saleté probable.");
+  else if(M.length)T.push("Défaut vers la masse sur "+ph(M)+".");
+  else if(K.length&&K.every(q=>get(isoMs(q))))T.push("Défaut probable entre phases : "+ph(K)+(K.length>1?" sont bonnes":" est bonne")+" vers la masse en mesure séparée.");
+  else if(["U","V","W"].every(q=>get(isoPh(q)))&&K.length)T.push(K.length===3?"Les trois phases sont basses : humidité ou saleté probable.":K.length===2?"Défaut sur les phases "+K.join(" et ")+" : vers la masse ou entre elles.":"Défaut localisé sur la phase "+K[0]+".");
   if(E2.length)T.push("Isolement faible entre "+E2.map(q=>q.join(" et ")).join(", puis entre ")+".");
   return T.length?T.join(" ")+" ":""}
 const isoNom=r=>r.circ.replace(/\s*\/\s*Masse.*/i,"").replace(/\s*\(.*?\)/g,"").trim().toLowerCase().replace(/\b(pmg|x1|x2|z1|z2)\b/g,x=>x.toUpperCase());
@@ -223,11 +229,11 @@ function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="ma
   return `<b>Aide au diagnostic</b><p class="mut" style="margin:4px 0">À l’écran seulement, absent du PDF. ${V.R!=null?`Risque de condensation si le bobinage descend à <b>${fr(Math.round(V.R*10)/10)} °C</b>.`:"Saisis la température et l’humidité pour connaître le risque de condensation."}</p>
   <div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${esc(G.t)}</div>${G.N.map(n=>`<p style="margin:6px 0">⚠ ${esc(n)}</p>`).join("")}`
   +(isoAuxNo(E)?`<div class="acts"><button onclick="isoAuxAdd()">Ajouter les bobinages auxiliaires X1-X2 et Z1-Z2 (AREP)</button></div>`:"")
-  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">${isoNeuC(E)?"Défaut au stator : ajouter la mesure des câbles":"Défaut au stator : ajouter les mesures phase par phase, entre phases et sur les câbles"}</button></div>`:"")
+  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">${isoNeuC(E)?"Défaut au stator : ajouter la mesure des câbles":"Défaut au stator : ajouter les mesures phase par phase, vers la masse, entre phases et sur les câbles"}</button></div>`:"")
   +(G.def?`<p class="mut">${isoNeuC(E)?"Pour trouver la phase en défaut : ouvre le point neutre, puis décoche « Neutre couplé ».":"Phases une par une et entre phases : ouvre d’abord le point neutre."}</p>`:"")
   +(G.v?(det?`<p style="margin:6px 0">⚠ Tu as modifié le texte automatique dans Observations : il ne se met plus à jour tout seul.</p><div class="acts"><button class="p" onclick="isoObs()">Mettre le diagnostic dans Observations</button></div>`:`<p class="mut">La conclusion et le texte dans Observations s’écrivent tout seuls.</p>`):"")}
 function isoDgOn(){E.sections.forEach(s=>{if(s.form!=="iso")return;isoDGL(E).forEach(x=>{const r=s.rows.find(r=>x.test(r.circ||""));if(r){r.on="1";delete r._off}else{const m=ISOROWS2.find(q=>x.test(q[0]));if(m)s.rows.push({circ:m[0],ut:"500",val:"",seuil:m[1],res:"",on:"1"})}});s.rows=isoOrd(s.rows)});
-  edHtml();isoAll();toast(isoNeuC(E)?"Câbles de puissance ajoutés au tableau.":"Câbles et mesures entre phases ajoutés au tableau.")}
+  edHtml();isoAll();toast(isoNeuC(E)?"Câbles de puissance ajoutés au tableau.":"Mesures en plus ajoutées au tableau.")}
 /* remplace le texte automatique, garde ce que le technicien a écrit autour ; t vide = le retire */
 function isoObsPut(i,t){const D=E.sections[i].data,o=String(D.obs||"");
   if(D.auto&&o.includes(D.auto)){const k=o.indexOf(D.auto);D.obs=o.slice(0,k)+t+o.slice(k+D.auto.length);if(!t)D.obs=D.obs.trim()}else if(t)D.obs=o.trim()?o.trimEnd()+"\n"+t:t;D.auto=t;
