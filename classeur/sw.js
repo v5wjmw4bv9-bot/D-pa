@@ -7,8 +7,8 @@
    La liste des fichiers est lue dans index.html : rien à changer ici quand on ajoute un fichier js. */
 const BOITE="classeur-site-1";
 const PAGE=new URL("./",self.location).href;
-/* chargés par pdf.js après l'ouverture, donc absents d'index.html */
-const EN_PLUS=["js/pdfjs/pdf.min.js","js/pdfjs/pdf.worker.min.js"].map(f=>new URL(f,PAGE).href);
+/* absents d'index.html : pdf.js est chargé après l'ouverture ; sw.js et LICENSE servent à « Code » (code.js), même sans Internet */
+const EN_PLUS=["sw.js","js/pdfjs/pdf.min.js","js/pdfjs/pdf.worker.min.js","js/pdfjs/LICENSE"].map(f=>new URL(f,PAGE).href);
 const fichiers=html=>[...html.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="([^"]+)"/g)].map(m=>new URL(m[1],PAGE).href).filter(u=>u.startsWith(PAGE)).concat(EN_PLUS);
 
 /* la page sur Internet ; refusée si ce n'est pas le classeur (page de connexion d'un Wi-Fi, erreur du serveur) */

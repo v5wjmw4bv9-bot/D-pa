@@ -102,11 +102,11 @@ async function setDirty(v){if(v)CHGN++;if(v&&await sigSame())v=false;S.dirty=v;R
 async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
   try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await svtLoad();await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
-/* Rappel discret : le badge devient orange tant que des changements ne sont pas exportés */
-function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length));b.classList.toggle("due",d);b.textContent=d?"Sauvegarder":"À jour";svtShow()}
+/* Rappel discret : le badge devient orange tant que des changements ne sont pas exportés (« Sauvegarder »), puis tant que le code d'une nouvelle version du site n'est pas enregistré (« Code », Gio 30/12) */
+function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length)),c=codeDue();b.classList.toggle("due",d);b.classList.toggle("cod",!d&&c);b.textContent=d?"Sauvegarder":c?"Code":"À jour";$("#codeb").classList.toggle("cod",c);svtShow()}
 /* Badge : toucher l'orange lance la sauvegarde. Appui long ou clic droit, vert ou orange : écran Exporter / Importer (choix de Gio 28/12) */
 let SVL=false;
-function svbGo(){if(SVL){SVL=false;return}if($("#svb").classList.contains("due")){openMenu();exportAll()}else toast("Tout est sauvegardé. Appui long ou clic droit pour importer.")}
+function svbGo(){if(SVL){SVL=false;return}if($("#svb").classList.contains("due")){openMenu();exportAll()}else if(codeDue()){openMenu();codeSave()}else toast("Tout est sauvegardé. Appui long ou clic droit pour importer.")}
 (()=>{const b=$("#svb");let T=null,x=0,y=0;const stop=()=>{clearTimeout(T);T=null},go=()=>{stop();SVL=true;openMenu()};
   b.addEventListener("pointerdown",e=>{SVL=false;stop();if(e.button)return;x=e.clientX;y=e.clientY;T=setTimeout(go,500)});
   b.addEventListener("pointermove",e=>{if(T&&Math.hypot(e.clientX-x,e.clientY-y)>8)stop()});
@@ -328,7 +328,8 @@ async function importFile(e){
   try{
     const z=await unzip(f),
       /* ZIP refait à la main : tout peut être rangé dans un dossier */
-      jn=Object.keys(z).filter(n=>/(^|\/)fiches\.json$/.test(n)&&!n.startsWith("__MACOSX")).sort((a,b)=>a.length-b.length)[0],pre=jn.slice(0,-11),j=JSON.parse(new TextDecoder().decode(await z[jn]()));
+      jn=Object.keys(z).filter(n=>/(^|\/)fiches\.json$/.test(n)&&!n.startsWith("__MACOSX")).sort((a,b)=>a.length-b.length)[0];if(!jn&&Object.keys(z).some(n=>n.endsWith("js/demarrage.js")))throw new Error("code");/* ZIP du bouton « Code » */
+    const pre=jn.slice(0,-11),j=JSON.parse(new TextDecoder().decode(await z[jn]()));
     if(!Array.isArray(j.fiches))throw 0;
     const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
     const P=[],M=arr(j.manifest).filter(m=>m&&m.id);/* photo absente ou abîmée : le reste peut quand même être récupéré, avec un avertissement */
@@ -338,7 +339,7 @@ async function importFile(e){
     const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
     $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`+(miss?` Attention : dans ce fichier, ${plural(miss,"photo")} ${miss>1?"absentes ou abîmées":"absente ou abîmée"}.`:"");
     openOv("impq");
-  }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":"Fichier non reconnu.")}
+  }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":err&&err.message==="code"?"Ce fichier est le code du site, pas tes fiches.":"Fichier non reconnu.")}
   finally{if(PORTE==="vide")porte("vide")}
 }
 function impNo(){IMPQ=null;closeOv("impq")}
@@ -354,4 +355,4 @@ async function impGo(){
 }
 function openMenu(){if(EXP&&!EXP.busy&&EXP.n!==CHGN)expEnd();/* fiches changées depuis : l'export est à refaire */openOv("menu")}
 /* écran refermé : un export prêt mais pas envoyé est oublié (il prend de la place en mémoire) */
-function menuClose(){if(EXP&&!EXP.busy)expEnd();closeOv("menu")}
+function menuClose(){if(EXP&&!EXP.busy)expEnd();if(CODEZ)codeEnd();closeOv("menu")}
