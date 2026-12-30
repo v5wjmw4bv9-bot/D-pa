@@ -208,6 +208,9 @@ async function allPdfs(step){
     const z=await zent("",b),base=pdfBase(f);
     for(const x of ficheDirs(f)){const dr="PDF/"+x;let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push({...z,n})}
   }
+  /* scans : avec les fiches de leur client (« Scans à ranger » : à part) ; du plus ancien au plus récent, pour des noms stables */
+  for(const x of arr(S.listes.scans).slice().reverse()){const b=await scBlob(x);if(!b){out.bad.push(scNom(x));continue}
+    const dr="PDF/"+keyPath("c")+"/"+(x.c?clientDir(x.c):"Scans à ranger"),base=scPdfNom(x);let n=dr+"/"+base+".pdf",k=2;while(used.has(n.toLowerCase()))n=dr+"/"+base+" ("+(k++)+").pdf";used.add(n.toLowerCase());out.push(await zent(n,b))}
   return out;
 }
 /* Export en cours ou prêt. Safari n'autorise le partage que juste après un toucher : si la préparation a été longue,
@@ -263,6 +266,8 @@ async function clientPdfFiles(k,stop){
     while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());
     out.push(new File([b],n,{type:"application/pdf"}));
   }
+  for(const x of scDe(k)){if(stop&&stop())break;const b=await scBlob(x);if(!b)continue;
+    const base=scPdfNom(x);let n=base+".pdf",i=2;while(used.has(n.toLowerCase()))n=base+" ("+(i++)+").pdf";used.add(n.toLowerCase());out.push(new File([b],n,{type:"application/pdf"}))}
   return out;
 }
 const capName=c=>c.charAt(0).toUpperCase()+c.slice(1);
@@ -270,7 +275,7 @@ const clientNom=k=>{const f=clientFiches(k)[0];return capName(f?clientOf(f):k)};
 async function clSaveOpen(k){
   if(!k)return;
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
-  const L=clientFiches(k);if(!L.length&&!phDirs(k).length){toast("Aucune fiche pour ce client.");return}
+  const L=clientFiches(k);if(!L.length&&!phKeys().includes(k)){toast("Aucune fiche pour ce client.");return}
   const nom=clientNom(k),me={k,files:null,photos:null};CLS=me;
   $("#clst").textContent="📁 "+nom;
   $("#clsm").textContent="Préparation des PDF…";$("#clsp").textContent="";
@@ -279,7 +284,7 @@ async function clSaveOpen(k){
   let files=[];try{files=await clientPdfFiles(k,()=>CLS!==me)}catch(e){}
   if(CLS!==me)return;
   me.files=files;
-  $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":L.length?"Aucun PDF n’a pu être créé pour ce client.":"Aucune fiche pour ce client, seulement des photos.";
+  $("#clsm").textContent=files.length?files.length+" PDF, un fichier par fiche ou scan (sans ZIP). Touche « Enregistrer », puis « Enregistrer dans Fichiers » et choisis le dossier.":L.length?"Aucun PDF n’a pu être créé pour ce client.":"Aucune fiche pour ce client, seulement des photos.";
   if(files.length){b.textContent="Enregistrer ("+files.length+" PDF)";b.disabled=false}
   $("#clsp").textContent="Préparation des photos allégées…";
   let ph=[];try{ph=await clientPhotoEntries(k,L,"Photos "+safeDir(nom)+"/",()=>CLS!==me)}catch(e){}
