@@ -15,7 +15,7 @@ const ccRows=(L,u)=>`<div class="ccrows">${L.map(c=>`<button onclick="ccOpen('${
 /* les titres : toucher ouvre ou referme ses calculs dessous, un seul ouvert à la fois ; la ligne touchée ne bouge pas sous le doigt */
 const ccTits=()=>ccDoss().map((d,i)=>`<div class="ccx${d===CCO?" on":""}"><button class="cct" data-d aria-expanded="${d===CCO}" onclick="ccTit(${i})">${esc(d)}<i>${ccDe(d).length}</i></button>${d===CCO?ccRows(ccDe(d)):""}</div>`).join("");
 /* « Calculs » : une icône ovale par unité, puis une par mot (« Puissance » s'ouvre par les unités) ; un mot avec un seul calcul l'ouvre directement, sinon ses calculs se montrent sous sa rangée */
-const ccIcos=()=>`<div class="cci">${GEU.map(([u,k])=>`<button class="ccun" onclick="ccOpen('p','${k}')">${u}</button>`).join("")}${ccDoss().map((d,i)=>{const L=ccDe(d),on=d===CCO;return `<button data-d ${L.length<2?`onclick="ccOpen('${L[0].k}')"`:`aria-expanded="${on}" onclick="ccTit(${i})"`}>${esc(d)}</button>`+(on?ccRows(L):"")}).join("")}</div>`;
+const ccIcos=()=>`<div class="cci">${GEU.map(([u,k])=>`<button class="ccun" onclick="ccUn('${k}')">${u}</button>`).join("")}${ccDoss().map((d,i)=>{const L=ccDe(d),on=d===CCO;return `<button data-d ${L.length<2?`onclick="ccOpen('${L[0].k}')"`:`aria-expanded="${on}" onclick="ccTit(${i})"`}>${esc(d)}</button>`+(on?ccRows(L):"")}).join("")}</div>`;
 function ccTit(i){const b=()=>document.querySelectorAll("#list [data-d]")[i],y=()=>b().getBoundingClientRect().top,a=y(),d=ccDoss()[i];CCO=CCO===d?null:d;renderHome();b().focus({preventScroll:true});window.scrollBy(0,y()-a)}
 /* titres = le « do » de chaque calcul, dans l'ordre de la liste */
 const ccDoss=()=>[...new Set(ccSet().map(c=>c.do).filter(Boolean))],ccDe=d=>ccSet().filter(c=>c.do===d);
@@ -32,6 +32,8 @@ async function ccWrite(k){const f=modelOf("procedure");f.titre=ccDef(k).ti;const
 /* boutons « Faire le calcul » d'une fiche liée à un calcul (au-dessus de son PDF) */
 const ccBtns=f=>CALC.filter(c=>same((S.listes.tests||{})[c.k],f.id)).map(c=>`<button onclick="ccOpen('${c.k}')">Faire le calcul : ${esc(c.n)}</button>`);
 /* u = case mise en grand en haut de « Puissance » ; r = unité d'où l'on vient (le retour y ramène) */
+/* unité touchée = celle qu'on cherche : sa valeur de départ (cos φ 0,8, 400 V) s'efface, et celle des autres cases revient si rien ne les donne déjà (Gio 30/12). Une valeur tapée reste */
+function ccUn(u){const c=ccDef("p"),V=CCV.p=CCV.p||ccNew(c),[t,m]=c.f[0][2].sw;for(const k of ["U","co"]){if(V["#"][k])continue;V[k]="";if(k!==u&&!ccTire(ccEq(c,V),c.f.map(x=>x[0]).filter(x=>V[x]!=="")).has(k))V[k]=k===t?m[V.ty]:c.f.find(x=>x[0]===k)[2].def}ccOpen("p",u)}
 function ccBack(){if(CCR)ccOpen("p",CCR);else closeOv("calc")}
 function ccOpen(k,u,r){CCK=k;CCU=u||null;CCR=r||null;ccDraw();openOv("calc");$("#calc").scrollTop=0}
 /* procédure déjà choisie : la liste est cachée (demandé par Gio 27/12) ; ch = « En choisir une autre » dans le menu de l'appui long, on la remontre */
@@ -103,7 +105,7 @@ function ccIn(e){ccNeuf=null;const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(
 /* bouton de « Je cherche » : les cases déjà remplies restent */
 function ccQu(b){CCV[CCK].qu=b.dataset.q;ccShow()}
 function ccSign(b){const e=b.parentNode.querySelector("input"),v=e.value;e.value=v[0]==="-"?v.slice(1):"-"+v;ccIn(e)}
-function ccClr(){delete CCV[CCK];ccDraw()}
+function ccClr(){delete CCV[CCK];if(CCU)ccUn(CCU);else ccDraw()}
 async function ccLink(id){const T=S.listes.tests=S.listes.tests||{};if(id)T[CCK]=id;else delete T[CCK];ccDraw();
   try{await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true);toast(id?"Procédure liée. Appui long ou clic droit pour la changer.":"Procédure retirée.")}catch(e){toast("Échec de l’enregistrement.")}}
 /* la procédure est déjà ouverte dessous : on ferme juste le calcul */
