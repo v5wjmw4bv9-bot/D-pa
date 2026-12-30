@@ -1,6 +1,5 @@
-:root{--bg:#f2f1ee;--card:#fff;--ink:#1d2227;--mut:#66707a;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#000;--card:#1c1c1e;--boxbg:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#000;--card:#1c1c1e;--boxbg:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;color-scheme:dark}
+/* Le site est toujours en noir, même si le téléphone est en mode clair (Gio 30/12). Seules les pages du PDF, les signatures et les photos gardent leur fond blanc */
+:root{--bg:#000;--card:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;--boxbg:#1c1c1e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
@@ -111,19 +110,17 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .dh button{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}.dh h2~button{margin-left:auto;order:1}
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
-/* Les fiches restent blanches avec du texte noir, même quand le téléphone est en mode sombre */
-#sheet,#ed .box,#rsv .box,#pv .box,#isoproc .box,#orth .box{--bg:#f2f1ee;--boxbg:#f2f1ee;--card:#fff;--ink:#111;--mut:#555d66;--acc:#1d4ed8;--accink:#fff;--line:#d9d6d0;--soft:#faf9f7;--ok:#15803d;--bad:#b91c1c;color-scheme:light;color:var(--ink)}
+/* Modifier, aperçu du PDF et photos à placer : page entière noire, comme l'accueil */
+#ed,#pv,#rsv{--boxbg:#000;background:#000}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
-/* Fiches dans les listes : carte sobre (blanche en mode clair, gris foncé en mode sombre) avec une fine barre bleue */
-#list .card:not(.fold){--fc:#fff;background:var(--fc);border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #list .card:not(.fold){--fc:#2c2c2e}}
-:root[data-theme="dark"] #list .card:not(.fold){--fc:#2c2c2e}
+/* Fiches dans les listes : carte sobre gris foncé avec une fine barre bleue */
+#list .card:not(.fold){background:#2c2c2e;border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
 #list .card.done:not(.fold){border-left-color:var(--ok)}
 #list [data-fid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#fmenu{z-index:38}#fmt{font-size:1.1rem;margin-bottom:6px}
 
 /* Fiche procédure simple : grosses cases et gros boutons photo */
 #edbody input.big{font-size:1.15rem;font-weight:600}
-.sst{border:1px solid var(--bd,#ddd);border-radius:14px;padding:12px;margin:12px 0}
+.sst{border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
 .sst b{font-size:1.05rem}
 .mv{flex:none;min-width:44px;min-height:44px}.mv:disabled{opacity:.3}
 .mvd{animation:mvd 1.2s ease-out}@keyframes mvd{from{background:color-mix(in srgb,var(--acc) 28%,transparent)}}
@@ -138,8 +135,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Nouvelle fiche : cases des modèles plus compactes (Gio) */
 #tplbtns .acts{margin-top:8px}#tplbtns .th{flex:0 0 48px;min-height:48px;font-size:20px}#tplbtns .th img{max-height:44px}#tplbtns .nm{padding:8px 10px;font-size:.95rem;min-height:0}
 #tplbtns .th svg{width:40px;height:40px;display:block}
-#tplbtns .nm{background:#dddbd6;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #tplbtns .nm{background:#3a3a3c}}:root[data-theme="dark"] #tplbtns .nm{background:#3a3a3c}
+#tplbtns .nm{background:#3a3a3c;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
 .ref{margin:2px 0 4px;padding-left:12px;border-left:3px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.chips:empty{display:none}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--accink);border-radius:16px;padding:6px 6px 6px 12px;font-weight:600}.chip b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.25);cursor:pointer}
 .hback{flex:none;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:color-mix(in srgb,var(--mut) 22%,transparent)}
@@ -165,10 +161,9 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}
 #big.gal{touch-action:pinch-zoom}#big.gal.zin{touch-action:auto}#bign{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 /* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
-#calc{--ccv:#35703f;background:var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #calc{--ccv:#7cc48b}}:root[data-theme="dark"] #calc{--ccv:#7cc48b}
+#calc{--ccv:#7cc48b;background:var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
 /* icône « Calculs » : sa couleur à elle */
-#calc .ccge{--ccv:#9a3f69}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) #calc .ccge{--ccv:#e58fb4}}:root[data-theme="dark"] #calc .ccge{--ccv:#e58fb4}
+#calc .ccge{--ccv:#e58fb4}
 .cch{display:flex;justify-content:space-between;align-items:center}.cch .lk{min-height:44px;color:var(--ccv)}#calcb h2{font-size:1.8rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:10px 4px 14px}
 .ccl,.ccr{background:var(--card);border-radius:18px}.ccl{overflow:hidden}
 .ccr{padding:16px 18px;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:4px}#ccres{margin-bottom:14px}#ccres.ccbas{margin:10px 0 0}.ccbas .ccr{min-height:0;padding:13px 18px}.ccbas .ccg b{font-size:1.7rem}
@@ -183,12 +178,12 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .ccn input,.ccn select,.ccp select{border:0;background:none;outline:0;min-width:0}.ccn input,.ccn select{flex:1;padding:11px 4px 11px 6px;text-align:right;font-size:1.15rem;font-weight:600}.ccn select{text-align-last:right}.ccn input::placeholder{font-size:1rem;font-weight:400;color:var(--mut);opacity:.8}
 .ccnu{width:clamp(170px,50vw,200px);padding-right:0}.ccn .ccu{flex:none;width:auto;padding:11px 10px;border-left:1px solid var(--line);border-radius:0 12px 12px 0;color:var(--ccv)}
 /* « Puissance » en deux colonnes (Gio 29/12) : l'unité, un grand chiffre ; rose = une seule de ces cases suffit, vert = calculée */
-.ccduo{--ccc:#23763a}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .ccduo{--ccc:#74d08a}}:root[data-theme="dark"] .ccduo{--ccc:#74d08a}
+.ccduo{--ccc:#74d08a}
 #calcb.ccduo h2{flex:1;margin:0 12px;font-size:1.6rem}.ccsr{display:flex;gap:8px;margin:10px 0}#ccfb{flex:none;padding:0 14px;border:0;border-radius:13px;background:var(--card);color:var(--ccv);font-weight:600}#ccfb[aria-expanded="true"]{background:var(--ccv);color:var(--card)}.ccseg{flex:1;min-width:0;display:flex;padding:3px;border-radius:13px;background:var(--card)}.ccseg button{flex:1;min-height:40px;padding:6px;border:0;border-radius:10px;background:none;color:var(--mut);font-weight:500}.ccseg button[aria-pressed="true"]{background:color-mix(in srgb,var(--mut) 28%,var(--card));color:var(--ink);font-weight:600}
 .ccg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ccg2 .ccn{position:relative;display:block;width:auto;height:78px;margin:0;padding:0;border-radius:16px;background:var(--card);cursor:text}.ccg2 small{position:absolute;left:14px;top:9px;font-size:1rem;font-weight:600;line-height:1.3;color:var(--mut)}
 .ccg2 input{position:absolute;inset:0;width:100%;height:100%;padding:28px 14px 0;border-radius:16px;font-size:clamp(1.6rem,8.4vw,2.1rem);font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.ccg2 .ccvi{position:absolute;z-index:1;top:0;right:0;width:46px;height:38px}
 .ccg2 .ccros{background:color-mix(in srgb,var(--ccc) 22%,var(--card))}.ccg2 .ccros small,.ccg2 .ccros input,.ccg2 .ccros input::placeholder{color:var(--ccc)}.ccg2 .ccros input::placeholder{font-size:inherit;font-weight:700}.ccg2 .cclum{background:color-mix(in srgb,var(--ccv) 30%,var(--card))}.ccg2 .cclum small{color:var(--ccv)}.ccg2 .ccn:focus-within{outline-color:var(--ink)}
-.ccduo #ccres:empty{display:none}.ccduo .cca{color:#a35200;font-weight:600}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .ccduo .cca{color:#f5a94a}}:root[data-theme="dark"] .ccduo .cca{color:#f5a94a}#ccres.ccbas{margin-top:8px}#ccfo:not([hidden]){display:flex}#ccfo{flex-wrap:wrap;gap:3px 20px;margin-bottom:10px;padding:11px 14px;font-size:.95rem;color:var(--mut)}#ccfo>*{box-shadow:none;white-space:nowrap}
+.ccduo #ccres:empty{display:none}.ccduo .cca{color:#f5a94a;font-weight:600}#ccres.ccbas{margin-top:8px}#ccfo:not([hidden]){display:flex}#ccfo{flex-wrap:wrap;gap:3px 20px;margin-bottom:10px;padding:11px 14px;font-size:.95rem;color:var(--mut)}#ccfo>*{box-shadow:none;white-space:nowrap}
 /* « Je cherche » : un bouton par valeur possible (Gio 29/12) */
 .ccq2{padding:12px 14px 14px;font-size:1rem;font-weight:500}.ccq2>span{display:block;padding:0 4px 10px}.ccq2 b{color:var(--ccv)}.ccq2>div{display:flex;gap:6px}
 .ccq2 button{flex:1 1 auto;min-width:0;min-height:48px;padding:6px 4px;border:0;border-radius:12px;background:color-mix(in srgb,var(--mut) 15%,transparent);color:var(--ink);font-size:clamp(.85rem,4.1vw,1.05rem);font-weight:600;white-space:nowrap}.ccq2 button[aria-pressed="true"]{background:var(--ccv);color:var(--card)}
@@ -227,8 +222,7 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
 .fold.hf{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn{flex:1}
-.ht{flex:none;display:flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #c9a227;border-radius:20px;font-size:.9rem;font-weight:600;color:#7a5c00;background:#fff3c4}.ht::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .ht{color:#fcd34d;background:#33290f;border-color:#6b5518}}:root[data-theme="dark"] .ht{color:#fcd34d;background:#33290f;border-color:#6b5518}
+.ht{flex:none;display:flex;align-items:center;gap:7px;padding:5px 12px;border:1px solid #6b5518;border-radius:20px;font-size:.9rem;font-weight:600;color:#fcd34d;background:#33290f}.ht::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .hc svg.hv{flex:none;width:20px;height:20px;stroke:var(--mut)}
 .fold.hc.tgt{outline:2px solid var(--acc)}.fold.hc.drag{box-shadow:0 8px 22px rgba(0,0,0,.25)}
 /* accueil : gros bouton fixe en bas, sur toute la largeur ; la page garde la place en dessous */
@@ -242,8 +236,7 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 /* ---------- Procédures / Dépannage / Expérience : équipements sur une rangée, une ligne par fiche (choix de Gio 28/12) ---------- */
 #flds.fgrid:empty{display:none}
 .eqb,.mqs{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.eqb::-webkit-scrollbar,.mqs::-webkit-scrollbar{display:none}
-.eqb{gap:0;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:15px;background:var(--card);--t:color-mix(in srgb,var(--fd) 90%,#000)}.mqs{gap:4px;--t:color-mix(in srgb,var(--fd) 90%,#000)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}}:root[data-theme="dark"] :is(.eqb,.mqs){--t:color-mix(in srgb,var(--fd) 80%,#fff)}
+.eqb{gap:0;margin:10px 0 4px;padding:4px;border:1px solid var(--line);border-radius:15px;background:var(--card);--t:color-mix(in srgb,var(--fd) 80%,#fff)}.mqs{gap:4px;--t:color-mix(in srgb,var(--fd) 80%,#fff)}
 .eqb button{flex:1 0 auto;min-width:58px;min-height:var(--lh);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 2px;border:0;border-radius:11px;background:none}
 .eqb svg{width:30px;height:30px;margin-bottom:2px;fill:none;stroke:var(--t);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}.eqb b{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.8rem;font-weight:600;line-height:1.3;letter-spacing:-.01em}
 .eqb .on{background:var(--fd);color:#fff}.eqb .on svg{stroke:#fff}
