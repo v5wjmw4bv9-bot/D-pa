@@ -502,14 +502,14 @@ function annNumAt(p){const b=annNumHit(p);return b?A.shapes[b.i]:null}
 /* numéro déplacé à la main (np) : sa petite flèche part vers le bord de la zone, du côté du numéro */
 function annNp(q,RX,RY){const dx=q.np.x-q.x,dy=q.np.y-q.y,t=q.t==="r"?1/Math.max(Math.abs(dx)/RX||0,Math.abs(dy)/RY||0,1e-9):1/Math.sqrt((dx/RX)**2+(dy/RY)**2||1e-18);
   return [q.np.x,q.np.y,q.x+dx*Math.min(1,t),q.y+dy*Math.min(1,t)]}
-function annAsk(z){A.pend=z;$("#ct").value=String(z.c||"").trim();$("#cm").style.display="flex";$("#ct").focus()}
+function annAsk(z){if(A.i==="scan")return;/* page scannée : seulement encadrer */A.pend=z;$("#ct").value=String(z.c||"").trim();$("#cm").style.display="flex";$("#ct").focus()}
 /* un numéro déjà posé ne change plus quand Gio en ajoute un (22/12) : à l'ouverture, les dessins sans ordre gardent leur numéro actuel (de haut en bas), puis chaque nouveau tracé prend le suivant */
 function annFreeze(){if(!A||!(E&&E.simple)||A.shapes.every(q=>q.o!=null))return;const W=A.im.width,H=A.im.height,c=document.createElement("canvas");c.width=c.height=1;
   const T=A.shapes.map((q,i)=>Object.assign({},q,{_i:i,o:q.o}));const N=annPaint(c.getContext("2d"),{shapes:T,lg:A.lg},W,H,annMM(getPh(A.i,A.j,A.m),W,H));
   let k=Math.max(0,...A.shapes.map(q=>q.o||0));N.forEach(p=>{const q=p.q&&A.shapes[p.q._i];if(q&&q.o==null)q.o=++k})}
 function annDraw(){const cv=$("#cv"),ctx=cv.getContext("2d");A.N=null;{let k=Math.max(0,...A.shapes.map(q=>q.o||0));A.shapes.forEach(q=>{if(q.o==null&&["r","e","c","a"].includes(q.t))q.o=++k})}ctx.drawImage(A.im,0,0,cv.width,cv.height);
-  if(E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
-  else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width);
+  if(A.i!=="scan"&&E&&E.simple){const ph={lg:A.lg,pl:getPh(A.i,A.j,A.m).pl};annPaintPh(ctx,ph,A.shapes,cv.width,cv.height);if(A.cur)drawShapes(ctx,[A.cur],cv.width,false,.35/annMM(ph,cv.width,cv.height))}
+  else drawShapes(ctx,A.shapes.concat(A.cur?[A.cur]:[]),cv.width,false,A.lw);
   /* le tour de la case prend la couleur du numéro touché (Gio 24/12) */
   const n=A.pend&&(A.N||[]).find(q=>A.shapes[q.i]===A.pend);$("#ct").style.setProperty("--nc",n?n.col:"var(--acc)");annLgShow()}
 /* Annoter : un seul outil, « Entourer » (Gio 21/12 : Flèche, Cercle, Numéro, Légende retirés ; les anciens dessins restent).
@@ -540,12 +540,13 @@ async function annN0(i,j,m){if(i==="res"||!(E&&E.simple))return 0;let n0=0;if(ge
 async function annOpen(i,j,m){
   const ph=getPh(i,j,m),r=await DB.get("fichiers",ph.fid);if(!r)return;const n0=await annN0(i,j,m),src=i==="res"?await shrink(r.blob):r.blob/* original de l'iPhone : trop grand pour dessiner dessus */;if(!src)return;
   const u=URL.createObjectURL(src),im=new Image();
-  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:rsScale(ph.shapes,i==="res"?im.width/(ph.w||im.width):1)/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
+  im.onload=()=>{const cv=$("#cv");cv.width=im.width;cv.height=im.height;A={i,j,m,im,n0,shapes:rsScale(ph.shapes,i==="res"?im.width/(ph.w||im.width):1)/* copie : « Ignorer » n'enregistre rien, même un numéro déplacé */,cur:null,pend:null,lg:ph.lg||((ph.shapes||[]).length?undefined:"num")};/* nouvelle photo : « Numéros + légende » */URL.revokeObjectURL(u);$("#cm").style.display="none";$("#cv").style.width="100%";$("#annt").textContent="Annoter la photo";$("#anlg").style.display=E&&E.simple?"":"none";/* choix utile seulement dans les fiches simples */annDrawOn(false);annFreeze();annDraw();openOv("ann")};
   im.src=u;
 }
 function annOk(){if(!A)return;if(A.pend){const v=$("#ct").value.trim();if(v)A.pend.c=v;else delete A.pend.c;A.pend=null}$("#cm").style.display="none";annDraw()}
 function annUndo(){if(!A)return;A.shapes.pop();A.pend=null;$("#cm").style.display="none";annDraw()}
 async function annClose(save){
+  if(A&&A.i==="scan")return scMarkOk(save);
   if(A&&A.busy)return;if(A&&save){
     A.busy=true;/* double toucher sur « Terminer » */
     annOk();const ph=getPh(A.i,A.j,A.m);
