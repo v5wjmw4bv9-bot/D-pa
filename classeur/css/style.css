@@ -176,9 +176,6 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .ccg b{display:block;font-size:2.9rem;font-weight:700;letter-spacing:-.03em;line-height:1.1;color:var(--ccv);font-variant-numeric:tabular-nums}
 .ccw{border-radius:14px;padding:12px 16px;color:var(--bad);background:color-mix(in srgb,var(--bad) 13%,var(--card))}.ccw{font-weight:600}.ccr+.ccw,.ccw+.ccw{margin-top:8px}
 .ccf{margin:0;padding:10px 14px 10px 18px;min-height:66px;gap:8px;font-size:1rem;font-weight:500}.ccf>span:first-child{flex:1;min-width:0;line-height:1.25}.ccf small{display:block;font-size:.85rem;font-weight:400;color:var(--mut);margin-top:2px}
-/* plusieurs cases sur une ligne (un groupe : kW, kvar, plaque) et tableau de résultat */
-.ccq{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px}.ccq>span:first-child{align-self:center;font-weight:600;padding-left:4px}.ccq>.ccn{width:auto;min-width:0}.ccq>[data-l^="q"]{grid-row:2;grid-column:2}.ccq>[data-l^="s"]{grid-row:1;grid-column:2}.ccq>.ccn:nth-child(2){grid-row:2;grid-column:1}.ccq input{width:0}
-.cctab{width:100%;margin:8px 0;border-collapse:collapse;font-size:.95rem;font-variant-numeric:tabular-nums}.cctab th{font-size:.8rem;font-weight:500;color:var(--mut);vertical-align:bottom}.cctab td,.cctab th{padding:7px 0 7px 6px;text-align:right}.cctab td{border-top:1px solid var(--line)}.cctab tr>:first-child{padding-left:0;text-align:left}
 .ccl>*+*{box-shadow:inset 0 1px 0 var(--line)}
 .ccn{flex:none;width:clamp(136px,41vw,164px);display:flex;align-items:center;border-radius:12px;padding-right:12px;background:color-mix(in srgb,var(--mut) 15%,transparent)}.ccn:focus-within{outline:2px solid var(--ccv)}
 .ccn input,.ccn select,.ccp select{border:0;background:none;outline:0;min-width:0}.ccn input,.ccn select{flex:1;padding:11px 4px 11px 6px;text-align:right;font-size:1.15rem;font-weight:600}.ccn select{text-align-last:right}.ccn input::placeholder{font-size:1rem;font-weight:400;color:var(--mut);opacity:.8}
