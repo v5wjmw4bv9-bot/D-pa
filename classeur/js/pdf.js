@@ -580,21 +580,42 @@ const pjLoad=()=>PJP||(PJP=(async()=>{
 const pjOpen=async b=>{const worker=await pjLoad();return window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer()),worker}).promise};
 /* pages de l'aperçu effacées, leur mémoire rendue tout de suite */
 function pvClear(){const b=$("#pvpages");b.querySelectorAll("canvas").forEach(cvFree);b.innerHTML=""}
+/* Netteté sur ordinateur (Gio 30/12) : une page dessinée plus grande que l'écran puis rétrécie par le navigateur devient floue.
+   Avec une souris, elle est donc dessinée exactement à la taille affichée. Au doigt (iPhone), toujours en grand, pour zoomer. */
+const PVPC=matchMedia("(hover:hover) and (pointer:fine)");
+const pvScale=(p,cv,n)=>{const max=n>8?2.5:3.2;/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */
+  if(!PVPC.matches||!cv.clientWidth)return max;
+  const e=cv.clientWidth*(window.devicePixelRatio||1),w=p.getViewport({scale:1}).width,z=window.visualViewport?window.visualViewport.scale:1;
+  return Math.max(e,Math.min(e*z,w*max))/w};
+const pvPage=(p,cv,scale)=>{const vp=p.getViewport({scale});cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);return p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise};
+/* fenêtre agrandie ou zoom changé sur l'ordinateur : les pages sont redessinées à la nouvelle taille, sans bouger */
+let PVT=0;
+async function pvRedraw(){
+  const me=PV;if(!me||!me.ok||!PVPC.matches)return;let pdf=null;me.ok=false;
+  try{const L=[...document.querySelectorAll("#pvpages canvas")];pdf=await pjOpen(me.blob);
+    for(let i=0;i<L.length;i++){const p=await pdf.getPage(i+1);if(PV!==me)return;
+      const o=L[i],k=pvScale(p,o,L.length);if(Math.abs(p.getViewport({scale:k}).width-o.width)<1)continue;
+      const c=document.createElement("canvas");await pvPage(p,c,k);if(PV!==me){cvFree(c);return}o.replaceWith(c);cvFree(o)}
+  }catch(e){}finally{me.ok=true;if(pdf)pdf.destroy()}
+}
+const pvLater=()=>{if(!PV||!PVPC.matches)return;clearTimeout(PVT);PVT=setTimeout(()=>{if(PV&&!PV.ok)pvLater();else pvRedraw()},250)};
+window.addEventListener("resize",pvLater);if(window.visualViewport)window.visualViewport.addEventListener("resize",pvLater);
 async function showPdf(blob,name){
   const me=PV={blob,name};const box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");let pdf=null;
   try{
     pdf=await pjOpen(blob);
     if(PV!==me)return;pvClear();
     for(let n=1;n<=pdf.numPages;n++){
-      const p=await pdf.getPage(n),vp=p.getViewport({scale:pdf.numPages>8?2.5:3.2})/* plus net quand on zoome avec les doigts (Gio 22/12) ; un peu moins pour les longs PDF (mémoire de l'iPhone) */,cv=document.createElement("canvas");
-      cv.width=vp.width;cv.height=vp.height;if(PV!==me)return;
+      const p=await pdf.getPage(n),cv=document.createElement("canvas"),v1=p.getViewport({scale:1});
+      cv.width=v1.width;cv.height=v1.height;if(PV!==me)return;/* la bonne forme tout de suite ; la vraie taille est connue une fois la page posée */
       const LK=QUICK?PLNK.filter(l=>l.p===n):[];
       if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);
         LK.forEach(l=>{const z=document.createElement("button");z.className="plk";z.setAttribute("aria-label","Ouvrir la procédure");z.style.cssText=`left:${l.x/l.W*100}%;top:${l.y/l.H*100}%;width:${l.w/l.W*100}%;height:${l.h/l.H*100}%`;z.onclick=()=>goProc(String(l.id));w.appendChild(z)});box.appendChild(w)}
       else if(SIGPV!=null&&SBOX&&SBOX.p===n){const w=document.createElement("div"),z=document.createElement("button"),B=SBOX;w.className="pvw";w.appendChild(cv);
         z.className="sgz";z.textContent="✍ Signer ici";z.style.cssText=`left:${B.x/B.W*100}%;top:${B.y/B.H*100}%;width:${B.w/B.W*100}%;height:${B.h/B.H*100}%`;z.onclick=sigPvGo;w.appendChild(z);box.appendChild(w)}else box.appendChild(cv);
-      await p.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;
+      await pvPage(p,cv,pvScale(p,cv,pdf.numPages));
     }
+    me.ok=true;
   }catch(e){
     if(PV!==me)return;me.url=URL.createObjectURL(blob);
     box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;

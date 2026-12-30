@@ -252,3 +252,5 @@ button.fab{background:#3f51b0;border-color:#3f51b0}
 .flr{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--lh);padding:8px 15px;border:0;border-radius:0;background:none;text-align:left}.flr+.flr{border-top:1px solid var(--line)}.flr:active{background:color-mix(in srgb,var(--mut) 18%,transparent)}
 .flr b{flex:1;min-width:0;font-size:var(--lf);font-weight:600;line-height:1.25;overflow-wrap:anywhere}.flr small{flex:none;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.95rem;font-weight:400;color:var(--mut)}
 .flr::after{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:2px 2px 0 0;transform:rotate(45deg)}
+/* ordinateur : page du PDF affichée à sa vraie taille (A4), sinon l'écriture est trop petite pour être nette */
+@media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:828px}}
