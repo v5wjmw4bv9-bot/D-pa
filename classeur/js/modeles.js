@@ -71,7 +71,9 @@ function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="t
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
   const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
   $("#tplbtns").innerHTML=hd+(TPLC?Object.keys(MODELES).filter(k=>!TPLP.includes(k)&&!MODELES[k].anc).map(nm).join("")
-    :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`);
+    :TPLP.filter(k=>MODELES[k]).map(nm).join("")+`<div class="acts tr"><button class="th" onclick="TPLC=true;tplButtons()" aria-label="Fiches clients">${icoSvg("c")}</button><button class="nm" id="tplcl" style="background:${ICOL.c};color:#fff" onclick="TPLC=true;tplButtons()">Client</button></div>`
+      /* « Scan » seulement dans le dossier d'un client (Gio 30/12) */
+      +(S.client&&S.client!==ALLC?`<div class="acts tr"><button class="th" onclick="scOpen()" aria-label="Scan">${SCICO}</button><button class="nm" id="tplsc" style="background:${ICOL.c};color:#fff" onclick="scOpen()">Scan</button></div>`:""));
   tplThumbs()}
 let THB=false;
 async function tplThumbs(){

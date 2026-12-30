@@ -582,17 +582,24 @@ const scn = await pg.evaluate(async () => {
   g.fillStyle = "#7a5a3a"; g.fillRect(0, 0, 2000, 1500); g.fillStyle = "#c8c2b4"; g.beginPath();[[300, 200], [1700, 260], [1760, 1250], [240, 1200]].forEach(p => g.lineTo(...p)); g.fill();
   const o = g.createLinearGradient(0, 0, 2000, 0); o.addColorStop(.4, "rgba(0,0,0,0)"); o.addColorStop(.9, "rgba(0,0,0,.4)"); g.fillStyle = o; g.fillRect(0, 0, 2000, 1500); g.fillStyle = "#c02020"; g.fillRect(900, 650, 200, 120);
   const b = await new Promise(z => c.toBlob(z, "image/jpeg", .9)), av = [S.fiches.length, (await DB.keys("fichiers")).length].join(), F = [new File([b], "a.jpg", { type: "image/jpeg" }), new File(["x"], "b.jpg", { type: "image/jpeg" })];
-  goUp('c'); document.querySelector('#flds [data-key="s"]').click(); r.ouvert = document.getElementById("scan").classList.contains("on") && !document.getElementById("scnom");
+  goUp('c'); r.pasAccueil = !document.querySelector('#flds [data-key="s"]'); openOv("tpl"); r.pasAilleurs = !document.getElementById("tplsc"); closeOv("tpl");
+  const fc = modelOf("pv"); fc.sections.find(s => fieldsOf(s).some(([k]) => k === "client")).data = { client: "Client Zoé" }; await DB.put("fiches", fc); await load(); const cz = norm("Client Zoé"); openClient(cz); openOv("tpl"); document.getElementById("tplsc").click(); r.ouvert = !document.getElementById("tpl").classList.contains("on") && document.getElementById("scan").classList.contains("on") && !document.getElementById("scnom");
   await scFiles({ target: { files: F, value: "" } }); r.uneSeule = SCN.length === 1/* photo illisible refusée */; const p = SCN[0];
   r.coins = [[.15, .133], [.85, .173], [.88, .833], [.12, .8]].every((q, i) => Math.hypot(p.q[i][0] - q[0], p.q[i][1] - q[1]) < .02); r.a4 = Math.abs(p.w / p.h - Math.SQRT2) < .01;
   const px = scPix(await scImg(p.blob), 400), at = (x, y) => { const i = ((y * px.height | 0) * px.width + (x * px.width | 0)) * 4; return [...px.data.slice(i, i + 3)] };
   r.blanc = [[.05, .1], [.95, .1], [.9, .9], [.1, .9]].every(q => at(...q).every(v => v > 240)); const ro = at(.5, .53); r.rouge = ro[0] > 120 && ro[1] < 80; r.leger = p.blob.size < b.size;
   scEdit(0); r.quatre = document.querySelectorAll("#scz i").length === 4; await scFin(1); r.tourne = p.h > p.w && !SCK;
-  window.__imgs = []; const nm = document.getElementById("scnom"); nm.value = "Schéma GE/2"; nm.dispatchEvent(new Event("input")); await scRen(); await scPdf(); const im = window.__imgs[0]; r.pleinePage = im[1] === 0 && im[2] === 0 && Math.abs(im[3] - 210) < 1 && im[4] === 297; r.nom = PV && PV.name === "Schéma GE-2.pdf"; pdfClose();
+  window.__imgs = []; const nm = document.getElementById("scnom"); nm.value = "Schéma GE/2"; nm.dispatchEvent(new Event("input")); await scRen(); await scPdf(); const im = window.__imgs[0]; r.pleinePage = im[1] === 0 && im[2] === 0 && Math.abs(im[3] - 210) < 1 && im[4] === 297; r.nom = PV && PV.name === "Client Zoé - Schéma GE-2.pdf"; pdfClose();
   const p0 = SCN[0].blob.size; scBack(); await load(); await cleanup(0);/* site rouvert */
-  r.liste = /Schéma GE\/2/.test(document.getElementById("scanb").textContent) && SCN.length === 0; await scVoir(S.listes.scans[0].id); r.garde = SCN.length === 1 && SCN[0].blob.size === p0 && SCN[0].h > SCN[0].w && document.getElementById("scnom").value === "Schéma GE/2";
+  renderHome(); r.liste = !document.getElementById("scan").classList.contains("on") && /Schéma GE\/2/.test(document.getElementById("list").textContent) && SCN.length === 0; await scVoir(S.listes.scans[0].id); r.garde = SCN.length === 1 && SCN[0].blob.size === p0 && SCN[0].h > SCN[0].w && document.getElementById("scnom").value === "Schéma GE/2";
+  const li = () => document.querySelectorAll("#list [data-sc]").length; r.pdfClient = (await clientPdfFiles(cz)).map(f => f.name).includes("Client Zoé - Schéma GE-2.pdf"); r.pdfZip = (await allPdfs()).some(x => x.n === "PDF/Clients/Client Zoé/Client Zoé - Schéma GE-2.pdf");
+  /* scan d'avant le rangement par client : visible dans Clients, puis rangé */
+  scBack(); delete S.listes.scans[0].c; await DB.put("meta", { k: "listes", v: S.listes }); await load(); renderHome(); r.horsClient = li() === 0; openClient(ALLC); r.aRanger = li() === 1 && /Scans à ranger/.test(document.getElementById("list").textContent);
+  await scVoir(S.listes.scans[0].id); const se = document.getElementById("sccl"); se.value = cz; await scRange(se.value); scBack(); r.range = li() === 0 && S.listes.scans[0].c === cz; openClient(cz); r.range2 = li() === 1; await scVoir(S.listes.scans[0].id);
+  /* plus aucune fiche : le dossier du client reste, avec son scan */
+  await DB.del("fiches", fc.id); await load(); openClient(ALLC); r.sansFiche = !!document.querySelector('[data-cl="' + cz + '"]');
   r.zip = usedIds([]).has(SCN[0].id) && clSig([], S.listes) !== clSig([], { ...S.listes, scans: [] }) && clSig([], { ...S.listes, scans: [] }) === clSig([], { ...S.listes, scans: undefined }); r.croise = !scOk([[0, 0], [1, 1], [1, 0], [0, 1]]);
-  const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; await scVide(vb); await cleanup(0); r.vide = SCN.length === 0 && !S.listes.scans.length && [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; closeOv("scan"); return r });
+  const vb = [...document.querySelectorAll("#scanb button")].pop(); scVide(vb); r.demande = SCN.length === 1; await scVide(vb); await cleanup(0); goUp("c"); r.vide = SCN.length === 0 && !S.listes.scans.length && [S.fiches.length, (await DB.keys("fichiers")).length].join() === av; closeOv("scan"); return r });
 ok(Object.values(scn).every(Boolean), "« Scan » : feuille trouvée et redressée, fond blanc, couleurs gardées, scan retrouvé après réouverture et dans la sauvegarde, PDF pleine page (" + JSON.stringify(scn) + ")");
 // Accueil : pas de filtres, trois grands dossiers toujours là, sous-dossiers « + Nouveau dossier ici »
 const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.listes.parent = {}; S.auto = null; S.pd = null; S.client = null; renderHome();
@@ -607,10 +614,10 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k,s" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, Scan, sans filtres (" + acc.big + ")");
+ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, sans filtres (" + acc.big + ")");
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
-ok(acc.back && acc.cl && acc.home === 7, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
   pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
