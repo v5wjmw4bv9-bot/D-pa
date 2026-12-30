@@ -1428,6 +1428,32 @@ console.log("3. Ouverture sans Internet");
   await c1.close(); await c2.close();
 }
 
+// Plusieurs photos d'affilée (fausse caméra) : un toucher = une photo, sans validation, pour une étape, les photos à placer, le client et le scan
+{
+  const cx = await browser.newContext({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true }), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e)));
+  await p.route(/^https?:/, r => r.abort());
+  await p.addInitScript(() => { window.VU = []; window.REFUS = false;
+    const md = { getUserMedia: async o => { VU.push(o); if (REFUS) throw new DOMException("non", "NotAllowedError"); const c = document.createElement("canvas"); c.width = 3024; c.height = 4032; const g = c.getContext("2d"); let n = 0; const d = () => { g.fillStyle = n++ % 2 ? "#ddd" : "#bbb"; g.fillRect(0, 0, 3024, 4032) }; d(); window.TIC = setInterval(d, 100); return window.FLUX = c.captureStream(10) } };
+    Object.defineProperty(navigator, "mediaDevices", { value: md, configurable: true }) });
+  await p.goto("file://" + page); await p.waitForTimeout(700); const r = {};
+  const pret = () => p.waitForFunction(() => CAM && CAM.st && document.querySelector("#camvid").videoWidth > 0 && document.querySelector("#camvid").readyState >= 2);
+  const clic = async n => { for (let i = 0; i < n; i++) { await p.click("#camb:not([disabled])"); if (i < n - 1) await p.waitForFunction(k => CAM.n === k, i + 1) } };
+  const fini = async () => { await p.click("#camf"); await p.waitForFunction(() => !CAM); await p.evaluate(() => ADDP) };
+  await p.evaluate(async () => { porte(""); const f = modelOf("depannage"); f.id = "cam1"; f.titre = "Essai"; f.afinir = 1; await DB.put("fiches", f); await load(); S.cur = "cam1"; editSheet(); galGo(0, "0") });
+  await p.click('#qualc button:has-text("Haute qualité")'); await pret(); await clic(3); await fini();/* « Terminé » touché juste après la 3e photo : elle n'est pas perdue */
+  r.etape = await p.evaluate(async () => { const L = E.sections[0].items[0].files, b = await DB.get("fichiers", L[0].fid), m = await createImageBitmap(b.blob); const d = await DB.get("meta", "draft"); return L.length === 3 && L.every(x => x.q === 85) && m.height === 3000 && d.v.sections[0].items[0].files.length === 3 && !FLUX.active && VU[0].video.width.ideal === 4032 });
+  await p.click('button[aria-label="Mettre des photos de côté"]'); await p.click('#camq button:has-text("Plusieurs photos")'); await pret(); await clic(2);
+  r.toutDeSuite = await p.waitForFunction(() => resOf(E).length === 2, null, { timeout: 8000 }).then(() => true, () => false);/* enregistrées avant « Terminé » */ await fini();
+  { const [fc] = await Promise.all([p.waitForEvent("filechooser"), (async () => { await p.click('button[aria-label="Mettre des photos de côté"]'); await p.click('#camq button:has-text("photothèque")') })()]); r.commeAvant = fc.isMultiple() }
+  await p.evaluate(() => { galGo(0, "0"); rsPick(0) }); r.placer = !await p.isVisible("#qualc");
+  await p.evaluate(async () => { closeOv("qual"); closeOv("ed"); S.listes.photos = { x: [{ n: "A", ids: [] }] }; S.ph = { k: "x", a: 0 }; S.client = "x"; camOpen(f => phAddFiles([f])) }); await pret(); await clic(3); await fini();
+  r.client = await p.evaluate(() => phDirs("x")[0].ids.length === 3);
+  await p.evaluate(() => { scOpen(); scCam() }); await pret(); await clic(2); await fini(); r.scan = await p.waitForFunction(() => SCN.length === 2 && !SCB, null, { timeout: 60000 }).then(() => true, () => false);
+  await p.evaluate(() => { REFUS = true; return camOpen(() => { }) }); r.refus = await p.evaluate(() => !CAM && !document.body.classList.contains("camon") && /refusée/.test(document.getElementById("toast").textContent));
+  ok(Object.values(r).every(Boolean), "plusieurs photos d'affilée, sans validation (" + JSON.stringify(r) + ")");
+  await cx.close();
+}
+
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
 await browser.close();
 console.log(fails ? `\n✘ ${fails} problème(s) trouvé(s)` : "\n✔ Tout est bon");

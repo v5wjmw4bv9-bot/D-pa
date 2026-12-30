@@ -24,7 +24,7 @@ function phView(nom){
   const i=S.ph.a,d=L[i];
   return `<div class="dh"><button onclick="phOpen(null)">‹ Photos</button><h2>${esc(d.n)}</h2></div>
     <div class="row" style="margin-bottom:8px"><input id="phren" value="${esc(d.n)}" onkeydown="if(event.key==='Enter')phRen()"><button onclick="phRen()">Renommer</button><button class="d" onclick="phDel(this)">Supprimer</button></div>
-    <div class="acts" style="margin:0 0 4px"><button class="p" onclick="$('#phfile').click()">+ Ajouter des photos</button></div>
+    <div class="acts" style="margin:0 0 4px"><button class="p" onclick="camChoix(()=>camOpen(f=>phAddFiles([f])),()=>$('#phfile').click())">+ Ajouter des photos</button></div>
     <p class="mut" style="margin:0">Bonne qualité, allégées (1600 px). Touche une photo pour l’agrandir.</p>`
     +(d.ids.length?`<div class="thumbs">${d.ids.map((id,j)=>`<div><img data-f="${esc(id)}" alt="" onclick="zoom(this.src)"><b onclick="phRm(${j},this)">×</b></div>`).join("")}</div>`
       :'<div class="empty">Ce dossier est vide.<br>Touche « + Ajouter des photos ».</div>');
@@ -56,11 +56,12 @@ async function phRm(j,btn){
   try{d.ids.splice(j,1);await phSave();await DB.del("fichiers",id).catch(()=>{});renderHome()}
   catch(e){toast("Échec : "+((e&&e.name)||"erreur"))}
 }
-async function phFiles(e){
-  const files=[...e.target.files];e.target.value="";const d=S.ph&&phDirs(S.ph.k)[S.ph.a];if(!d||!files.length)return;
-  toast("Ajout de "+files.length+" photo"+(files.length>1?"s":"")+"…");let n=0;
+function phFiles(e){const files=[...e.target.files];e.target.value="";return phAddFiles(files)}
+async function phAddFiles(files){
+  const d=S.ph&&phDirs(S.ph.k)[S.ph.a];if(!d||!files.length)return;
+  if(!CAM)toast("Ajout de "+files.length+" photo"+(files.length>1?"s":"")+"…");let n=0;
   try{for(const f of files){const b=await lightJpg(f);if(!b)continue;const id=uid();await DB.put("fichiers",{id,name:"photo.jpg",type:"image/jpeg",blob:b});d.ids.push(id);n++}
-    await phSave();renderHome();toast(n?n+" photo"+(n>1?"s":"")+" ajoutée"+(n>1?"s":"")+".":"Aucune photo lisible.")}
+    await phSave();renderHome();if(!n||!CAM)toast(n?n+" photo"+(n>1?"s":"")+" ajoutée"+(n>1?"s":"")+".":"Aucune photo lisible.")}
   catch(err){await phSave().catch(()=>{});renderHome();toast("Échec : "+((err&&err.name)||"erreur"))}
 }
 
