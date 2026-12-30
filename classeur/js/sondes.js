@@ -15,7 +15,7 @@ function ptMsg(f){const D=isoD(f,"isomes"),r=nb(D.om),t=ptTemp(r);if(r==null)ret
   return "Bobinage : "+fr(t)+" °C"+(d<-10||(d>10&&!V.chaud)?". ⚠ L’air est à "+fr(V.T)+" °C : "+(d>0?"si le groupe n’a pas tourné et que le moteur n’est pas préchauffé, ":"")+"vérifie que c’est bien une PT100 et refais la mesure.":"")}
 /* partie « bobinage » de la rubrique : choix de l'appareil, puis °C ou Ω */
 const ptH=(i,D,tbobH)=>`<div class="fl w"><span>Température du bobinage lue avec</span><select data-s="${i}" data-d="1" data-k="bsd" onchange="ptSet(this)"><option value="">Un thermomètre (°C)</option><option value="pt"${ptOn(D)?" selected":""}>Une sonde PT100 (Ω)</option></select></div>
-  <div id="ptno"${ptOn(D)?` style="display:none"`:""}>${tbobH}</div>
+  <div id="ptno" class="w"${ptOn(D)?` style="display:none"`:""}>${tbobH}</div>
   <div id="ptoui" class="fl w"${ptOn(D)?"":` style="display:none"`}><span>Valeur lue sur la PT100 (Ω)</span><input inputmode="decimal" data-s="${i}" data-d="1" data-k="om" value="${esc(D.om||"")}" oninput="ptIn(this)"><b id="ptmsg" style="display:block;margin:6px 0">${esc(ptMsg(E))}</b><p class="mut">Sonde débranchée, à l’ohmmètre. Touche d’abord les deux pointes ensemble et retire cette valeur : 0,4 Ω de trop = 1 °C de trop.</p></div>`;
 /* range la température trouvée dans tbob (vide si la valeur est impossible) */
 function ptPut(D){const t=ptTemp(nb(D.om));D.tbob=t==null?"":fr(t);const e=document.querySelector('#edbody [data-k="tbob"]');if(e)e.value=D.tbob}

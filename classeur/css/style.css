@@ -72,6 +72,10 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .fl{display:flex;flex-direction:column;gap:3px;min-width:0}.fl.w{grid-column:1/3}
 .fl span{font-size:.82rem;font-weight:700;color:var(--mut)}
+/* feuille d'isolement (Gio 30/12) : cases à la même hauteur et de la même taille, même si un titre prend deux lignes ; bouton ± dans la case */
+.isoed .fl>span:first-child{margin-bottom:auto}.isoed .g>.w,.isoed .g>.fl:only-child{grid-column:1/3}.isoed .fl>button{padding:2px 6px;font-size:.88rem;line-height:1.2}
+.isoed .fl>input:not([type=checkbox]),.isoed .fl>select,.isoed .fl>button,.isot,.isot input{height:48px;width:100%;margin:0;box-sizing:border-box}
+.isot{position:relative}.isot input{padding-right:50px}.isot button{position:absolute;right:4px;top:4px;height:40px;width:42px;margin:0;padding:0}
 .pal{background:var(--soft);border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed var(--line)}
 .kv span{color:var(--mut)}.kv b{text-align:right;word-break:break-word}

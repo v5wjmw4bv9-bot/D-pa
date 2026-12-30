@@ -19,7 +19,7 @@ const isoCt=f=>f&&f.iso===2?ISOK[isoD(f,"isoident").constr]||null:null;
 /* fiche avec le choix du constructeur (même pas encore choisi : aucun résultat calculé) */
 const isoNew=f=>!!f&&f.iso===2&&isoD(f,"isoident").constr!==undefined;
 /* constructeur reconnu dans « Marque / Type » */
-const ISOREC=[["ls",/leroy|\bLSA|\bTAL/i],["stam",/stamford|newage|\b(UC|HC)[IDM]?\s?\d|\bUC[IDM]\b|\bHC[IKM]\b/i],["mecc",/mecc|\bEC[OP]\s?\d/i],["mar",/marelli|\bM[JX]B/i],["std",/kohler|rehlko|sdmo/i]];
+const ISOREC=[["ls",/leroy|nidec|\bLSA|\bTAL/i],["stam",/stamford|newage|\b(UC|HC)[IDM]?\s?\d|\bUC[IDM]\b|\bHC[IKM]\b/i],["mecc",/mecc|\bEC[OP]\s?\d/i],["mar",/marelli|\bM[JX]B/i],["std",/kohler|rehlko|sdmo/i]];
 const isoGrp=r=>{const c=r.circ||"";return /^\s*stator principal/i.test(c)?"st":/c[âa]ble/i.test(c)?"cab":/réchauff/i.test(c)?"rch":/rotor|excit|pmg|polaire|induit|inducteur/i.test(c)?"ro":""};
 /* seuils d'une ligne ; pm = PMG quand la notice lui donne ses propres valeurs */
 const isoLim=(C,r)=>/pmg/i.test(r.circ||"")&&C.pm||C[isoGrp(r)];
@@ -60,7 +60,7 @@ function isoAll(){if(!isoNew(E))return;const C=isoCt(E)||{};
     if(!r._rm)put("res",isoSt(E,r));
     const m=document.getElementById(`r40-${si}-${ri}`);if(m)m.textContent=isoR40T(E,r)})});
   const p=document.getElementById("isoassist");if(p)p.innerHTML=isoAssistH();ptShow()}
-const isoR40T=(f,r)=>{const x=isoR40(f,r);return x==null?"":"Valeur à 40 °C : "+isoF(x)+" MΩ"};
+const isoR40T=(f,r)=>{if(isoNew(f)&&!isoCt(f)&&isoNb(r.val)!=null)return "⚠ Choisis le constructeur dans « Alternateur » : sans lui, pas de seuil ni de résultat.";const x=isoR40(f,r);return x==null?"":"Valeur à 40 °C : "+isoF(x)+" MΩ"};
 /* Saisie dont la conclusion n'est pas encore recalculée. L'iPhone peut laisser le champ ouvert quand on touche « Enregistrer » : le calcul est alors fait à ce moment-là (isoFlush) */
 let ISOP=null;
 function isoFlush(){const d=ISOP;if(!d||!isoNew(E))return;if(d.k==="pt")isoUtAll();isoAuto(d)}
@@ -86,7 +86,7 @@ const isoSelH=(i,k,v,O)=>`<select data-s="${i}" data-d="1" data-k="${k}" onchang
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
 function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e);isoFlush()}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
-function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="row"><input class="grow" style="min-width:0" inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
+function isoMesH(i,D,fl){const t=(k,l)=>`<div class="fl"><span>${l}</span><div class="isot"><input inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="isoTIn(this)"><button onclick="isoSign(this)" aria-label="Changer le signe">±</button></div></div>`;
   return `<div class="g">${fl[0]}<div class="fl w"><span>État machine</span>${isoSelH(i,"etat",D.etat,[["","—"]].concat(ISOETAT.map(x=>[x,x])))}</div>${t("tamb","Température de l’air (°C)")}${fl[2]}${ptH(i,D,t("tbob","Température du bobinage (°C)"))}</div><p class="mut">Bobinage laissé vide = même température que l’air. Si le moteur est préchauffé, mesure le bobinage : il peut être plus chaud. À chaud, après un essai, il faut toujours le mesurer.</p>`}
 /* ligne « Phase U / (V+W à la masse) », ou « Phase U / Masse (…) » dans les fiches d'avant */
 const isoPh=q=>new RegExp("phase "+q+" \\/ (masse|\\()","i");
