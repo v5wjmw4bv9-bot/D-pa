@@ -37,7 +37,7 @@ function ccDraw(ch){const c=ccDef(CCK),V=CCV[CCK]=CCV[CCK]||ccNew(c),L=procList(
   const F=k=>c.f.find(x=>x[0]===k),sel=k=>`<select data-c="${k}" onchange="ccIn(this)"${F(k)[2].dans?' class="ccu" aria-label="Unité"':""}>${F(k)[2].opt.map(x=>`<option${x===V[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`;
   const box=([k,,o={}],nom)=>`<span class="ccn${o.us?" ccnu":""}"${nom?` data-l="${k}"`:""}>${o.opt?sel(k)
     :`${o.neg?'<button onclick="ccSign(this)" aria-label="Changer le signe">±</button>':""}${E.includes(k)?`<button class="ccvi" onclick="ccVide(this)" aria-label="Vider ${esc(F(k)[1])}">×</button>`:""}<input inputmode="decimal" autocomplete="off" data-c="${k}"${nom?` aria-label="${esc(nom)}"`:""} value="${esc(V[k])}" placeholder="${o.ex?"ex. "+o.ex:""}" oninput="ccIn(this)"${c.eq?' onfocus="ccSel(this)" onclick="ccSel(this,1)" onblur="ccFin(this)"':""}>`}${o.us?sel(o.us):""}${o.un?`<i data-un="${o.un}">${esc(o.un)}</i>`:""}</span>`;
-  const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`:o.avec?`<div class="ccf ccq" data-l="${k}"><span>${esc(l)}</span>${[k,...o.avec].map(x=>box(F(x),l+", "+F(x)[2].un).replace(` data-l="${k}"`,"")).join("")}</div>`
+  const inp=([k,l,o={}])=>o.dans?"":o.ab?`<div class="ccq2" role="group" aria-label="${esc(l)}"><span>${esc(l)} : <b></b></span><div>${o.opt.map((x,i)=>`<button data-q="${esc(x)}" aria-label="${esc(x)}" onclick="ccQu(this)">${esc(o.ab[i])}</button>`).join("")}</div></div>`
     :`<label class="ccf" data-l="${k}"><span><span>${esc(l)}</span>${o.fac?"<small>facultatif</small>":""}</span>${box(F(k))}</label>`;
   if(c.duo){$("#calcb").className="box ccge ccduo";$("#calcb").innerHTML=`<div class="cch"><button class="hback" aria-label="Retour" onclick="closeOv('calc')">${BACKSVG}</button><h2>${esc(c.n)}</h2><button class="lk" onclick="ccClr()">Effacer</button></div>`
     +`<div class="ccsr"><div class="ccseg">${F("ty")[2].opt.map(x=>`<button data-ty="${x}" onclick="ccTy(this)">${x}</button>`).join("")}</div><button id="ccfb" aria-expanded="false" aria-controls="ccfo" onclick="ccFo(this)">Formules</button></div><div hidden>${sel("ty")}</div><div id="ccfo" class="ccl" hidden></div>`
@@ -85,8 +85,8 @@ function ccDuo(c,V,T){$("#ccfo").innerHTML=c.fo(V).map(x=>`<span>${esc(x)}</span
 function ccFo(b){const e=$("#ccfo");e.hidden=!e.hidden;b.setAttribute("aria-expanded",!e.hidden)}
 function ccTy(b){const e=document.querySelector('#calcb [data-c="ty"]');e.value=b.dataset.ty;ccIn(e)}
 function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,V,T):c.eq&&T.v?T.filter(x=>x[1]!=="g"&&x[1]!=="c"):T,/* case rose : pas de grand résultat ni de ligne qui répète une case (Gio 29/12) */
-    tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W|L\/h|h|jours|ch|N·m)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
-    li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="t"?`<table class="cctab">${t.map((r,i)=>`<tr>${r.map(x=>i?`<td>${tx(x)}</td>`:`<th>${tx(x)}</th>`).join("")}</tr>`).join("")}</table>`:k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k==="c"?"":k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
+    tx=t=>esc(t).replace(/ (?=[%°Ω:]|(m?A|m?bar|kPa|mm|m?V|Hz|tr\/min|dents)\b)/g,"\u00a0").replace(/(\d) (kVA|kvar|kW|W)(?![a-zà-ÿ])/g,"$1\u00a0$2")/* l’unité reste avec son chiffre */,
+    li=g=>L.filter(x=>(x[1]==="w")===g).map(([t,k])=>k==="g"?`<div class="ccg">${tx(t).replace(/\|(.+?)\|/,"<b>$1</b>")}</div>`:`<div class="cc${k==="c"?"":k}">${tx(t.replace(/\|/g,""))}</div>`).join(""),R=li(false);
   $("#ccres").innerHTML=(R||!T.length?`<div class="ccr">${R||'<div class="mut">Le résultat s’affiche ici.</div>'}</div>`:"")+li(true);
   c.f.forEach(([k,,o={}])=>{const e=(o.si||o.nom)&&document.querySelector(`#calcb [data-l="${k}"]`);if(!e)return;if(o.si)e.style.display=o.si(V)?"":"none";if(o.nom)e.querySelector("span>span").textContent=o.nom[V[o.us]]});/* cases cachées et noms qui dépendent de l'unité */
   document.querySelectorAll("#calcb [data-q]").forEach(b=>{const on=b.dataset.q===V.qu;b.setAttribute("aria-pressed",on);if(on)document.querySelector("#calcb .ccq2 b").textContent=V.qu});
@@ -96,7 +96,7 @@ function ccShow(){const c=ccDef(CCK),V=CCV[CCK],T=ccLignes(c,V),L=c.duo?ccDuo(c,
 function ccIn(e){ccNeuf=null;const k=e.dataset.c,V=CCV[CCK],o=ccDef(CCK).f.find(x=>x[0]===k)[2]||{};
   if(!o.opt){const v=(o.neg&&/^\s*[-−]/.test(e.value)?"-":"")+e.value.replace(/[^0-9.,]/g,"").replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v}
   V[k]=e.value;if(e.value===""||o.opt)delete V["#"][k];else V["#"][k]=++ccNum;
-  if(o.sw){const [t,m,f]=o.sw;if(f||!V[t]&&!ccDef(CCK).eq||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
+  if(o.sw){const [t,m]=o.sw;if(!V[t]&&!ccDef(CCK).eq||Object.values(m).includes(V[t])){V[t]=m[e.value];document.querySelector(`#calcb [data-c="${t}"]`).value=V[t]}}
   if(ccDef(CCK).eq)ccTri(ccDef(CCK),V,k);ccShow()}
 /* bouton de « Je cherche » : les cases déjà remplies restent */
 function ccQu(b){CCV[CCK].qu=b.dataset.q;ccShow()}

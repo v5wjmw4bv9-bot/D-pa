@@ -6,7 +6,8 @@
 const PHPX=1600,PHQ=.7;
 const phFix=v=>{const o={};if(v&&typeof v==="object"&&!Array.isArray(v))for(const k in v){const L=arr(v[k]).filter(d=>d&&typeof d==="object"&&d.n).map(d=>({n:String(d.n),ids:arr(d.ids).filter(Boolean).map(String)}));if(L.length)o[k]=L}return o};
 const phIds=()=>Object.values(S.listes.photos||{}).flatMap(L=>L.flatMap(d=>d.ids)).concat(scIds());/* avec les pages des scans (scan.js) */
-const phKeys=()=>Object.keys(S.listes.photos||{}).filter(k=>phDirs(k).length);
+/* clients qui ont des photos ou des scans : leur dossier reste visible même sans fiche */
+const phKeys=()=>[...new Set(Object.keys(S.listes.photos||{}).filter(k=>phDirs(k).length).concat(arr(S.listes.scans).map(x=>x.c).filter(Boolean)))];
 const phDirs=k=>(S.listes.photos||{})[k]||[];
 const lightJpg=blob=>imgJpg(blob,PHPX,PHQ);
 async function phSave(){S.listes.photos=phFix(S.listes.photos);await DB.put("meta",{k:"listes",v:S.listes});await setDirty(true)}
