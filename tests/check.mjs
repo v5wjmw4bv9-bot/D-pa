@@ -1573,6 +1573,22 @@ console.log("3. Ouverture sans Internet");
   N.mode = "wifi"; const m4 = await visite(); N.mode = "lent"; const t0 = Date.now(), m5 = await visite(), dt = Date.now() - t0;
   ok(m4.v === "B2" && m5.v === "B2" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
   N.mode = "ok"; const m6 = await visite(copie("C")), m7 = await visite(); ok(m6.f && m7.v === "C" && m7.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify([m6, m7]) + ")");
+  // signature du client : impossible avant la fin du document (vrai PDF), puis bouton et cadre ouvrent la signature
+  const sl = await visite(async p => { const r = {}, vu = () => p.evaluate(() => ({ ouv: document.getElementById("sig").classList.contains("on"), b: document.getElementById("pvsb").disabled, t: document.getElementById("pvsn").textContent, c: document.getElementById("pvsc").disabled, z: document.querySelector("#pvpages .sgz").textContent }));
+    const ouvre = async () => { await p.evaluate(() => { const i = E.sections.findIndex(s => s.form === "sign"); return sigClient(i) }); await p.waitForTimeout(100) };
+    await p.evaluate(() => { E = exOf("iso2"); const D = isoD(E, "sign"); D.cliOn = D.anx = "1"; delete D.sigC; edOpen() }); await ouvre();
+    let v = await vu(); r.bloque = v.b && v.c && /défiler/.test(v.t) && v.z === "À lire d’abord";
+    await p.evaluate(() => document.querySelector("#pvpages .sgz").click()); r.cadreBloque = !(await vu()).ouv;
+    await p.evaluate(() => { const e = document.getElementById("pv"); e.scrollTop = 150 }); await p.waitForTimeout(150); v = await vu(); r.grand = await p.evaluate(() => [...document.querySelectorAll("#pvpages canvas")].every(c => c.getBoundingClientRect().width === document.getElementById("pv").clientWidth)); r.milieu = v.b && v.c && await p.evaluate(() => parseInt(document.querySelector("#pvs i").style.width) > 0);
+    await p.evaluate(() => { const e = document.getElementById("pv"); e.scrollTop = e.scrollHeight }); await p.waitForTimeout(150); v = await vu(); await p.evaluate(() => sigPvGo()); r.finSansCase = v.b && !v.c && !(await vu()).ouv;
+    await p.click("#pvsc"); v = await vu(); r.coche = !v.b && v.z === "Signer ici";
+    await p.evaluate(() => { document.getElementById("pv").scrollTop = 0 }); await p.waitForTimeout(150); r.resteLu = !(await vu()).b;
+    await p.evaluate(() => document.querySelector("#pvpages .sgz").click()); r.signe = await p.evaluate(() => document.getElementById("sig").classList.contains("on"));
+    await p.evaluate(async () => { document.getElementById("sgnom").value = "Exemple"; SG.d = true; sigClose(true) }); await p.waitForFunction(() => PV && PV.ok, null, { timeout: 8000 }); v = await vu(); r.apres = /refaire/.test(v.t) && !v.b && await p.evaluate(() => document.getElementById("pvsb").textContent === "Terminer" && !!E.sections.find(s => s.form === "sign").data.sigC);
+    await p.click("#pvsb"); r.ferme = await p.evaluate(() => SIGPV === null && !document.getElementById("pv").classList.contains("on") && !document.getElementById("pv").classList.contains("lire"));
+    await ouvre(); r.refaire = (await vu()).b && !await p.isChecked("#pvsc"); await p.click("#pvBack"); r.retour = await p.evaluate(() => SIGPV === null && !document.getElementById("sig").classList.contains("on"));
+    await p.evaluate(() => dropDraft()); return r });
+  ok(sl.f && Object.values(sl.f).every(Boolean), "signature du client seulement après avoir lu le document jusqu'à la fin (" + JSON.stringify(sl) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();
 }
