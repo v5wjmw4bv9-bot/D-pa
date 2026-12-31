@@ -8,6 +8,7 @@ const FORMS={
   procav:[["outil","Outillage","",1],["app","Appareil de mesure","",1],["pieces","Pièces / consommables","",1],["secu","Sécurité / consignation","t",1],["avant","À faire avant (autre procédure)","",1]],
   secu:[["secu","Sécurité / consignation","t",1],["etat","État du groupe pendant les contrôles (à l’arrêt, en marche, en charge…)","",1],["outil","Outillage / appareil de mesure","",1]],
   defaut:[["aff","Texte affiché sur l’automate","",1],["quand","Quand ça arrive (démarrage, en charge, moteur chaud…)","t",1],["symp","Ce qu’on constate","t",1]],
+  isodio:[],/* page « Diodes tournantes et entrefer » : voir diodes.js */
   isotrav:[],/* travaux avant un 2e contrôle : voir controle2.js */
   isoconcl:[["verdict","Conclusion","ok",0],["obs","Observations","t",1]],
   isoident:[["repere","Repère (ex : GE 1)","",1,"r"],["gemod","Marque / modèle du groupe","",1,"g"],["geserie","N° de série du groupe","",1,"g"],["moteur","Moteur (marque / type)","",1,"g"],["gkva","Puissance (kVA)","n",1,"g"],["hm","Heures moteur","n",1,"g"],["type","Marque / Type (ex : Leroy-Somer LSA 49.3)","",1,"e"],["serie","Numéro de série","",1,"e"],["volt","Tension (V)","n",1,"e"],["pt","Puissance / Tension (ex : 650 kVA / 400 V)","",1,"e"],["client","Nom","",1,"c"],["site","Site","",1,"c"],["adresse","Adresse","",1,"c"]],
@@ -56,11 +57,14 @@ const MODELES={
   iso:{anc:1,nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:1,sections:[["form","À ne pas oublier","isoprep"],["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement à 500 V DC (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]},
   iso2:{nom:"Contrôle d’isolement alternateur",titre:"Contrôle d’isolement alternateur",cat:"Contrôle d’isolement",noEquip:1,iso:2,sections:[["form","Informations de l’intervention","isoident"],["form","Appareil de mesure & conditions","isomes"],["paliers","Relevés d’isolement (mesures à 1 et 10 minutes, indice de polarisation)","iso"],["form","Conclusion","isoconcl"],["form","Signatures","sign"]]}
 };
+/* « Contrôle d'isolement 2 » (essai demandé par Gio 31/12) : même feuille, mêmes calculs, avec en plus la page « Diodes tournantes et entrefer » (diodes.js) et la signature à la fin.
+   Rien à voir avec le 2e contrôle après travaux (controle2.js) */
+MODELES.iso3={...MODELES.iso2,nom:"Contrôle d’isolement 2",titre:"Contrôle d’isolement 2",dio:1};
 /* Étape « pas à pas » (anciennes fiches de dépannage pas à pas) : ce qu'on contrôle, comment, ce qui est bon, puis si bon / si pas bon */
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
 /* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={depannage:"🔧",procedure:"📘",experience:"💡",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️"};
+const TICO={depannage:"🔧",procedure:"📘",experience:"💡",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️",iso3:"🛡️"};
 /* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
@@ -90,7 +94,7 @@ async function tplThumbs(){
 }
 async function tplView(k){if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}await pdfRun(async()=>{PREF=modelOf(k);PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}})}
 function secButtons(){$("#secbtns").innerHTML=Object.keys(TYPES).filter(k=>k!=="form").map(k=>`<div class="acts"><button onclick="addSec('${k}')">${esc(TYPES[k])}</button></div>`).join("")}
-function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.exp)E.exp=1;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=m.iso===2?2:true;E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=m.iso===2?ISOROWS2.map(([circ,seuil,on])=>({circ,ut:"500",val:"",seuil,res:"",on})):ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}];if(m.exp)s.items=expItems()});if(m.iso===2){E.sections.find(s=>s.form==="isoident").data.constr="";E.sections.find(s=>s.form==="isomes").data.neu="";E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{if(ISOK.std[isoGrp(r)])r.seuil="";r.ut=String(isoUt(E,r))})})}return E}
+function modelOf(k){const m=MODELES[k];const E={id:uid(),titre:m.titre||"",categorie:m.cat,sections:m.sections.map(([t,n,f])=>newSection(t,n,f)),createdAt:Date.now()};if(m.noEquip)E.noEquip=true;if(m.simple)E.simple=true;if(m.exp)E.exp=1;if(m.pv)E.pv=true;if(m.pres)E.pres=m.pres===2?2:true;if(m.iso)E.iso=m.iso===2?2:true;if(m.dio)dioAdd(E);E.sections.forEach(s=>{if(s.form==="essai"||s.form==="stag"||s.form==="stag2")s.rows=[{}];if(s.form==="montee")s.rows=[{}];if(s.form==="impact")s.rows=["Impact 0 → 50 %","Impact 50 → 100 %","Délestage 100 → 0 %"].map(ech=>({ech}));if(s.form==="iso")s.rows=m.iso===2?ISOROWS2.map(([circ,seuil,on])=>({circ,ut:"500",val:"",seuil,res:"",on})):ISOROWS.map(([circ,seuil])=>({circ,ut:"500",val:"",seuil,res:""}));if(s.type==="etapes"&&(k==="procedure"||k==="depannage"))s.items=[{t:"",files:[]}];if(m.exp)s.items=expItems()});if(m.iso===2){E.sections.find(s=>s.form==="isoident").data.constr="";E.sections.find(s=>s.form==="isomes").data.neu="";E.sections.forEach(s=>{if(s.form==="iso")s.rows.forEach(r=>{if(ISOK.std[isoGrp(r)])r.seuil="";r.ut=String(isoUt(E,r))})})}return E}
 /* Dans un dossier client : les infos communes (client, site, adresse, affaire, OM, noms) sont reprises
    des fiches de ce client déjà sur le téléphone. Les signatures et la date ne sont jamais reprises. */
 const PREK=["client","site","adresse","affaire","om","tnom","tpre","cnom","cpre"];
@@ -137,9 +141,9 @@ function exOf(k){
     const es=F("essai");es.rows=[0,20,40,60,80,100,120].map(t=>({temps:String(t),charge:"100",kw:"400",u:"400",i:"578",hz:"50",teau:"85",poil:"4"}));
     F("impact").rows.forEach(r=>Object.assign(r,{ui:"400",umin:"360",umax:"430",fi:"50",fmin:"47",fmax:"52"}));
     F("concl").data.obs="Observations d’exemple : essai réalisé sans défaut.";signs()}
-  else if(k==="iso"||k==="iso2"){
-    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:k==="iso2"?"":"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",...(k==="iso2"?{gkva:"500",volt:"400"}:{pt:"500 kVA / 400 V"})});
-    Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});if(k==="iso2"){F("isoident").data.constr="std";F("isomes").data.neu="d"}
+  else if(k==="iso"||MODELES[k].iso===2){
+    Object.assign(F("isoident").data,ID,{repere:"GE 1",gemod:"Groupe exemple",geserie:"SN-EXEMPLE",moteur:f.iso===2?"":"Moteur exemple",hm:"120",type:"Alternateur exemple",serie:"ALT-EXEMPLE",...(f.iso===2?{gkva:"500",volt:"400"}:{pt:"500 kVA / 400 V"})});
+    Object.assign(F("isomes").data,{meg:"Mégohmmètre exemple",tamb:"20",hum:"50"});if(f.iso===2){F("isoident").data.constr="std";F("isomes").data.neu="d"}
     F("iso").rows.forEach(r=>{r.val="500";r.val10="1200";r.ip="2,4";r.res="Conforme"});
     Object.assign(F("isoconcl").data,{verdict:"Conforme",obs:"Valeurs d’exemple."});signs()}
   if(!f.titre)f.titre=EXN+(MODELES[k].titre||MODELES[k].nom);

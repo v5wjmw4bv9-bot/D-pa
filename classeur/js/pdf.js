@@ -86,11 +86,15 @@ async function isoPdf(f){const L=f.iso===2?isoChain(f):[f];let doc=null;
   /* mêmes espaces sur toutes les feuilles (Gio 30/12) ; très remplie : on serre un peu, puis on réduit toute l'écriture, pour rester sur 1 page */
   const ES=f.iso===2?[[4,1.5],[4,1],[5,1],[5,.5],[5,0],[6,0],[7,0],[8,0],[9,0]]:[[0,0]];
   for(const g of L){let e,t;for(e of ES){t=isoDoc(g,e[0],null,L.length,e[1]);if(t.internal.getNumberOfPages()===1)break}
-    if(!doc)doc=t;else{doc.addPage();isoDoc(g,e[0],doc,L.length,e[1])}}
+    if(!doc)doc=t;else{doc.addPage();isoDoc(g,e[0],doc,L.length,e[1])}if(dioOn(g)){doc.addPage();dioPage(doc,g)}}
   if(anxOn(f)){doc.addPage();isoAnx(doc,f)}
   const NP=doc.internal.getNumberOfPages();
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,105,291,{align:"center"})}
   doc.setTextColor(0,0,0);await dl(pdfName(f),doc.output("blob"))}
+/* cadres de signature du contrôle d'isolement : bas de la feuille, ou bas de la page « Diodes » quand elle est jointe */
+function isoSig(doc,f,y,SH,rt){const M=12,TW=186,SW=TW*.46,SG=isoD(f,"sign");
+  [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].filter(([k])=>k==="sigT"||cliSig(f,SG)).forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
+    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});return y+2.5+SH}
 /* doc0 : document à compléter (page déjà ajoutée) ; nf : nombre de feuilles du rapport ; sp : espace en plus au-dessus de chaque titre */
 function isoDoc(f,dn,doc0,nf,sp=0){
   const P=(...v)=>v[Math.min(dn,v.length-1)],ET=(...v)=>f.iso===2&&dn<6?5.2+sp:P(...v)/* même espace au-dessus de chaque titre */,CT=isoCt(f),NW=isoNew(f),CR=CT||(NW?ISOK.std:null);/* P(normal, puis valeurs de plus en plus serrées) */
@@ -168,10 +172,8 @@ function isoDoc(f,dn,doc0,nf,sp=0){
   liste("À faire",txts(OB.td));if(isoNum(f)>1)liste("Précautions pour éviter que le défaut revienne",txts(OB.pc));
   y+=ET(5.5,5.2,5,4.6,4.4);need(oh+5);rt("Observations :",M,y,true,11);y+=2.2;doc.setDrawColor(60);doc.rect(M,y,TW,oh);OL.forEach((l,n)=>rt(l,M+4,y+P(5.5,5,4.5,4.1,3.8,3.5)+n*LO,false,FO));y+=oh;
   // signatures (bloc indivisible)
-  const SW=TW*.46,SH=P(22,20,18,16,14);y+=ET(7,6,5.5,5,4.6);need(SH+4);
-  [["sigT","Signature du technicien",SG.tpre,SG.tnom],["sigC","Signature du client",SG.cpre,SG.cnom]].filter(([k])=>k==="sigT"||cliSig(f,SG)).forEach(([k,t,pr,nm],n)=>{const xx=n?M+TW-SW:M,who=[pr,nm].filter(Boolean).join(" ");
-    rt(t+" :"+(who?" "+who:""),xx,y,true,10);doc.setDrawColor(60);doc.rect(xx,y+2.5,SW,SH);if(k==="sigC")sbox(doc,xx,y+2.5,SW,SH);if(SG[k]){const ih=SH-2,iw=Math.min(SW-2,ih*800/300);doc.addImage(SG[k],"PNG",xx+(SW-iw)/2,y+3.5,iw,ih)}});
-  y+=SH+3;
+  if(dioOn(f)){y+=ET(5.5,5.2,5,4.6,4.4);need(4);rt("Signature : à la fin du contrôle, page suivante.",M,y,false,7.5,null,[90,90,90]);return doc}/* page « Diodes » jointe : la signature est à la fin (Gio 31/12) */
+  const SH=P(22,20,18,16,14);y+=ET(7,6,5.5,5,4.6);need(SH+4);isoSig(doc,f,y,SH,rt);
   return doc;
 }
 async function presPdf(f){

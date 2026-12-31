@@ -27,6 +27,7 @@ function isoC2(id){const P=S.fiches.find(x=>same(x.id,id));if(!P)return;quickEnd
   f.titre=String(P.titre||"").replace(/ – \d+e contrôle$/,"")+" – "+isoOrdN(n);f.sections=f.sections.filter(s=>s.form!=="isotrav");
   f.sections.forEach(s=>{s.id=uid();for(const x of secFiles(s))delete x.src;const D=s.data||{};
     if(s.form==="isoident")delete D.hm;
+    if(s.form==="isodio")s.data={on:D.on||"",...(D.nb?{nb:D.nb}:{})};
     if(s.form==="isoprep"||s.form==="isoconcl")s.data={};
     if(s.form==="isomes")s.data={meg:D.meg||"",...(D.neu!=null?{neu:D.neu}:{})};
     if(s.form==="sign")["date","sigT","sigC"].forEach(k=>delete D[k]);
