@@ -73,7 +73,7 @@ const isoComH=(i,n,r)=>`<div class="fl w" id="com-${i}-${n}"${isoComOn(E,r)?"":'
 function isoOpt(){if(!isoNew(E))return;const g=(e,c)=>{if(e)[...e.options].forEach(o=>{o.disabled=isoMieux(o.value,c)})};
   E.sections.forEach((s,i)=>{const q=x=>document.querySelector(`#edbody select[data-s="${i}"]${x}`);if(s.form==="isoconcl")g(q('[data-k="verdict"]'),isoPireR(E));
     if(s.form==="iso")s.rows.forEach((r,n)=>{g(q(`[data-r="${n}"][data-k="res"]`),isoSt(E,r));const c=document.getElementById(`com-${i}-${n}`);if(c)c.style.display=isoComOn(E,r)?"":"none";
-      if(ISOPHR.test(r.circ||"")||ISOUVW.test(r.circ||"")){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display=isoCache(E,r)?"none":""}
+      if(ISOPHR.test(r.circ||"")&&isoNeuC(E)){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display="none"}
       if(ISOAUX.test(r.circ||"")){const o=document.getElementById(`iso-on-${i}-${n}`);if(o)o.closest(".pal").style.display=isoCt(E)===ISOK.ls||rowOn(r)?"":"none"}})})}
 /* feuille commencée avant l'ajout des bobinages auxiliaires : bouton dans l'aide au diagnostic */
 const isoAuxNo=f=>isoCt(f)===ISOK.ls&&!f.sections.some(s=>s.form==="iso"&&s.rows.some(r=>ISOAUX.test(r.circ||"")));
@@ -124,8 +124,7 @@ function isoAuto(d){ISOP=null;const ID=isoD(E,"isoident");
   /* référence d'une autre marque que celle choisie : on prévient, sans rien changer */
   if((d.k==="type"||d.k==="constr")&&ISOK[ID.constr]){const m=ISOREC.find(([,x])=>x.test(ID.type||""));if(m&&m[0]!==ID.constr)toast(`⚠ Cet alternateur ressemble à un ${ISOK[m[0]].n} : vérifie le constructeur choisi.`)}
   isoAll();if(!isoCt(E))return;let G=isoDiag(E),n=0;
-  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(r._dg&&rowOn(r)&&isoNb(r.val)==null&&ISORCH.test(r.circ||"")){r.on="";delete r._dg;const c=document.getElementById(`iso-on-${si}-${ri}`);if(c){c.checked=false;c.closest(".pal").querySelector(".g").style.display="none"}return}/* cochée toute seule avant le 31/12, jamais remplie */
-    if(!isoDGL(E).some(x=>x.test(r.circ||"")))return;
+  E.sections.forEach((s,si)=>{if(s.form!=="iso")return;s.rows.forEach((r,ri)=>{if(!isoDGL(E).some(x=>x.test(r.circ||"")))return;
     const on=G.def&&!rowOn(r)&&!r._off,off=!G.def&&r._dg&&rowOn(r)&&isoNb(r.val)==null;if(!on&&!off)return;r.on=on?"1":"";if(on){r._dg=1;n++}else delete r._dg;
     const c=document.getElementById(`iso-on-${si}-${ri}`);if(c){c.checked=on;c.closest(".pal").querySelector(".g").style.display=on?"":"none"}})});
   if(n)toast("Stator en défaut : "+n+(n>1?" contrôles ajoutés.":" contrôle ajouté."));
@@ -149,14 +148,8 @@ function isoNeuSet(v){const M=isoD(E,"isomes"),av=M.neu==="c",c=v==="c";M.neu=v;
   const e0=document.getElementById("isoneu"),y=e0?e0.getBoundingClientRect().top:0;edHtml();if(isoNew(E))isoAuto({});
   const e=document.getElementById("isoneu"),b=e&&e.closest(".box");if(b)b.scrollTop+=e.getBoundingClientRect().top-y;
   if(n)toast(c?"Mesures phase par phase gardées, mais absentes du rapport.":"Mesure U+V+W gardée, mais absente du rapport.")}
-/* contrôle ajouté tout seul quand le stator est en défaut : les câbles */
-const isoDGL=()=>ISODG.filter(x=>x.test("Câbles de puissance"));
-/* stator (Gio 31/12, « on utilise jamais tout ça ») : couplé = U+V+W seul ; découplé = les trois « Phase U / (V+W à la masse) ».
-   Les lignes pour chercher un défaut (vers la masse seule, entre phases) restent cachées et décochées ; un bouton les montre (isomes.rech), et une ligne cochée se voit toujours */
-const ISORCH=/phase [uvw] \/ (masse\s*$|phase)/i;
-const isoCache=(f,r)=>{const c=r.circ||"";return isoNeuC(f)?ISOPHR.test(c):!rowOn(r)&&(ISOUVW.test(c)||(ISORCH.test(c)&&!isoD(f,"isomes").rech))};
-function isoRechOn(){E.sections.forEach(s=>{if(s.form!=="iso")return;ISOROWS2.filter(q=>ISORCH.test(q[0])&&!s.rows.some(r=>String(r.circ||"").toLowerCase()===q[0].toLowerCase())).forEach(q=>s.rows.push({circ:q[0],ut:String(isoUt(E,{circ:q[0]})),val:"",seuil:"",res:"",on:""}));s.rows=isoOrd(s.rows)});
-  isoD(E,"isomes").rech="1";edHtml();isoAuto({});toast("Mesures ajoutées au tableau : coche seulement celles que tu fais.")}
+/* contrôles à ajouter quand le stator est en défaut : neutre couplé, seulement les câbles */
+const isoDGL=f=>isoNeuC(f)?ISODG.filter(x=>x.test("Câbles de puissance")):ISODG;
 /* le clavier décimal de l'iPhone n'a pas de signe moins */
 function isoSign(b){const e=b.parentNode.querySelector("input"),v=e.value.trim();if(!v)return;e.value=v[0]==="-"?v.slice(1):"-"+v;ein(e);isoFlush()}
 function isoTIn(e){const m=/^\s*-/.test(e.value);let v=e.value.replace(/[^0-9.,]/g,"");v=(m?"-":"")+v.replace(/^([0-9]*[.,]?)(.*)$/,(a,b,c)=>b+c.replace(/[.,]/g,""));if(v!==e.value)e.value=v;ein(e)}
@@ -236,12 +229,11 @@ function isoAssistH(){if(!isoCt(E))return `<b>Aide au diagnostic</b><p style="ma
   return `<b>Aide au diagnostic</b><p class="mut" style="margin:4px 0">À l’écran seulement, absent du PDF. ${V.R!=null?`Risque de condensation si le bobinage descend à <b>${fr(Math.round(V.R*10)/10)} °C</b>.`:"Saisis la température et l’humidité pour connaître le risque de condensation."}</p>
   <div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${esc(G.t)}</div>${G.N.map(n=>`<p style="margin:6px 0">⚠ ${esc(n)}</p>`).join("")}`
   +(isoAuxNo(E)?`<div class="acts"><button onclick="isoAuxAdd()">Ajouter les bobinages auxiliaires X1-X2 et Z1-Z2 (AREP)</button></div>`:"")
-  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">Défaut au stator : ajouter la mesure des câbles</button></div>`:"")
-  +(!isoNeuC(E)&&!isoD(E,"isomes").rech?`<div class="acts"><button onclick="isoRechOn()">Chercher un défaut : montrer U, V, W / Masse et entre phases</button></div>`:"")
+  +(G.def&&man?`<div class="acts"><button onclick="isoDgOn()">${isoNeuC(E)?"Défaut au stator : ajouter la mesure des câbles":"Défaut au stator : ajouter les mesures phase par phase, vers la masse, entre phases et sur les câbles"}</button></div>`:"")
   +(G.def?`<p class="mut">${isoNeuC(E)?"Pour trouver la phase en défaut : ouvre le point neutre, puis décoche « Neutre couplé ».":"Phases une par une et entre phases : ouvre d’abord le point neutre."}</p>`:"")
   +(G.v?(det?`<p style="margin:6px 0">⚠ Tu as modifié le texte automatique dans Observations : il ne se met plus à jour tout seul.</p><div class="acts"><button class="p" onclick="isoObs()">Mettre le diagnostic dans Observations</button></div>`:`<p class="mut">La conclusion et le texte dans Observations s’écrivent tout seuls.</p>`):"")}
 function isoDgOn(){E.sections.forEach(s=>{if(s.form!=="iso")return;isoDGL(E).forEach(x=>{const r=s.rows.find(r=>x.test(r.circ||""));if(r){r.on="1";delete r._off}else{const m=ISOROWS2.find(q=>x.test(q[0]));if(m)s.rows.push({circ:m[0],ut:"500",val:"",seuil:m[1],res:"",on:"1"})}});s.rows=isoOrd(s.rows)});
-  edHtml();isoAll();toast("Câbles de puissance ajoutés au tableau.")}
+  edHtml();isoAll();toast(isoNeuC(E)?"Câbles de puissance ajoutés au tableau.":"Mesures en plus ajoutées au tableau.")}
 /* remplace le texte automatique, garde ce que le technicien a écrit autour ; t vide = le retire */
 function isoObsPut(i,t){const D=E.sections[i].data,o=String(D.obs||"");
   if(D.auto&&o.includes(D.auto)){const k=o.indexOf(D.auto);D.obs=o.slice(0,k)+t+o.slice(k+D.auto.length);if(!t)D.obs=D.obs.trim()}else if(t)D.obs=o.trim()?o.trimEnd()+"\n"+t:t;D.auto=t;
