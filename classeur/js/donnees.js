@@ -14,7 +14,13 @@ const S={fiches:[],q:"",client:null,pd:null,auto:null,eq:null,back:[],cur:null,d
 let E=null,PICK=0;
 const urls={};
 async function furl(id){if(!urls[id]){const r=await DB.get("fichiers",id);if(!r)return "";urls[id]=URL.createObjectURL(r.blob)}return urls[id]}
-function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{im.src=await furl(im.dataset.f)})}
+/* Petites images des écrans de saisie (.thumbs) : une miniature, faite une seule fois par photo, l'une après l'autre. Avec les photos entières, une fiche de 20 photos
+   prenait 240 Mo, rechargés à chaque bouton touché : l'iPhone se figeait (Gio 31/12) */
+const MINI={};let MINQ=Promise.resolve();
+const mini=im=>{const id=im.dataset.f;if(MINI[id]){im.src=MINI[id];return}
+  MINQ=MINQ.then(async()=>{if(!im.isConnected)return;/* écran refait ou fermé entre-temps */
+    if(!MINI[id]){const r=await DB.get("fichiers",id);if(!r)return;MINI[id]=URL.createObjectURL(await imgJpg(r.blob,400,.75)||r.blob)}im.src=MINI[id]}).catch(()=>{})};
+function hydrate(root){root.querySelectorAll("img[data-f]").forEach(async im=>{if(im.closest(".thumbs"))return mini(im);im.src=await furl(im.dataset.f)})}
 /* Fiche complétée : les cases manquantes (rubriques, étapes, photos…) sont ajoutées vides.
    Une fiche importée incomplète ne peut ainsi jamais bloquer le classeur. Renvoie null si ce n'est pas une fiche. */
 const arr=v=>Array.isArray(v)?v:[];
@@ -165,7 +171,7 @@ async function shareFiles(files){
 /* Renvoie false si l'envoi a été annulé (partage fermé) ou a échoué ; null si l'iPhone redemande un toucher avant de partager (seulement si tap) */
 async function dl(name,data,tap){
   if(CAP&&/\.pdf$/i.test(name)){CAP.push(data);return true}
-  if(PDFV&&/\.pdf$/i.test(name)){PDFV=false;await showPdf(data,name);return true}
+  if(PDFV&&/\.pdf$/i.test(name)){if(PSTOP&&PSTOP())return false;/* refermé entre-temps */PDFV=false;pvSend(!PANX);PVP=showPdf(data,name);PVP.catch(()=>{});return true}
   const ext=name.split(".").pop().toLowerCase(),type=data.type||MIME[ext]||"application/octet-stream";
   try{const d=window.claude&&window.claude.use&&await window.claude.use("downloads");if(d){await d.save({filename:name,data});return true}}
   catch(e){if(e&&e.code==="declined")return false}
@@ -354,7 +360,7 @@ async function impGo(){
     /* remplacement en une seule opération : si une écriture échoue, rien n'est effacé */
     await dbTry(()=>new Promise((ok,ko)=>{const t=db.transaction(["fiches","fichiers","meta"],"readwrite");t.oncomplete=ok;t.onerror=()=>ko(t.error);t.onabort=()=>ko(t.error||new Error("annulé"));
       const a=t.objectStore("fiches"),b=t.objectStore("fichiers");try{a.clear();b.clear();q.P.forEach(x=>b.put(x));q.F.forEach(x=>a.put(x));if(q.listes)t.objectStore("meta").put({k:"listes",v:q.listes})}catch(e){try{t.abort()}catch(e2){}ko(e)}}));
-    for(const k in urls){URL.revokeObjectURL(urls[k]);delete urls[k]}
+    for(const U of [urls,MINI])for(const k in U){URL.revokeObjectURL(U[k]);delete U[k]}
     await load();await sigSave(clSig(S.fiches,S.listes),q.t);await setDirty(false);closeOv("menu");closeOv("restore");porte("");renderHome();toast("Classeur importé.");
   }catch(err){toast("Import impossible : ton classeur n’a pas changé.")}
 }

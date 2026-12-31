@@ -83,8 +83,8 @@ let THB=false;
 async function tplThumbs(){
   if(THB||!window.jspdf)return;THB=true;
   try{
-    for(const k of Object.keys(MODELES)){if(MODELES[k].anc)continue;
-      if(THUMB[k])continue;
+    /* seulement celles de l'écran, et tant qu'il est ouvert : sinon la fiche commencée ensuite était ralentie (Gio 31/12) */
+    for(const vu=new Set();$("#tpl").classList.contains("on");){const k=Object.keys(MODELES).find(x=>!THUMB[x]&&!vu.has(x)&&$("#th-"+x));if(!k)break;vu.add(k);
       const b=await pdfBlob(modelOf(k));if(!b)continue;
       try{const pdf=await pjOpen(b),pg=await pdf.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:160/Math.max(v0.width,v0.height)}),cv=document.createElement("canvas");
         cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;THUMB[k]=cv.toDataURL("image/png");cvFree(cv);pdf.destroy();
