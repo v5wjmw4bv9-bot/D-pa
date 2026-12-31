@@ -1322,8 +1322,8 @@ ok(Object.values(isX).every(v => v === true), "contrôle d'isolement 2 : annexe 
     ["1,2", "1,3", "1,25", "1,2"].forEach((v, n) => set("a" + (n + 1), v)); r.aLaMain = D.ar === "" && dioBilan(E) === ""; set("ar", "Conforme");
     const T = await lire(E); r.pdf = T.length === 2 && T[0].split("Signature")[0] === av[0].split("Signature")[0] && !/Signature du/.test(T[0]) && /Signature du technicien/.test(T[1]) && /DIODES TOURNANTES/.test(T[1]) && /ROTOR/.test(T[1]) && /1,24/.test(T[1]);
     /* signature à la fin (Gio 31/12) : cadre du client touchable page 2 ; observations très longues = page de plus, rien ne déborde */
-    isoD(E, "sign").cliOn = "1"; SIGPV = 0; SBOX = null; let TS = await lire(E); r.signe = TS.length === 2 && /Signature du client/.test(TS[1]) && SBOX.p === 2 && SBOX.y + SBOX.h < 286; D.nb = "12"; ["x1", "x2", "x3", "x4"].forEach(k => D[k] = "1"); TS = await lire(E); r.plein = TS.length === 2 && SBOX.p === 2 && SBOX.y + SBOX.h < 286;
-    D.obs = "Observation longue. ".repeat(150); TS = await lire(E); r.long = TS.length === 3 && SBOX.p === 3; D.obs = ""; delete D.nb; ["x1", "x2", "x3", "x4"].forEach(k => delete D[k]); isoD(E, "sign").cliOn = ""; SIGPV = null;
+    isoD(E, "sign").cliOn = "1"; SBOX = null; let TS = await lire(E); r.signe = TS.length === 2 && /Signature du client/.test(TS[1]) && SBOX.p === 2 && SBOX.y + SBOX.h < 286; D.nb = "12"; ["x1", "x2", "x3", "x4"].forEach(k => D[k] = "1"); TS = await lire(E); r.plein = TS.length === 2 && SBOX.p === 2 && SBOX.y + SBOX.h < 286;
+    D.obs = "Observation longue. ".repeat(150); TS = await lire(E); r.long = TS.length === 3 && SBOX.p === 3; D.obs = ""; delete D.nb; ["x1", "x2", "x3", "x4"].forEach(k => delete D[k]); isoD(E, "sign").cliOn = "";
     isoD(E, "sign").anx = "1"; const T3 = await lire(E); r.annexe = T3.length === 3 && T3[2].includes("ANNEXE TECHNIQUE"); I.type = "LSA 49.3"; r.douze = dioNb(E) === 12 && (await lire(E)).length === 3;
     const k = document.getElementById("dioon"); k.checked = false; dioSet(k); r.decoche = (await lire(E)).length === 2 && !document.getElementById("isodio") && D.p1 === "0,5"; closeOv("ed"); E = null; return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
   ok(Object.values(r).every(v => v === true), "page « Diodes tournantes et entrefer » en option (" + JSON.stringify(r) + ")");
@@ -1573,6 +1573,22 @@ console.log("3. Ouverture sans Internet");
   N.mode = "wifi"; const m4 = await visite(); N.mode = "lent"; const t0 = Date.now(), m5 = await visite(), dt = Date.now() - t0;
   ok(m4.v === "B2" && m5.v === "B2" && dt < 2500, "page d'un Wi-Fi ou réseau très lent : la copie s'ouvre tout de suite (" + JSON.stringify([m4, m5, dt]) + ")");
   N.mode = "ok"; const m6 = await visite(copie("C")), m7 = await visite(); ok(m6.f && m7.v === "C" && m7.n === 2, "puis la nouvelle version arrive, fiches intactes (" + JSON.stringify([m6, m7]) + ")");
+  // signature du client : « Terminer » ouvre le PDF, il touche son cadre et signe (vrai PDF) ; fiche enregistrée signée
+  const sl = await visite(async p => { const r = {}, z = "#pvpages .sgz", pret = () => p.waitForFunction(() => PV && PV.ok, null, { timeout: 8000 }), sg = () => p.evaluate(() => S.fiches.find(f => f.id === window.idS).sections.find(s => s.form === "sign").data);
+    await p.evaluate(() => { E = exOf("essai"); E.id = window.idS = uid(); edOpen() });
+    r.saisie = await p.evaluate(() => document.getElementById("edok").textContent === "Terminer" && !/Lire puis signer|Signer \(client/.test(document.getElementById("edbody").textContent) && /signe sur le PDF/.test(document.getElementById("edbody").textContent));
+    await p.click("#edok"); await pret(); r.cadre = await p.textContent(z) === "Signer ici" && !(await sg()).sigC;
+    r.grand = await p.evaluate(() => [...document.querySelectorAll("#pvpages canvas")].every(c => c.getBoundingClientRect().width === document.getElementById("pv").clientWidth));
+    await p.click(z); r.ouvre = await p.isVisible("#sig") && await p.isVisible("#sgnom");
+    await p.click("#sig button:text-is('Annuler')"); r.annule = !await p.isVisible("#sig") && await p.isVisible(z) && !(await sg()).sigC;
+    await p.click(z); await p.fill("#sgnom", ""); await p.evaluate(() => sigClose(true)); r.sansNom = await p.isVisible("#sig");
+    await p.fill("#sgnom", "Exemple"); const b = await p.locator("#sc").boundingBox(); await p.mouse.move(b.x + 40, b.y + 40); await p.mouse.down(); await p.mouse.move(b.x + 150, b.y + 70, { steps: 4 }); await p.mouse.up();
+    await p.click("#sig button:text-is('Valider')"); await p.waitForFunction(() => !document.querySelector("#pvpages .sgz") && PV && PV.ok, null, { timeout: 8000 });
+    const d = await sg(); r.signe = /^data:image\/png/.test(d.sigC || "") && d.cnom === "Exemple" && await p.isVisible("#pv") && await p.evaluate(async () => !!(await DB.get("fiches", window.idS)).sections.find(s => s.form === "sign").data.sigC && S.dirty);
+    await p.click("#pvEd"); r.effacer = await p.evaluate(() => { sigDel(E.sections.findIndex(s => s.form === "sign"), "sigC"); return true }); await p.click("#edok"); await p.waitForSelector(z, { timeout: 8000 }); await pret(); await p.click("#pvBack");
+    r.sansClient = await p.evaluate(async () => { E = exOf("iso2"); E.id = uid(); isoD(E, "sign").cliOn = ""; edOpen(); await edSave(); const x = !document.querySelector("#pvpages .sgz"); pdfClose(); return x });
+    r.normale = await p.evaluate(async () => { E = modelOf("procedure"); edOpen(); const t = document.getElementById("edok").textContent; await dropDraft(); closeOv("ed"); return t === "Enregistrer" }); return r });
+  ok(sl.f && Object.values(sl.f).every(Boolean), "« Terminer » ouvre le PDF en grand, le client touche son cadre et signe (" + JSON.stringify(sl) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
   await cx.close(); srv.closeAllConnections(); srv.close();
 }
