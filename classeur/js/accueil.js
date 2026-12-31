@@ -318,7 +318,9 @@ function renderHome(){renderList();
   if(back&&h){b.onclick=()=>back.click();b.style.display="";t.textContent=h.textContent;t.classList.add("in");
     back.style.display="none";h.style.display="none";if(![...dh.children].some(x=>x.style.display!=="none"))dh.style.display="none"}
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}
-  document.body.classList.toggle("acc",!(back&&h));/* accueil : gros bouton en bas, heure de la sauvegarde */svtShow()}
+  document.body.classList.toggle("acc",!(back&&h));/* accueil : gros bouton en bas, heure de la sauvegarde */
+  /* Mesures et Calculs : pas de « + Nouvelle fiche », ni la place qui lui est gardée en bas (Gio 31/12) */
+  const fi=$("#sheet").style.display!=="none";$("#fab").style.display=S.tst||fi?"none":"";document.body.classList.toggle("sansfab",!!S.tst&&!fi);svtShow()}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
@@ -371,8 +373,8 @@ function renderList(){
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
 let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
 const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
-function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc");svtShow();window.scrollTo(0,0)}
-function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";$("#fab").style.display="";renderHome()}
+function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc","sansfab");svtShow();window.scrollTo(0,0)}
+function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";renderHome()}
 function secView(s){
   if(s.form==="isodio")return s.data.on==="1"?`<div class="sec"><h3>${esc(s.titre)}</h3><p>${esc(dioBilan(cur())||"À remplir")}</p></div>`:"";
   if(s.form==="isotrav"){const W=(s.data.w||[]).filter(a=>a.on&&String(a.t||"").trim());return W.length?`<div class="sec"><h3>${esc(s.titre)}</h3><ol class="steps">${W.map(a=>`<li>${esc(a.t)}</li>`).join("")}</ol></div>`:""}

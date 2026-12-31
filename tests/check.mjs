@@ -1074,6 +1074,38 @@ for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 },
   await cx.close();
 }
 
+// Zoom bloqué sur l'accueil et les dossiers, gardé dans les fiches, photos et PDF ; « + Nouvelle fiche » absent de Mesures et Calculs (Gio 31/12)
+{
+  const cx = await browser.newContext({ viewport: { width: 393, height: 760 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e)));
+  await p.goto("file://" + page); await p.waitForTimeout(600);
+  await p.evaluate(async () => { porte(""); document.querySelectorAll(".ov").forEach(o => o.classList.remove("on"));
+    for (let i = 0; i < 24; i++) { const f = modelOf(i < 18 ? "procedure" : "essai"); f.id = "zz" + i; f.titre = "Fiche " + i; f.createdAt = f.updatedAt = i + 1; if (i < 18) f.automate = "Marque longue " + i; else f.sections.forEach(s => { if (s.data) s.data.client = "Essai" }); f.afinir = i === 1; S.fiches.push(f); await DB.put("fiches", f) }
+    S.listes.dossier.push("Perso"); renderHome() });
+  const cdp = await cx.newCDPSession(p), ech = () => p.evaluate(() => visualViewport.scale), pause = t => p.waitForTimeout(t);
+  /* vrais doigts : deux qui s'écartent, ou un qui glisse */
+  const doigts = async (P0, P1, n = 8) => { const at = t => P0.map(([x, y], i) => ({ x: x + (P1[i][0] - x) * t, y: y + (P1[i][1] - y) * t, id: i })), ev = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await ev("touchStart", at(0)); for (let i = 1; i <= n; i++) { await ev("touchMove", at(i / n)); await pause(16) } await ev("touchEnd", []); await pause(80) };
+  const pince = async (y = 400) => { await doigts([[170, y], [230, y]], [[90, y], [310, y]]); return ech() }, glisse = (x, y, dx, dy) => doigts([[x, y]], [[x + dx, y + dy]]);
+  const r = {}, bloque = {}, champs = [], bouton = {};
+  /* tous les éléments visibles, fond compris, et les champs de texte */
+  const etat = () => p.evaluate(() => { const vu = e => e.getClientRects().length, T = [document.documentElement, ...document.body.querySelectorAll("*"), document.body].filter(vu);
+    return { ta: T.every(e => /^pan-y$|^pan-x pan-y$/.test(getComputedStyle(e).touchAction)), ch: T.filter(e => e.matches("input,select,textarea")).map(e => parseFloat(getComputedStyle(e).fontSize)), fab: !!vu(document.getElementById("fab")), vide: parseFloat(getComputedStyle(document.body).paddingBottom), plein: document.body.getBoundingClientRect().bottom >= innerHeight - 1 } });
+  const V = { accueil: "openAuto(null)", clients: "openClient(ALLC)", client: "openClient(norm(clientOf(S.fiches.find(clientOf))||''))", procedures: "openAuto(0)", depannage: "openAuto(1)", experience: "openAuto(2)", afinir: "openAf()", perso: "openPd(S.listes.dossier.indexOf('Perso'))", mesures: "openTst()", ecrire: "openTst('w')", calculs: "openTst(true,'k')", mesure: "openTst();ccOpen(CALC[0].k)", puissance: "openTst(true,'k');ccOpen(GEC[0].k)", calcul: "ccOpen(GEC[1].k)" };
+  for (const [n, js] of Object.entries(V)) { await p.evaluate(js); await pause(60); const e = await etat(), z = await pince(); bloque[n] = e.ta && e.plein && z < 1.01; champs.push(...e.ch); bouton[n] = e.fab; if (n === "calculs" || n === "mesures") r["bas_" + n] = e.vide <= 12; await p.evaluate("closeOv('calc')") }
+  r.bloque = Object.values(bloque).every(Boolean); r.champs = champs.length > 5 && champs.every(x => x >= 16);
+  r.bouton = Object.entries(bouton).every(([n, v]) => v === !["mesures", "ecrire", "calculs", "mesure", "puissance", "calcul"].includes(n));
+  await p.evaluate("openAuto(0)"); await p.tap(".eqb button"); await pause(60);
+  const q = await p.evaluate(() => { const e = [...document.querySelectorAll(".eqb,.mqs")].find(e => e.scrollWidth > e.clientWidth + 20), b = e && e.getBoundingClientRect(); return b && { c: e.className, y: b.top + b.height / 2 } });
+  if (q) await glisse(300, q.y, -150, 0); r.cote = !!q && await p.evaluate(c => document.querySelector("." + c).scrollLeft > 20, q.c);
+  await p.evaluate("S.listes.dossier.push(...Array.from({length:30},(x,i)=>'D'+i));openAuto(null)"); await glisse(200, 500, 0, -250); r.bas = await p.evaluate(() => scrollY > 100);
+  /* fiche simple, PDF, modification et photo : on peut zoomer ; au retour, taille normale et zoom de nouveau bloqué */
+  const O = { fiche: ["openSheet('zz0')", "closeSheet()"], pdf: ["openFromList('zz0')", "pdfClose()"], modifier: ["E=modelOf('procedure');edOpen()", "closeOv('ed')"], photo: ["zoom(document.createElement('canvas').toDataURL())", "bigClose()"] };
+  for (const [n, [a, b]] of Object.entries(O)) { await p.evaluate("openAuto(0)"); await p.evaluate(a); await pause(n === "pdf" ? 1800 : 100); const z = await pince(); await p.evaluate(b); await pause(700); const n1 = await ech(), z2 = await pince(); r[n] = z > 1.3 && n1 < 1.01 && z2 < 1.01 && await p.evaluate(() => $('meta[name="viewport"]').content === ZVUE) || [z, n1, z2] }
+  await p.evaluate("openTst();openSheet('zz0');closeSheet()"); r.retourMesures = !(await etat()).fab; await p.evaluate("openAuto(0)"); r.revient = (await etat()).fab;
+  ok(Object.values(r).every(x => x === true), "zoom bloqué à l'accueil et dans les dossiers, gardé dans fiche, photo et PDF ; pas de « + Nouvelle fiche » dans Mesures et Calculs (" + JSON.stringify(r) + (r.bloque && r.bouton ? "" : JSON.stringify({ bloque, bouton })) + ")");
+  await cx.close();
+}
+
 // Contrôle d'isolement, feuille 2 : seules les lignes cochées sortent dans le PDF, sur 1 page même toutes cochées ; la feuille 1 ne change pas
 const is2 = await pg3.evaluate(async () => { const r = {}, w = await pjLoad(); const D = [...document.querySelectorAll(".ov.on")]; D.forEach(o => o.classList.remove("on"));
   const lire = async F => { let b; const o = dl; window.dl = async (n, x) => { b = x }; try { await isoPdf(F) } finally { window.dl = o } const p = await pjOpen(b); let t = ""; for (let i = 1; i <= p.numPages; i++) t += (await (await p.getPage(i)).getTextContent()).items.map(x => x.str).join(" ") + " "; return [p.numPages, t.replace(/\s+/g, " ")] };
