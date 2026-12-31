@@ -639,9 +639,9 @@ ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dos
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
 ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
-  const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = document.querySelector("#pv .box") && getComputedStyle(document.querySelector("#pv .box")).backgroundColor;
+  const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = getComputedStyle(document.querySelector("#pv")).backgroundColor;
   pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
-ok(dark === "rgb(28, 28, 30)|rgb(236, 234, 230)|rgb(0, 0, 0)|rgb(0, 0, 0)", "site en noir même si le téléphone est en mode clair : accueil, listes et fenêtre de la fiche (" + dark + ")");
+ok(dark === "rgb(23, 32, 39)|rgb(236, 234, 230)|rgb(3, 10, 16)|rgb(3, 10, 16)", "site sombre (lueurs bleu pétrole) même si le téléphone est en mode clair : accueil, listes et fenêtre de la fiche (" + dark + ")");
 
 // Barre de recherche : cachée sur l'accueil et dans Clients, visible dans Procédures et Dépannage, et ne cherche que dans ce dossier
 const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Zorglub proc"; const d = modelOf("depannage"); d.titre = "Zorglub dep"; S.fiches.push(p, d);
@@ -709,7 +709,7 @@ const hc = await pg.evaluate(async () => {
   const z = t => new Promise(k => setTimeout(k, t)), r = {}, B = document.getElementById("svb"), vis = id => document.getElementById(id).classList.contains("on"), h = () => document.getElementById("svt"), d0 = dl, p0 = allPdfs, l0 = S.listes.dossier.slice();
   const ev = (t, o) => B.dispatchEvent(new PointerEvent(t, Object.assign({ bubbles: true, cancelable: true }, o))); let n = 0;
   window.allPdfs = async () => Object.assign([], { bad: [] }); document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); closeSheet(); openAuto(null);
-  r.cartes = [...document.querySelectorAll("#flds .hc")].slice(0, 6).map(c => c.dataset.key + getComputedStyle(c.querySelector(".hi svg")).stroke).join() === ["c", "a:Procédures", "a:Dépannage", "a:Expérience", "t", "k"].map(k => { const v = parseInt(ICOL[k].slice(1), 16); return k + `rgb(${v >> 16}, ${v >> 8 & 255}, ${v & 255})` }).join();
+  r.cartes = [...document.querySelectorAll("#flds .hc")].slice(0, 6).map(c => c.dataset.key + getComputedStyle(c.querySelector(".hi svg")).stroke).join() === ["c", "a:Procédures", "a:Dépannage", "a:Expérience", "t", "k"].map(k => { const v = parseInt(HCOL[k].slice(1), 16); return k + `rgb(${v >> 16}, ${v >> 8 & 255}, ${v & 255})` }).join();
   await sigSave(clSig(S.fiches, S.listes)); await setDirty(false); r.vert = B.textContent === "À jour" && h().style.display === "none"; B.click(); r.vertRien = !vis("menu");
   ev("pointerdown"); await z(650); ev("pointerup"); B.click(); r.long = vis("menu"); menuClose(); ev("contextmenu"); r.droit = vis("menu"); menuClose(); ev("pointerdown"); ev("pointerup");
   S.listes.dossier.push("Badge"); await dirsSave(); r.orange = B.textContent === "Sauvegarder" && B.classList.contains("due");

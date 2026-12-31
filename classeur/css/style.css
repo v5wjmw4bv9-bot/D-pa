@@ -1,9 +1,12 @@
-/* Le site est toujours en noir, même si le téléphone est en mode clair (Gio 30/12). Seules les pages du PDF, les signatures et les photos gardent leur fond blanc */
-:root{--bg:#000;--card:#1c1c1e;--ink:#eceae6;--mut:#9aa4ad;--acc:#60a5fa;--accink:#0b1220;--line:#343b41;--soft:#1a1e22;--ok:#4ade80;--bad:#f87171;--boxbg:#1c1c1e;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+/* Le site est toujours sombre, même si le téléphone est en mode clair (Gio 30/12) : fond presque noir avec des lueurs bleu pétrole (--glow, choisi par Gio 31/12, d’après son image). Seules les pages du PDF, les signatures et les photos gardent leur fond blanc */
+:root{--bg:#030a10;--card:#172027;--ink:#eceae6;--mut:#9fabb5;--acc:#60a5fa;--accink:#0b1220;--line:#2c3a43;--soft:#121b21;--ok:#4ade80;--bad:#f87171;--boxbg:#172027;--glow:radial-gradient(90% 34% at 50% 0,rgba(20,78,96,.5),transparent),radial-gradient(70% 38% at 108% 62%,rgba(26,92,112,.55),transparent),radial-gradient(60% 30% at -12% 92%,rgba(24,66,96,.4),transparent);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--bg);padding:0 0 10px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10}
+/* lueurs fixes derrière la page ; l’en-tête et le haut de l’iPhone portent les mêmes, au même endroit, pour qu’on ne voie pas de coupure */
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--glow)}
+header,body::before{background-color:var(--bg);background-image:var(--glow);background-size:100% 100vh;background-repeat:no-repeat}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background-position:0 calc(-1*env(safe-area-inset-top,0px));padding:0 0 10px}
 .row{display:flex;gap:8px;align-items:center}
 h1{margin:0 0 8px;font-size:1.25rem;flex:1}
 input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
@@ -104,6 +107,7 @@ button.lk{background:none;border:0;color:var(--acc);padding:6px 10px;margin-righ
 #svb{flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;font-size:.95rem;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
 #svb::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
 #svb.due,#svb.cod,#codeb.cod{background:#d96c00;color:#fff;border-color:#d96c00}
+#svb.due,#svb.cod{box-shadow:0 0 18px rgba(217,108,0,.35)}
 #svt{max-width:620px;margin:-8px auto 0;padding:2px 14px 0;color:var(--mut);font-size:.95rem}
 /* « Mise à jour appli » : à l'accueil seulement, quand une nouvelle version est prête (demarrage.js) */
 #maj{display:none;max-width:620px;margin:0 auto;padding:8px 14px 10px}.maj.acc #maj{display:block}#maj button{display:block;width:100%}
@@ -120,11 +124,12 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .dh button{background:none;border:0;color:var(--acc);padding:6px 0;font-weight:600}.dh h2~button{margin-left:auto;order:1}
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
-/* Modifier, aperçu du PDF et photos à placer : page entière noire, comme l'accueil */
-#ed,#pv,#rsv{--boxbg:#000;background:#000}
+/* Modifier, aperçu du PDF et photos à placer : page entière, mêmes lueurs que l'accueil ; la barre du haut est pleine pour cacher ce qui défile dessous */
+#ed,#pv,#rsv{--boxbg:transparent;background:var(--glow),var(--bg)}
+#ed .fh,#pv .fh,#rsv .fh{background:#082029;border-radius:14px}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Fiches dans les listes : carte sobre gris foncé avec une fine barre bleue */
-#list .card:not(.fold){background:#2c2c2e;border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
+#list .card:not(.fold){background:#1d2830;border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
 #list .card.done:not(.fold){border-left-color:var(--ok)}
 #list [data-fid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#fmenu{z-index:38}#fmt{font-size:1.1rem;margin-bottom:6px}
 
@@ -145,7 +150,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Nouvelle fiche : cases des modèles plus compactes (Gio) */
 #tplbtns .acts{margin-top:8px}#tplbtns .th{flex:0 0 48px;min-height:48px;font-size:20px}#tplbtns .th img{max-height:44px}#tplbtns .nm{padding:8px 10px;font-size:.95rem;min-height:0}
 #tplbtns .th svg{width:40px;height:40px;display:block}
-#tplbtns .nm{background:#3a3a3c;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
+#tplbtns .nm{background:#26323b;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
 .ref{margin:2px 0 4px;padding-left:12px;border-left:3px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.chips:empty{display:none}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--accink);border-radius:16px;padding:6px 6px 6px 12px;font-weight:600}.chip b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.25);cursor:pointer}
 .hback{flex:none;width:44px;height:44px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;border:0;background:color-mix(in srgb,var(--mut) 22%,transparent)}
@@ -171,7 +176,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}
 #big.gal{touch-action:pinch-zoom}#big.gal.zin{touch-action:auto}#bign{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 /* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
-#calc{--ccv:#7cc48b;background:var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
+#calc{--ccv:#7cc48b;background:var(--glow),var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
 /* icône « Calculs » : sa couleur à elle */
 #calc .ccge{--ccv:#e58fb4}
 .cch{display:flex;justify-content:space-between;align-items:center}.cch .lk{min-height:44px;color:var(--ccv)}#calcb h2{font-size:1.8rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:10px 4px 14px}
@@ -229,8 +234,9 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 
 /* ---------- Accueil en cartes (demandé par Gio 28/12) ---------- */
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.fold.hc{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;padding:10px 13px;border:1px solid var(--line);border-radius:18px}
-.hi{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid color-mix(in srgb,var(--hc) 45%,transparent);border-radius:15px}
+.fold.hc{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--hc) 34%,#26323b);border-radius:20px;background:linear-gradient(135deg,rgba(38,49,58,.72),rgba(30,46,56,.62))}
+.hi{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid color-mix(in srgb,var(--hc) 50%,transparent);border-radius:15px;background:color-mix(in srgb,var(--hc) 20%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--hc) 16%,transparent)}
+.hc[data-key="a:Dépannage"] .hi{--card:#443538}/* contour de la clé : couleur du carré */
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
 .fold.hf{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn{flex:1}
@@ -238,12 +244,12 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hc svg.hv{flex:none;width:20px;height:20px;stroke:var(--mut)}
 .fold.hc.tgt{outline:2px solid var(--acc)}.fold.hc.drag{box-shadow:0 8px 22px rgba(0,0,0,.25)}
 /* accueil : gros bouton fixe en bas, sur toute la largeur ; la page garde la place en dessous */
-body.acc{padding-bottom:80px}.acc #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.acc main{padding-top:0}.acc .hb{min-height:54px;padding-top:10px}
-.acc #fabz{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--bg);padding:8px 14px calc(8px + env(safe-area-inset-bottom,0px))}
+body.acc{padding-bottom:96px}.acc #toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))}.acc main{padding-top:0}.acc .hb{min-height:54px;padding-top:10px}
+.acc #fabz{position:fixed;left:0;right:0;bottom:0;z-index:20;background:linear-gradient(transparent,#06141e 38%);padding:22px 14px calc(8px + env(safe-area-inset-bottom,0px))}
 /* moins haut, bleu foncé proche de celui de Clients, sans trait au-dessus (retour de Gio 28/12) */
-.acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:14px;padding:11px;box-shadow:none}
-/* même bleu foncé sur toutes les pages (Gio 28/12) */
-button.fab{background:#3f51b0;border-color:#3f51b0}
+.acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:28px;padding:13px;box-shadow:none}
+/* même bouton sur toutes les pages (Gio 28/12), bleu vers violet comme sur son image (31/12) */
+button.fab{background:linear-gradient(90deg,#3346a8,#4437a0);border-color:#5563c4}
 
 /* ---------- Procédures / Dépannage / Expérience : équipements sur une rangée, une ligne par fiche (choix de Gio 28/12) ---------- */
 #flds.fgrid:empty{display:none}
