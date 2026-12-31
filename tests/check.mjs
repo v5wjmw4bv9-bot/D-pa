@@ -1422,6 +1422,28 @@ const r27 = await pg3.evaluate(async () => { const r = {}, off = () => document.
   FM = null; for (const i of [f.id, id2]) await DB.del("fiches", i); S.cur = null; await load(); renderHome(); return r });
 ok(Object.values(r27).every(Boolean), "retour à « À écrire », avertissement avant de supprimer une feuille du rapport (" + JSON.stringify(r27) + ")");
 
+// Groupes déjà enregistrés chez le client : proposés dans chaque fiche client, jamais remplis tout seuls (Gio 31/12)
+const gpt = await pg3.evaluate(async () => { const r = {}, off = () => document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")), D = k => isoD(E, k), bs = () => [...document.querySelectorAll("#gpl button")], ids = [];
+  const mk = async (k, form, data, t) => { const f = modelOf(k); f.titre = "GP " + t; f.createdAt = f.updatedAt = t; Object.assign(f.sections.find(s => s.form === form).data, { client: "Client Groupes" }, data); ids.push(f.id); await DB.put("fiches", f); return f };
+  await mk("essai", "ident", { site: "Site A", adresse: "1 rue A", repere: "GE1", type: "PI450", pkva: "450", pnom: "360", groupe: "SN-1", hd: "120" }, 1);
+  await mk("iso2", "isoident", { site: "Site A", adresse: "1 rue A", repere: "GE 1", geserie: "SN-1", hm: "130", constr: "stam", type: "HCI 544", serie: "ALT-1", volt: "400" }, 2);
+  await mk("essai", "ident", { site: "Site B", adresse: "2 rue B", repere: "GE 1", type: "PI800", groupe: "SN-2" }, 3);
+  await mk("presence", "pres", { fge: "PI450" }, 4); await mk("pv", "pv", { repere: "GE 3" }, 5);
+  await load(); off(); S.client = "client groupes"; await useModel("iso2"); const I = D("isoident");
+  r.adresse = I.client === "Client Groupes" && I.site === "Site B" && I.adresse === "2 rue B"; r.rienSeul = !I.repere && !I.geserie && !I.type && !I.serie;
+  r.trois = bs().length === 3 && bs().filter(b => b.textContent.includes("SN-1")).length === 1;
+  const go = x => bs().find(b => b.textContent.includes(x)).click(), v = () => [I.repere, I.gemod, I.geserie, I.gkva, I.constr, I.type, I.serie, I.volt, I.site, I.adresse].map(x => x || "").join("|");
+  go("SN-1"); r.ge1 = v() === "GE 1|PI450|SN-1|450|stam|HCI 544|ALT-1|400|Site A|1 rue A" && !I.hm; r.ecran = document.querySelector('#edbody [data-k="constr"]').value === "stam" && bs().filter(b => b.textContent.startsWith("✓")).length === 1;
+  r.seuil = E.sections.find(s => s.form === "iso").rows.some(x => /5/.test(x.seuil)); go("SN-2"); r.sansMelange = v() === "GE 1|PI800|SN-2||||||Site B|2 rue B";
+  const i = document.querySelector('#edbody [data-k="serie"]'); i.value = "A-MOI"; i.dispatchEvent(new Event("input", { bubbles: true })); go("GE 3"); r.garde = I.serie === "A-MOI" && I.repere === "GE 3" && !I.geserie;
+  off(); await useModel("essai"); go("SN-1"); r.essai = D("ident").groupe === "SN-1" && D("ident").pnom === "360" && !D("ident").hd;
+  off(); await useModel("pv"); go("SN-1"); r.pv = D("pv").repere === "GE 1"; off(); await useModel("presence"); go("SN-1"); r.presence = D("pres").fge === "PI450";
+  off(); S.client = null; await useModel("iso2"); r.sansClient = !bs().length; const c = document.querySelector('#edbody [data-k="client"]'); c.value = "client groupes"; c.dispatchEvent(new Event("input", { bubbles: true })); r.clientTape = bs().length === 3;
+  off(); await useModel("procedure"); r.procedure = !document.getElementById("gpl"); off();
+  E = JSON.parse(JSON.stringify(S.fiches.find(f => f.id === ids[1]))); edOpen(); r.dejaRemplie = !bs().length; off();
+  await new Promise(z => setTimeout(z, 50)); E = null; edOn = false; for (const x of ids) await DB.del("fiches", x); await DB.del("meta", "draft"); await load(); renderHome(); return r });
+ok(Object.values(gpt).every(Boolean), "groupes déjà enregistrés chez le client, proposés sans rien remplir seuls (" + JSON.stringify(gpt) + ")");
+
 // ---------- 3. Ouverture sans Internet (sw.js) ----------
 console.log("3. Ouverture sans Internet");
 {
