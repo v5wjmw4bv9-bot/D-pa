@@ -176,6 +176,8 @@ const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} on
 /* Icônes des grands dossiers : carré arrondi de couleur, dessin blanc (dessins propres au classeur) */
 /* une couleur par grand dossier, codes choisis par Gio (21/12) */
 const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",f:"#C48835"};
+/* les mêmes, plus claires, pour les dessins au trait de l’accueil : sinon ils se voient mal sur le fond bleu pétrole (31/12) */
+const HCOL={c:"#6b80f5","a:Procédures":"#55b4cf","a:Dépannage":"#e87a63","a:Expérience":"#a583ec",t:"#6cc08a",k:"#d873a4",f:"#e0a44e"};
 /* carrés pleins, dessin blanc : hors de l'accueil (Clients dans « + Nouvelle fiche », « À écrire » dans Mesures) */
 const ICO={
   c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
@@ -197,7 +199,7 @@ const LICO={
   f:'<path d="M12 20h9M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>'};
 const DICO='<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/>';/* dossier personnel */
 const htile=(k,nm,info,click)=>{const ic=`<span class="hi"><svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]||DICO}</svg></span>`,n=k==="f";
-  return `<div class="card fold hc${k==="f"?" hf":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${ICOL[k]||ICOL.c}" onclick="${click}">${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
+  return `<div class="card fold hc${k==="f"?" hf":""}" data-key="${esc(k)}"${FIXK.includes(k)?' data-fix="1"':""} style="--hc:${HCOL[k]||HCOL.c}" onclick="${click}">${ic}<div class="hn"><b>${esc(nm)}</b><small>${info}</small></div>${n?'<span class="ht">À traiter</span><svg class="hv" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>':""}</div>`};
 const tile=(k,nm,info,click)=>par(k)===null?htile(k,nm,info,click):ftile(esc(nm),info,click,` data-key="${esc(k)}"`);
 function buildFD(base,want){const FD=[],nc=new Set(base.map(clientOf).filter(Boolean).map(norm).concat(phKeys())).size,sub=k=>Object.keys(S.listes.parent||{}).filter(x=>par(x)===k).length;
   const cnt=(n,k)=>plural(n+sub(k),"élément");
