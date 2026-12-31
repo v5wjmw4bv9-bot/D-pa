@@ -21,6 +21,8 @@ button.p{background:var(--acc);color:var(--accink);border-color:var(--acc)}
 button.d{color:var(--bad)}
 .acts{display:flex;gap:8px;margin-top:12px}
 .acts button{flex:1}
+/* groupes déjà enregistrés chez le client (proposer.js) */
+.gpl{margin:6px 0 12px}.gpl button{display:block;width:100%;text-align:left;margin-top:8px;border-color:var(--acc);overflow-wrap:anywhere}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;padding:15px 22px;border-radius:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 .ov{display:none;position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
 .ov.on{display:block}
