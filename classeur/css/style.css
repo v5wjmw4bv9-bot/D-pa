@@ -250,6 +250,12 @@ body.acc{padding-bottom:96px}.acc #toast{bottom:calc(76px + env(safe-area-inset-
 .acc .fab{position:static;display:block;width:100%;max-width:592px;margin:auto;border-radius:28px;padding:13px;box-shadow:none}
 /* même bouton sur toutes les pages (Gio 28/12), bleu vers violet comme sur son image (31/12) */
 button.fab{background:linear-gradient(90deg,#3346a8,#4437a0);border-color:#5563c4}
+/* Mesures et Calculs : pas de bouton, donc pas de place gardée en bas (Gio 31/12) */
+body.sansfab{padding-bottom:12px}.sansfab .cci{margin-bottom:0}
+/* Zoom bloqué (zoom.js met et enlève « fixe ») : accueil, dossiers, Mesures et Calculs, fond vide et boutons compris. Une rangée qui défile de gauche à droite doit être ajoutée à la 2e ligne */
+html.fixe,.fixe *,.fixe #svb{touch-action:pan-y}
+.fixe .eqb,.fixe .eqb *,.fixe .mqs,.fixe .mqs *{touch-action:pan-x pan-y}
+.fixe body{min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 
 /* ---------- Procédures / Dépannage / Expérience : équipements sur une rangée, une ligne par fiche (choix de Gio 28/12) ---------- */
 #flds.fgrid:empty{display:none}

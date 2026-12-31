@@ -20,6 +20,7 @@
    scan.js      « Scan » : photos de feuilles → PDF pleine page, léger
    orthographe.js bouton « Corriger l’orthographe » (LanguageTool)
    code.js      bouton « Code » : copie du site dans un ZIP
+   zoom.js      zoom bloqué sur l'accueil et les dossiers, gardé dans les fiches, photos et PDF
    demarrage.js lancement du classeur (toujours en dernier)
    Tous les fichiers partagent les mêmes variables : un nom ne doit être déclaré qu'une fois.
    Modèle de données (schema 6) :
