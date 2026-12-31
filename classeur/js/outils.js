@@ -14,6 +14,7 @@
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
    experience.js retours d'expérience (« Expérience », « Déjà vécu »)
    editeur.js   modifier une fiche, rubriques, photos annotées
+   proposer.js  groupes déjà enregistrés chez le client, proposés dans une nouvelle fiche
    pdf.js       fabrication et aperçu des PDF, signature du client
    photos.js    dossiers photos du client (photos allégées)
    scan.js      « Scan » : photos de feuilles → PDF pleine page, léger
