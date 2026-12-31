@@ -319,7 +319,7 @@ const PTW=178,PRG=4,PRW=(PTW-2*PRG)/3;/* largeur du texte (page en portrait) ; p
 const PCW=80;/* largeur max. des photos à droite du texte (fiches simples) */
 const BLEU=[30,58,138],ROUGE=[185,28,28],SIRED=/d[ée]faut|d[ée]fectu|coup[ée]|\bhs\b|d[ée]clench|infini|\bnul|absent|\bpas\b|\b0\s?v\b|ouvert|grill[ée]|court-circuit/i;
 async function toPdf(){
-  const f=cur();if(!f)return;PLNK=[];const VIEW=PDFV;let toAnx=false;if(VIEW)pvSend(true);
+  const f=cur();if(!f)return;PLNK=[];const VIEW=PDFV;let toAnx=false;PANX=false;
   if(!window.jspdf){toast("Module PDF non chargé : vérifie ta connexion.");return}
   if(f.pv)return pvPdf(f);
   if(f.pres===2)return pres2Pdf(f);
@@ -347,9 +347,9 @@ async function toPdf(){
     const im=await new Promise(ok=>{const i=new Image(),u=URL.createObjectURL(r.blob);i.onload=()=>{URL.revokeObjectURL(u);ok(i)};i.onerror=()=>{URL.revokeObjectURL(u);ok(null)};i.src=u});if(!im)return null;
     const W0=im.width,H0=im.height,sc=Math.min(1,(x.q?3000:2000)/Math.max(W0,H0)),c=document.createElement("canvas");c.width=Math.round(W0*sc);c.height=Math.round(H0*sc);
     const ctx=c.getContext("2d");ctx.scale(sc,sc);ctx.drawImage(im,0,0);return {c,ctx,W0,H0}};
-  /* pendant un export : une photo déjà préparée est réutilisée (la même procédure peut être en annexe de beaucoup de fiches) ; 60 Mo au plus, les plus anciennes sont oubliées */
-  const prep=async(x,fit=null)=>{if(!PCA)return prep0(x,fit);const k=JSON.stringify([x,fit]);let P=PCA.get(k);PCA.delete(k);if(!P){P=await prep0(x,fit);if(!P)return P}
-    PCA.set(k,P);let n=0;for(const v of PCA.values())n+=v.d.length;for(const [q,v] of PCA){if(n<=6e7)break;n-=v.d.length;PCA.delete(q)}
+  /* une photo déjà préparée est réutilisée : pendant un export (la même procédure peut être en annexe de beaucoup de fiches), 60 Mo au plus ; à l'écran (fiche rouverte ou juste modifiée), 25 Mo. Les plus anciennes sont oubliées */
+  const prep=async(x,fit=null)=>{if(PSTOP&&PSTOP())throw new Error("arrêt");const C=PCA||PCV,k=JSON.stringify([x,fit]);let P=C.get(k);C.delete(k);if(!P){P=await prep0(x,fit);if(!P)return P}
+    C.set(k,P);let n=0;for(const v of C.values())n+=v.d.length;for(const [q,v] of C){if(n<=(PCA?6e7:2.5e7))break;n-=v.d.length;C.delete(q)}
     return {...P,labs:P.labs.map(l=>({...l})),nums:P.nums.map(p=>({...p}))}};
   const prep0=async(x,fit)=>{
     /* « Numéros + légende » (et les anciennes photos « Numéros seuls ») : chaque zone entourée et chaque flèche reçoit un numéro, même sans nom ; légende seulement pour celles qui ont un nom (Gio 22/12) */
@@ -553,18 +553,19 @@ async function toPdf(){
   const NP=doc.internal.getNumberOfPages(),PH=land?210:297,PW=land?297:210;
   for(let n=1;n<=NP;n++){doc.setPage(n);doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(120,120,120);doc.text("Page "+n+" / "+NP,PW/2,PH-6,{align:"center"})}
   doc.setTextColor(0,0,0);
-  if(toAnx)pvSend(false);
+  PANX=toAnx;
   await dl(pdfName(f),doc.output("blob"));
-  if(toAnx&&PV)pvFull(f,PV);
+  if(toAnx&&PV&&PVP)pvFull(f,PV);
 }
 /* Bouton « Envoyer » de l'aperçu. Quand la fiche a des procédures liées, le PDF avec annexes est préparé juste après l'aperçu :
    Safari n'autorise le partage que juste après un toucher, il doit donc être prêt avant. */
 const pvSend=ok=>{const b=$("#pvSend");b.disabled=!ok;b.textContent=ok?"Envoyer":"Préparation…"};
-async function pvFull(f,me){const b=await pdfBlob(f,()=>PV!==me);if(PV!==me)return;/* aperçu refermé entre-temps */
+async function pvFull(f,me){await PVP.catch(()=>{});await new Promise(r=>setTimeout(r));/* les pages à l'écran d'abord */const b=await pdfBlob(f,()=>PV!==me);if(PV!==me)return;/* aperçu refermé entre-temps */
   if(b)me.full=b;else toast("Annexes impossibles à préparer : le PDF sera envoyé sans elles.");pvSend(true)}
 /* Aperçu PDF : affiché dans la page, sans rien enregistrer dans Fichiers */
 let PDFV=false,PV=null;
-let PCA=null;/* photos déjà préparées pendant un export (voir prep) */
+let PCA=null;const PCV=new Map();/* photos déjà préparées pendant un export, et pour l'écran (voir prep) */
+let PVP=null,PANX=false;/* affichage en cours de l'aperçu ; PDF avec annexes encore à préparer */
 let PSTOP=null;/* renvoie true quand le PDF en cours de fabrication ne sert plus (aperçu refermé) : on arrête, le suivant n'attend pas */
 /* taille d'une image enregistrée, lue une seule fois (un fichier enregistré ne change jamais) ; d : image déjà chargée */
 const FSZ=new Map();
@@ -575,7 +576,8 @@ const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
 /* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
 const pdfBlob=(f,stop)=>pdfRun(async()=>{if(stop&&stop())return null;const enc=PDFV,pref=PREF;PSTOP=stop||null;PDFV=false;CAP=[];PREF=f;
   try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PSTOP=null;PREF=pref;PDFV=enc}});
-const viewPdf=()=>pdfRun(async()=>{PDFV=true;SBOX=null;try{await toPdf()}finally{PDFV=false}});
+/* stop : voir PSTOP. L'affichage des pages n'occupe pas la file : s'il se bloque, les autres fiches s'ouvrent quand même */
+const viewPdf=stop=>pdfRun(async()=>{if(stop&&stop())return [];PDFV=true;PSTOP=stop||null;SBOX=null;PVP=null;try{await toPdf()}finally{PDFV=false;PSTOP=null}return [PVP]}).then(r=>r[0]);
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="js/pdfjs/";
@@ -585,7 +587,10 @@ const pjLoad=()=>PJP||(PJP=(async()=>{
   if(!window.pdfjsLib)await loadJs(PJ+"pdf.min.js");
   const L=window.pdfjsLib;L.GlobalWorkerOptions.workerSrc=PJ+"pdf.worker.min.js";
   const w=new L.PDFWorker();await w.promise;return w})().catch(e=>{PJP=null;throw e}));
-const pjOpen=async b=>{const worker=await pjLoad();return window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer()),worker}).promise};
+/* sans réponse après 15 s (l'iPhone peut couper l'outil quand le classeur est resté en arrière-plan) : l'outil est relancé, une fois */
+const pjOpen=async(b,re=true)=>{let t,tard=false;const go=async()=>{const worker=await pjLoad();return window.pdfjsLib.getDocument({data:new Uint8Array(await b.arrayBuffer()),worker}).promise};
+  try{return await Promise.race([go(),new Promise((ok,ko)=>{t=setTimeout(()=>{tard=true;ko(new Error("sans réponse"))},15000)})])}
+  catch(e){if(!tard)throw e;PJP=null;if(!re)throw e;return pjOpen(b,false)}finally{clearTimeout(t)}};
 /* pages de l'aperçu effacées, leur mémoire rendue tout de suite */
 function pvClear(){const b=$("#pvpages");b.querySelectorAll("canvas").forEach(cvFree);b.innerHTML=""}
 /* Netteté sur ordinateur (Gio 30/12) : une page dessinée plus grande que l'écran puis rétrécie par le navigateur devient floue.
@@ -609,14 +614,15 @@ async function pvRedraw(){
 const pvLater=()=>{if(!PV||!PVPC.matches)return;clearTimeout(PVT);PVT=setTimeout(()=>{if(PV&&!PV.ok)pvLater();else pvRedraw()},250)};
 window.addEventListener("resize",pvLater);if(window.visualViewport)window.visualViewport.addEventListener("resize",pvLater);
 async function showPdf(blob,name){
-  const me=PV={blob,name};const box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");let pdf=null;
+  /* notés tout de suite : un autre PDF peut se préparer pendant que les pages s'affichent */
+  const LKS=QUICK?PLNK:[],SB=QUICK&&SBOX&&sigAtt(cur())>=0?SBOX:null,me=PV={blob,name},box=$("#pvpages");pvClear();box.innerHTML='<p class="mut">Préparation de l’aperçu…</p>';openOv("pv");let pdf=null;
   try{
     pdf=await pjOpen(blob);
     if(PV!==me)return;pvClear();
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),cv=document.createElement("canvas"),v1=p.getViewport({scale:1});
       cv.width=v1.width;cv.height=v1.height;if(PV!==me)return;/* la bonne forme tout de suite ; la vraie taille est connue une fois la page posée */
-      const LK=QUICK?PLNK.filter(l=>l.p===n):[],B=QUICK&&SBOX&&SBOX.p===n&&sigAtt(cur())>=0?SBOX:null;
+      const LK=LKS.filter(l=>l.p===n),B=SB&&SB.p===n?SB:null;
       if(LK.length||B){const w=document.createElement("div"),pose=(l,c,t,go)=>{const z=document.createElement("button");z.className=c;if(t)z.textContent=t;else z.setAttribute("aria-label","Ouvrir la procédure");
           z.style.cssText=`left:${l.x/l.W*100}%;top:${l.y/l.H*100}%;width:${l.w/l.W*100}%;height:${l.h/l.H*100}%`;z.onclick=go;w.appendChild(z)};w.className="pvw";w.appendChild(cv);
         LK.forEach(l=>pose(l,"plk","",()=>goProc(String(l.id))));if(B)pose(B,"sgz","Signer ici",sigPvGo);box.appendChild(w)}else box.appendChild(cv);
@@ -636,9 +642,9 @@ function sbox(doc,x,y,w,h){SBOX={p:doc.internal.getCurrentPageInfo().pageNumber,
 /* rubrique où le client doit encore signer, -1 si aucune */
 const sigAtt=f=>f?f.sections.findIndex(s=>s.form==="sign"&&!(s.data&&s.data.sigC)&&cliSig(f,s.data||{})):-1;
 /* cadre du PDF touché : fenêtre de signature, avec nom et prénom, par-dessus le PDF */
-function sigPvGo(){const i=sigAtt(cur());if(i<0||edOn)return;E=JSON.parse(JSON.stringify(cur()));ISOP=null;$("#edbody").innerHTML="";/* rien de l'écran de saisie ne doit être repris */
+function sigPvGo(){const i=sigAtt(curS());if(i<0||edOn)return;E=JSON.parse(JSON.stringify(curS()));ISOP=null;$("#edbody").innerHTML="";/* rien de l'écran de saisie ne doit être repris */
   const D=E.sections[i].data||(E.sections[i].data={});sigOpen(i,"sigC");SG.pv=true;$("#sgnom").value=D.cnom||"";$("#sgpre").value=D.cpre||"";$("#sgn").style.display=""}
 function pdfClose(){const q=QUICK;if(q)quickEnd();closeOv("pv");
   if(q){let back=null;while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){back=b;break}}
     if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear();if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear()}
-async function pdfSave(){if(PV)await dl(PV.name,PV.full||PV.blob)}
+async function pdfSave(){if(PV&&PV.blob)await dl(PV.name,PV.full||PV.blob)}

@@ -76,7 +76,7 @@ async function addList(k){
   }
   adding=null;edHtml();toast("Ajouté à la liste.");
 }
-function editSheet(){if(!cur())return;E=JSON.parse(JSON.stringify(cur()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
+function editSheet(){if(!curS())return;E=JSON.parse(JSON.stringify(curS()));if(toSimpleOk(E))toSimple();edOpen()}/* ancienne procédure : « Modifier » ouvre directement le nouvel écran en étapes */
 const fld=(i,k)=>`data-s="${i}" data-k="${k}" oninput="ein(this)"`;
 const inpH=(a,kd,v)=>kd==="cb"?`<input type="checkbox" ${a} ${v?"checked":""} onchange="cbIn(this)" style="width:26px;height:26px">`:kd==="rc"?`<select ${a} onchange="ein(this)">${[["","—"]].concat(PVR).map(([o,l])=>`<option value="${o}"${o===(v||"")?" selected":""}>${l}</option>`).join("")}</select>`:kd==="ok"?`<select ${a} onchange="ein(this)">${["","Conforme","À surveiller","Non conforme"].map(o=>`<option value="${o}"${o===(v||"")?" selected":""}>${o||"—"}</option>`).join("")}</select>`:kd==="t"?`<textarea ${a} oninput="ein(this)" spellcheck="true" lang="fr">${esc(v||"")}</textarea>`:kd==="nk"?`<input inputmode="decimal" ${a} value="${esc(v||"")}" oninput="ein(this)">`:`<input ${kd==="d"?'type="date"':kd==="n"?'inputmode="decimal"':'spellcheck="true" lang="fr"'} ${a} value="${esc(v||"")}" oninput="${kd==="n"?"numIn(this)":"ein(this)"}">`;
 /* Fonction du stagiaire : menu déroulant + « Autre » en texte libre */
@@ -410,7 +410,7 @@ async function edSave(){
     if(old&&fixFiche(old)){const ids=f=>resIds(f).concat(srcIds(f)),keep=usedIds(S.fiches);for(const id of ids(old))if(!keep.has(id))await DB.del("fichiers",id).catch(()=>{})}
     S.cur=E.id;toast(two?"Fiche enregistrée. Elle avait aussi été modifiée dans un autre onglet : cette version est gardée sous « (autre version) ».":E.afauto?"Fiche enregistrée dans « À finir » : il manque "+afManque(E).join(" et ")+".":auto0&&!E.afinir?"Fiche enregistrée et rangée. Elle n’est plus dans « À finir ».":"Fiche enregistrée.");
     /* Fiche terminée : on montre directement le PDF (boutons « Voir la fiche » et « Modifier » en haut) */
-    await openFiche(E.id)}
+    await openFiche(E.id,$("#pv").classList.contains("on"))}
   catch(err){toast("Échec de l’enregistrement : "+((err&&err.name)||"erreur"))}
 }
 

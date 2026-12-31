@@ -1064,6 +1064,21 @@ ok(await pg3.evaluate(async () => { const d = pdfNew(); d.text("essai", 20, 20);
   const px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < px.length; i += 4) if (px[i] < 100 && px[i + 3] > 200) return true; return false }).catch(e => { console.log("     " + e); return false }), "le vrai aperçu PDF s'affiche sans internet");
 ok(await pg3.evaluate(async () => { const w = await pjLoad(), d = pdfNew(); d.text("deux", 20, 20); await showPdf(d.output("blob"), "deux"); return !!document.querySelector("#pvpages canvas") && (await pjLoad()) === w && !w.destroyed }).catch(() => false), "l'outil d'aperçu est préparé une fois et resservi");
 
+// site figé (Gio 31/12) : une fiche s'ouvre dès le toucher, seule la dernière touchée est préparée, une fiche refermée ne revient pas ; petites images dans Modifier
+const fg = await pg3.evaluate(async () => { const r = {}, q = s => document.querySelector(s), on = i => q("#" + i).classList.contains("on");
+  const cv = document.createElement("canvas"); cv.width = 1600; cv.height = 1200; cv.getContext("2d").fillRect(0, 0, 900, 900); const blob = await new Promise(k => cv.toBlob(k, "image/jpeg", .8)), id = uid(); await DB.put("fichiers", { id, name: "p.jpg", type: "image/jpeg", blob });
+  const L = ["Fige A", "Fige B"].map(t => { const f = modelOf("procedure"); f.titre = t; f.sections[0].items = [1, 2, 3].map(n => ({ t: "Étape " + n, files: [{ fid: id, rid: id, shapes: [{ t: "r", x: 300, y: 300, rx: 80, ry: 60, c: "N" + n }] }] })); return f });
+  for (const f of L) await DB.put("fiches", f); await load(); porte(""); const [a, b] = L.map(f => f.id), s0 = showPdf, vus = []; window.showPdf = (x, n) => { vus.push(n); return s0(x, n) };
+  const P = [openFiche(a)]; r.ouvre = on("pv") && /Ouverture/.test(q("#pvpages").textContent) && q("#pvSend").disabled; P.push(openFiche(a), openFiche(b)); await Promise.all(P); r.derniere = vus.join() === "fige b.pdf" && !!q("#pvpages canvas") && !q("#pvSend").disabled;
+  pdfClose(); vus.length = 0; const p = openFiche(a); pdfClose(); await p; r.fermee = !on("pv") && !vus.length && S.cur === null && q("#home").style.display !== "none";
+  const t0 = toPdf; window.toPdf = async () => { throw new Error("panne") }; await openFiche(a); window.toPdf = t0; r.sansPdf = !on("pv") && q("#sheet").style.display === "block";
+  PREF = L[1]; editSheet(); PREF = null; r.bonneFiche = E.id === a; for (let k = 0; k < 40 && !q("#edbody .thumbs img").naturalWidth; k++) await new Promise(z => setTimeout(z, 50)); r.miniature = q("#edbody .thumbs img").naturalWidth === 400;
+  await dropDraft(); closeOv("ed"); E = null; closeSheet(); window.showPdf = s0;
+  /* outil d'aperçu coupé par l'iPhone : relancé, la fiche s'ouvre quand même */
+  const st = setTimeout; window.setTimeout = (f, t, ...x) => st(f, t === 15000 ? 500 : t, ...x); PJP = Promise.resolve(new pdfjsLib.PDFWorker({ port: { addEventListener() {}, removeEventListener() {}, postMessage() {} } })); await openFiche(b); window.setTimeout = st; r.relance = !!q("#pvpages canvas"); pdfClose();
+  for (const f of L) await DB.del("fiches", f.id); await load(); renderHome(); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
+ok(Object.values(fg).every(v => v === true), "fiche ouverte dès le toucher, jamais bloquée par une autre, petites images dans Modifier (" + JSON.stringify(fg) + ")");
+
 // aperçu net sur ordinateur : un point dessiné = un point de l'écran, aussi après un changement de fenêtre ; au doigt (iPhone), toujours dessiné en grand
 for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 }, deviceScaleFactor: 1.25 }], ["iPhone", { viewport: { width: 393, height: 760 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]]) {
   const cx = await browser.newContext(o), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.goto("file://" + page); await p.waitForTimeout(500);

@@ -4,7 +4,9 @@ function openFromList(id){S.back=[];openFiche(id)}
 let QUICK=false;
 /* Une fiche s'ouvre directement en PDF : en haut Modifier · Envoyer · Fermer,
    en dessous les procédures liées et les documents joints. Sans module PDF (hors connexion), affichage simple de la fiche. */
-async function openFiche(id){S.cur=id;const f=cur();if(!f)return;recAdd(f.id);
+/* La page du PDF s'ouvre dès le toucher (« Ouverture… ») : avant, rien ne bougeait pendant la préparation et le site semblait figé (Gio 31/12).
+   Fiche refermée, ou autre fiche touchée : la préparation en cours s'arrête (PV n'est plus « me »). reste = PDF déjà affiché, gardé à l'écran en attendant le nouveau (signature) */
+async function openFiche(id,reste){S.cur=id;const f=curS();if(!f)return;recAdd(f.id);
   if(!window.jspdf){openSheet(id);toast("PDF indisponible hors connexion : affichage simple.");return}
   QUICK=true;$("#pvEd").style.display="";
   const L=[],seen=new Set(),addP=pid=>{const p=pid&&S.fiches.find(g=>same(g.id,pid));if(p&&!seen.has(p.id)){seen.add(p.id);L.push(`<button onclick="goProc('${esc(p.id)}')">📘 ${esc(p.titre)}</button>`)}};
@@ -12,7 +14,10 @@ async function openFiche(id){S.cur=id;const f=cur();if(!f)return;recAdd(f.id);
   L.unshift(...ccBtns(f));const c2=isoC2Btn(f);if(c2)L.unshift(c2);
   addP(f.proc);/* retour d'expérience : fiche liée */const dv=dvBtn(f);if(dv)L.unshift(dv);$("#pvx").innerHTML=dvHtml(f);
   $("#pvq").innerHTML=L.join("");$("#pvq").style.display=L.length?"flex":"none";
-  try{await viewPdf()}catch(e){}if(!same(S.cur,id))return;/* fiche déjà refermée entre-temps */if(!$("#pv").classList.contains("on")){quickEnd();openSheet(id)}}
+  if(PV&&PV.url)URL.revokeObjectURL(PV.url);const me=PV={};pvSend(false);
+  if(!reste){pvClear();$("#pvpages").innerHTML='<p class="mut">Ouverture…</p>';$("#pv").scrollTop=0;openOv("pv")}
+  try{await viewPdf(()=>PV!==me)}catch(e){}
+  if(PV===me){/* PDF impossible : affichage simple */PV=null;closeOv("pv");pvClear();quickEnd();openSheet(id)}}
 function quickEnd(){QUICK=false;$("#pvx").innerHTML="";$("#pvq").style.display="none";$("#pvEd").style.display="none"}
 function pvEdit(){const id=S.cur;quickEnd();pdfClose();S.cur=id;editSheet()}
 /* Procédure liée à une étape : bouton « Voir la procédure », retour à la fiche d'origine */
@@ -372,7 +377,8 @@ function renderList(){
 
 /* ---------- 5. FICHE : la « feuille technique » ---------- */
 let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
-const cur=()=>PREF||S.fiches.find(x=>same(x.id,S.cur));
+const curS=()=>S.fiches.find(x=>same(x.id,S.cur));/* fiche ouverte à l'écran */
+const cur=()=>PREF||curS();/* fiche dont on fabrique le PDF : pendant une sauvegarde, ce n'est pas celle de l'écran. Pour un bouton : toujours curS */
 function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc","sansfab");svtShow();window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";renderHome()}
 function secView(s){
@@ -393,7 +399,7 @@ function secView(s){
   return h+"</div>";
 }
 function renderSheet(){
-  const f=cur();if(!f){closeSheet();return}
+  const f=curS();if(!f){closeSheet();return}
   $("#sheet").innerHTML=`<div class="fh"><button class="hback" aria-label="${S.back.length?"Retour à la fiche":"Retour"}" onclick="closeSheet()">${BACKSVG}</button><h2></h2></div>
   <div class="sheet"><h1>${esc(f.titre)}</h1>${okBadge(f)}${f.categorie?`<span class="tag">${esc(f.categorie)}</span> `:""}${tagsHtml(f)}${expSecs(f).map(secView).join("")}${procBtn(f)}</div>${dvHtml(f)}
   <div class="acts"><button onclick="editSheet()">Modifier</button><button onclick="dupSheet()">Dupliquer</button></div>${isoC2Btn(f)?`<div class="acts">${isoC2Btn(f)}</div>`:""}
@@ -405,8 +411,8 @@ function zoom(s){$("#bigimg").src=s;$("#big").style.display="flex"}
 async function docDl(fid){const r=await DB.get("fichiers",fid);if(r)await dl(r.name||"document",r.blob)}
 let armed=null;
 async function delSheet(btn){
-  const id=S.cur;if(armed!==id){armed=id;btn.textContent=isoSort(cur())||"Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
-  armed=null;const f=cur();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
+  const id=S.cur;if(armed!==id){armed=id;btn.textContent=isoSort(curS())||"Confirmer ?";setTimeout(()=>{if(armed===id){armed=null;btn.textContent="Supprimer"}},3000);return}
+  armed=null;const f=curS();if(f)await DB.del("fiches",f.id);await load();await cleanup();await setDirty(true);S.back=[];closeSheet();toast("Fiche supprimée.");return true;
 }
 /* la copie utilise les mêmes photos que la fiche d'origine, sans les enregistrer une 2e fois ; une photo n'est effacée que quand plus aucune fiche ne s'en sert (usedIds) */
 let DUP=false;/* touché deux fois de suite : une seule copie */
