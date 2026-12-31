@@ -290,13 +290,6 @@ html.fixe,.fixe *,.fixe #svb{touch-action:pan-y}
 /* ordinateur : page du PDF affichée à sa vraie taille (A4), sinon l'écriture est trop petite pour être nette */
 @media (hover:hover) and (pointer:fine) and (min-width:700px){#pv .box{max-width:796px}}
 #pv #pvpages canvas{border:0;border-radius:0}#pvq,#pvx,#pvpages>p{padding:0 12px}#pvq{padding-top:4px}
-/* Signature du client : barre de lecture en bas de l'aperçu, puis fenêtre pour signer (Gio 31/12, « moderne ») */
-#pv.lire{padding-bottom:calc(130px + env(safe-area-inset-bottom,0px))}
-#pvs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:3;max-width:560px;margin:auto;overflow:hidden;border-radius:22px;border:1px solid rgba(120,190,210,.25);background:rgba(9,37,47,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
-.pvsl{height:4px;background:rgba(255,255,255,.1)}.pvsl i{display:block;height:100%;width:0;background:#4bb3cc;transition:width .15s}
-.pvsr{display:flex;align-items:center;gap:12px;padding:14px}.pvsk{flex:1;min-width:0;margin:0;justify-content:flex-start;gap:12px;font-size:1rem}#pvsc{display:block;width:28px;height:28px;margin:0;padding:0;accent-color:#22a35a}#pvsc:disabled{opacity:.4}.pvsr b,.pvsr small{display:block}.pvsr small{font-weight:400;color:var(--mut);font-size:.9rem;line-height:1.3;margin-top:2px}
-#pvsb{flex:none;border-radius:999px;padding:13px 22px}#pvsb:disabled{background:rgba(255,255,255,.1);border-color:transparent;color:var(--mut);opacity:1}
-#pvs.lu .pvsl i{background:var(--ok)}
-body:has(#pv.lire.on) #toast{bottom:calc(120px + env(safe-area-inset-bottom,0px))}
-.sgz{white-space:nowrap;overflow:hidden}.sgz.att{border-color:#94a3b8;background:rgba(148,163,184,.14);color:#475569}
+/* Signature du client : cadre à toucher dans le PDF, puis fenêtre pour signer (Gio 31/12, « moderne ») */
+#pvpages .sgz{display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;border:2px solid #007aff;border-radius:8px;background:rgba(0,122,255,.12);color:#0062cc;white-space:nowrap;overflow:hidden}
 #sig .box{background:var(--glow),linear-gradient(#0b1a22,#0b1a22);border:1px solid rgba(120,190,210,.25);border-radius:22px;padding:20px}#sig #sc{border-radius:14px}#sig .acts button{border-radius:999px;padding:13px 14px}

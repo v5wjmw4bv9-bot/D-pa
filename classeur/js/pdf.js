@@ -575,7 +575,7 @@ const pdfRun=fn=>{const p=PDFQ.then(fn);PDFQ=p.catch(()=>{});return p};
 /* PDF d'une fiche, gardé en mémoire sans l'afficher (export, partage, miniatures) ; null si impossible */
 const pdfBlob=(f,stop)=>pdfRun(async()=>{if(stop&&stop())return null;const enc=PDFV,pref=PREF;PSTOP=stop||null;PDFV=false;CAP=[];PREF=f;
   try{await toPdf();return CAP[0]||null}catch(e){return null}finally{CAP=null;PSTOP=null;PREF=pref;PDFV=enc}});
-const viewPdf=()=>pdfRun(async()=>{PDFV=true;try{await toPdf()}finally{PDFV=false}});
+const viewPdf=()=>pdfRun(async()=>{PDFV=true;SBOX=null;try{await toPdf()}finally{PDFV=false}});
 const savePdf=()=>pdfRun(toPdf);
 const loadJs=u=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
 const PJ="js/pdfjs/";
@@ -616,50 +616,29 @@ async function showPdf(blob,name){
     for(let n=1;n<=pdf.numPages;n++){
       const p=await pdf.getPage(n),cv=document.createElement("canvas"),v1=p.getViewport({scale:1});
       cv.width=v1.width;cv.height=v1.height;if(PV!==me)return;/* la bonne forme tout de suite ; la vraie taille est connue une fois la page posée */
-      const LK=QUICK?PLNK.filter(l=>l.p===n):[];
-      if(LK.length&&!(SIGPV!=null&&SBOX&&SBOX.p===n)){const w=document.createElement("div");w.className="pvw";w.appendChild(cv);
-        LK.forEach(l=>{const z=document.createElement("button");z.className="plk";z.setAttribute("aria-label","Ouvrir la procédure");z.style.cssText=`left:${l.x/l.W*100}%;top:${l.y/l.H*100}%;width:${l.w/l.W*100}%;height:${l.h/l.H*100}%`;z.onclick=()=>goProc(String(l.id));w.appendChild(z)});box.appendChild(w)}
-      else if(SIGPV!=null&&SBOX&&SBOX.p===n){const w=document.createElement("div"),z=document.createElement("button"),B=SBOX;w.className="pvw";w.appendChild(cv);
-        z.className="sgz";z.style.cssText=`left:${B.x/B.W*100}%;top:${B.y/B.H*100}%;width:${B.w/B.W*100}%;height:${B.h/B.H*100}%`;z.onclick=sigPvGo;w.appendChild(z);box.appendChild(w);sigLu()}else box.appendChild(cv);
+      const LK=QUICK?PLNK.filter(l=>l.p===n):[],B=QUICK&&SBOX&&SBOX.p===n&&sigAtt(cur())>=0?SBOX:null;
+      if(LK.length||B){const w=document.createElement("div"),pose=(l,c,t,go)=>{const z=document.createElement("button");z.className=c;if(t)z.textContent=t;else z.setAttribute("aria-label","Ouvrir la procédure");
+          z.style.cssText=`left:${l.x/l.W*100}%;top:${l.y/l.H*100}%;width:${l.w/l.W*100}%;height:${l.h/l.H*100}%`;z.onclick=go;w.appendChild(z)};w.className="pvw";w.appendChild(cv);
+        LK.forEach(l=>pose(l,"plk","",()=>goProc(String(l.id))));if(B)pose(B,"sgz","Signer ici",sigPvGo);box.appendChild(w)}else box.appendChild(cv);
       await pvPage(p,cv,pvScale(p,cv,pdf.numPages));
     }
-    me.ok=true;sigLu();
+    me.ok=true;
   }catch(e){
     if(PV!==me)return;me.url=URL.createObjectURL(blob);
-    box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;if(SIGPV!=null){SIGLU=true;sigLu()}/* secours : le défilement n’est pas connu, on ne bloque pas la signature */
+    box.innerHTML=`<iframe src="${me.url}" title="Aperçu PDF" style="width:100%;height:75vh;border:0;background:#fff;border-radius:4px"></iframe>`;
   }finally{if(pdf)pdf.destroy()}/* les pages sont dessinées : on rend la mémoire du document */
 }
-/* Signature du client : il lit d'abord le document (aperçu PDF de la fiche en cours) jusqu'à la fin, coche « J’ai lu le document », puis il signe (Gio 31/12).
-   SIGLU : fin du document atteinte, la case peut être cochée (une feuille d'une page tient à l'écran : c'est la case qui compte).
-   Tant que la case n'est pas cochée, ni le bouton ni le cadre du PDF n'ouvrent la signature. SIGOK : il vient de signer */
-let SIGPV=null,SIGLU=false,SIGOK=false;
-const sigPvShow=v=>{$("#pvs").style.display=v?"":"none";$("#pv").classList.toggle("lire",v)};
-/* avancée de la lecture : barre, texte, bouton et cadre du PDF */
-function sigLu(){if(SIGPV==null)return;
-  const L=document.querySelectorAll("#pvpages canvas"),pret=!!(PV&&PV.ok&&L.length);let v=0;
-  if(pret){const a=L[0].getBoundingClientRect().top,b=L[L.length-1].getBoundingClientRect().bottom,h=$("#pvs").getBoundingClientRect().top;
-    if(b<=h+40)SIGLU=true;v=Math.max(0,Math.min(1,(h+40-a)/(b-a)))}
-  const C=$("#pvsc"),lu=SIGOK||SIGLU&&C.checked,z=document.querySelector("#pvpages .sgz"),B=$("#pvsb");
-  $("#pvs").classList.toggle("lu",lu);C.disabled=!SIGLU;$("#pvsl").style.display=SIGOK?"none":"";$("#pvs i").style.width=(SIGLU?100:Math.round(v*100))+"%";
-  $("#pvst").textContent=SIGOK?"✓ Document signé":"J’ai lu le document";
-  $("#pvsn").textContent=SIGOK?"Touchez votre signature pour la refaire.":lu?"Vous pouvez signer.":SIGLU?"Cochez la case pour signer.":pret?"Faites défiler jusqu’à la fin.":"Préparation du document…";
-  B.textContent=SIGOK?"Terminer":"Signer";B.disabled=!lu;B.onclick=SIGOK?pdfClose:sigPvGo;
-  if(z){z.classList.toggle("att",!lu);z.textContent=SIGOK?"":lu?"Signer ici":"À lire d’abord"}}
-$("#pv").addEventListener("scroll",sigLu,{passive:true});window.addEventListener("resize",sigLu);
+/* Signature du client (Gio 31/12) : « Terminer » enregistre la fiche et ouvre son PDF en grand ; le client le lit, puis touche son cadre dans le PDF pour signer.
+   Jamais depuis l'écran de saisie. Une fois signé, le cadre n'est plus touchable : pour refaire, « Modifier » puis « Effacer » */
 let SBOX=null;
-/* position du cadre « Signature du client » dans le PDF (en mm), pour le rendre touchable dans l'aperçu */
-function sbox(doc,x,y,w,h){if(SIGPV!=null)SBOX={p:doc.internal.getCurrentPageInfo().pageNumber,x,y,w,h,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()}}
-async function sigClient(i,done){
-  isoFlush();
-  if(!window.jspdf){toast("Document impossible à afficher : ferme et rouvre le classeur.");return}/* pas de signature sans lecture */
-  SIGPV=i;SBOX=null;SIGOK=SIGLU=!!done;$("#pvsc").checked=false;sigPvShow(true);sigLu();
-  await pdfRun(async()=>{PREF=E;PDFV=true;try{await toPdf()}catch(e){}finally{PREF=null;PDFV=false}});
-  if(SIGPV===i&&!$("#pv").classList.contains("on")){SIGPV=null;sigPvShow(false);toast("Document impossible à afficher : la signature n’est pas ouverte.")}
-}
-/* ouvre le cadre de signature du client avec ses champs Nom / Prénom */
-function sigPvOpen(i){const D=E.sections[i].data||(E.sections[i].data={});sigOpen(i,"sigC");SG.pv=true;$("#sgnom").value=D.cnom||"";$("#sgpre").value=D.cpre||"";$("#sgn").style.display=""}
-function sigPvGo(){if(!SIGOK&&!(SIGLU&&$("#pvsc").checked)){toast(SIGLU?"Cochez « J’ai lu le document » pour signer.":"Lisez d’abord le document jusqu’à la fin.");return}const i=SIGPV;SIGPV=null;sigPvShow(false);pdfClose();if(i!=null)sigPvOpen(i)}
-function pdfClose(){if(SIGPV!=null){SIGPV=null;sigPvShow(false)}const q=QUICK;if(q)quickEnd();closeOv("pv");
+/* position du cadre « Signature du client » dans le PDF affiché (en mm), pour le rendre touchable */
+function sbox(doc,x,y,w,h){SBOX={p:doc.internal.getCurrentPageInfo().pageNumber,x,y,w,h,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()}}
+/* rubrique où le client doit encore signer, -1 si aucune */
+const sigAtt=f=>f?f.sections.findIndex(s=>s.form==="sign"&&!(s.data&&s.data.sigC)&&cliSig(f,s.data||{})):-1;
+/* cadre du PDF touché : fenêtre de signature, avec nom et prénom, par-dessus le PDF */
+function sigPvGo(){const i=sigAtt(cur());if(i<0||edOn)return;E=JSON.parse(JSON.stringify(cur()));ISOP=null;$("#edbody").innerHTML="";/* rien de l'écran de saisie ne doit être repris */
+  const D=E.sections[i].data||(E.sections[i].data={});sigOpen(i,"sigC");SG.pv=true;$("#sgnom").value=D.cnom||"";$("#sgpre").value=D.cpre||"";$("#sgn").style.display=""}
+function pdfClose(){const q=QUICK;if(q)quickEnd();closeOv("pv");
   if(q){let back=null;while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){back=b;break}}
     if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear();if(back){openFiche(back);return}S.cur=null;closeSheet();return}if(PV&&PV.url)URL.revokeObjectURL(PV.url);PV=null;pvClear()}
 async function pdfSave(){if(PV)await dl(PV.name,PV.full||PV.blob)}
