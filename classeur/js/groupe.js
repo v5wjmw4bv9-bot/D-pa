@@ -58,6 +58,32 @@ const geSLmax=v=>{if(geVide(v,"U","Pn"))return [];const b=geBad(v,"U","Pn","dm",
   const I=geSI(v),iz=GSI.find(x=>x[0]===v.se)[1]*geSK(v,v.nc);if(I>iz+1e-9)return [[`Ce câblage supporte ${ccR(Math.floor(iz),0)} A, et il en faut ${geA(I)} : prends plus gros, ou plus de câbles par phase.`,"w"]];
   return [[`|${ccR(Math.floor(v.U*v.dm/100/geDu(v,v.se,v.nc)/I+1e-9),0)} m| maxi (aller)`,"g"],[`Courant : ${geA(I)} A. Ce câblage supporte ${ccR(Math.floor(iz+1e-9),0)} A.`,""],[`Au-delà, la chute de tension dépasse ${ccR(v.dm,1)} %.`,""]].concat(geSA(v))};
 const geCab=v=>({e:v.U*v.dm/100/(v.ty==="Monophasé"?2:Math.sqrt(3)),r:(v.ma==="Cuivre"?.023:.037)*v.co,x:.00008*Math.sqrt(1-v.co*v.co)});
+const geW=w=>w<1000?`${ccR(w,w<10?1:0)} W`:`${ccR(w/1000,1)} kW`;
+/* CHUTE DE TENSION, « Tension à l’arrivée » (Ua, Gio 31/12 : « je mesure chez lui 380 V ») : elle et le % se donnent l'une l'autre, puis le calcul f cherche la dernière case.
+   Volts et ampères seuls ne donnent pas à la fois la longueur et la section : on le dit. Tension mesurée : ce que veut dire un écart avec le vrai câble */
+const geArr=f=>v=>{if(v.U==null)return [];const N={I:"Courant",lg:"Longueur",se:"Section"},M=Object.keys(N).filter(k=>v[k]==null),mes=v.Ua!=null,X={};
+  if(mes){const b=geBad(v,"U","Ua");if(b)return b;if(v.Ua>=v.U)return [["À l’arrivée, la tension doit être plus basse qu’au départ : vérifie les deux.","w"]];X.dm=(1-v.Ua/v.U)*100}
+  else if(v.dm!=null){if(v.dm>=100)return [["La chute de tension doit rester sous 100 %.","w"]];X.Ua=v.U*(1-v.dm/100)}
+  const w={...v,...X,mes},fin=L=>{L.v={...X,...L.v};return L};
+  if(w.dm==null&&M.length){if(M.length===3&&!Object.keys(v["#"]).length)return [];return [[`Remplis encore ${M.length>1?M.length+" cases":"une case"} : ${M.map(k=>N[k]).join(", ")} ou Tension à l’arrivée.`,""]]}
+  if(M.length>1)return fin([[`Perdu dans le câble : ${ccR(v.U*w.dm/100,1)} V`,""],[M.length===2&&v.I!=null?"Remplis la longueur ou la section : l’autre se calcule. Avec les volts et les ampères seuls, on ne peut pas trouver les deux.":`Remplis encore ${M.length===3?"2 cases":"une case"} : ${M.map(k=>N[k]).join(M.length>2?", ":" ou ")}.`,""]]);
+  if(v.co==null)return fin([["Remplis le cos φ.","w"]]);
+  const L=f({...w,qu:M.length?{I:"Courant maxi",lg:"Longueur maxi",se:"Section"}[M[0]]:""});if(!L.v)return fin(L);
+  if(M[0]==="se"&&!mes)return fin(Object.assign(L.filter(x=>!/^Perdu/.test(x[0])),{v:L.v}));/* « Avec ça » donne déjà la perte du câble à mettre */
+  if(!M.length)X.Ua=v.U*(1-L.v.dm/100);
+  if(mes)L.push([`${{I:"Si tu mesures nettement moins d’ampères",lg:"Si le vrai câble est nettement plus court",se:"Si la vraie section est nettement plus grande"}[M[0]]}, il y a une perte en plus : mauvais serrage, connexion oxydée ou câble abîmé.`,""]);
+  return fin(L)};
+/* puissance perdue dans le câble, s = section totale par phase */
+const geWp=(v,s)=>geW((v.ty==="Monophasé"?2:3)*(v.ma==="Cuivre"?.023:.037)*v.lg/s*v.I*v.I);
+/* SECTION À METTRE (Gio 31/12 : 1000 A, 200 m, 1 % ne donnait qu'une erreur) : n câbles par phase, le moins possible, et la plus petite section du commerce qui respecte la chute de tension
+   et, pour le cuivre, le courant (tableau de « Dimensionnement du câble » ; au-delà de 6 câbles, correction de 6). Rend les deux premières possibilités [n, section] */
+const geMul=v=>{const {e,r,x}=geCab(v),L=[],cu=v.ma==="Cuivre";for(let n=1;n<=20&&L.length<2;n++){const g=GSI.find(([s,iz])=>(r/s+x)/n*v.I*v.lg<=e*(1+1e-9)&&(!cu||iz*GSN[Math.min(n,6)-1]*n>=v.I));if(g&&(!L.length||g[0]<L[0][1]))L.push([n,g[0]])}return L};
+const geMT=([n,s])=>(n>1?n+"\u00a0×\u00a0":"")+s+"\u00a0mm²";
+const geMet=(v,se)=>{const L=geMul(v);if(!L.length)return [["Trop de courant ou trop long, même avec 20 câbles par phase : accepte plus de chute de tension, ou rapproche le groupe.","w"]];
+  const [n,s]=L[0],c=geCab(v),du=(c.r/s+c.x)/n*v.I*v.lg/c.e*v.U*v.dm/100,R=[[`À mettre : ${geMT(L[0])} par phase`,"b"],[`Avec ça : ${ccR(du,1)} V et ${geWp(v,n*s)} perdus, il arrive ${ccR(v.U-du,1)} V.`,""]];if(n>1&&L[1])R.push([`Ou ${geMT(L[1])} par phase.`,""]);
+  if(n===1&&s>GSI.find(g=>g[0]>=se-1e-9)[0])R.push(["C’est le courant qui impose cette section.",""]);
+  if(n>4&&v.dm<3){const M=geMul({...v,dm:3})[0];if(M&&M[0]<n)R.push([`${ccR(v.dm,2)} %, c’est très peu : avec 3 %, ${geMT(M)} par phase suffisent.`,""])}
+  R.push([v.ma==="Cuivre"?"Courant vérifié pour du câble souple H07RN-F à l’air libre, 30 °C maximum.":"Courant non vérifié pour l’aluminium : regarde le tableau du fabricant.",""]);return R};
 const GEC=[
   /* toutes les valeurs sur une feuille (Gio 29/12), à la place de « Courant », « cos φ » et « Puissance réactive (kvar) » : cos φ « doux », donc kW + kVA, ou kW + A, donnent le cos φ */
   {k:"p",do:"Puissance",d:"kW, kVA, kvar, tension, courant et cos φ",n:"Puissance",mo:"kw kva kvar watt apparente active réactive réactif triphasé monophasé tension volt intensité ampère nominal in disjoncteur phi cosinus facteur triangle des puissances condensateur",duo:1,eq:[["vS","U","I"],...geTR],
@@ -79,17 +105,17 @@ const GEC=[
       return L.concat(geSA(v))},
     aide:"Pour du H07RN-F en cuivre, un conducteur par câble, posé au sol à l’air libre. En plein soleil, choisis une température plus haute. Plusieurs câbles par phase : même longueur et même section. Câble de terre non calculé.",
     fo:"Intensités de tableaux de fabricants (La Triveneta Cavi, Top Cable) : câble en usage mobile, 30 °C, âme à 60 °C maximum. Elles sont réduites selon la température, le nombre de câbles par phase (2 : × 0,8 ; 3 : × 0,7 ; 4 : × 0,65 ; 5 : × 0,6 ; 6 : × 0,57) et le touret (1 à 4 couches : × 0,85 à 0,35, norme BS 7671). La section doit supporter le courant et respecter la chute de tension maxi, calculée comme dans « Chute de tension dans le câble ». En A ou en kVA, le cos φ n’est pas demandé : la chute de tension est comptée dans le cas le plus défavorable. En kW, il sert à trouver le courant."},
-  {k:"cab",do:"Chute de tension",d:"Longueur, section et courant → volts perdus",n:"Chute de tension dans le câble",mo:"section longueur cuivre aluminium mm² perte",eq:[["dm","I","lg","se"]],qm:{dm:"",I:"Courant maxi",lg:"Longueur maxi",se:"Section"},f:[geTY,geU,geI,["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["se","Section par phase",{un:"mm²",ex:"70"}],["dm","Chute de tension",{un:"%",ex:"5",n:2}],["ma","Métal",{opt:["Cuivre","Aluminium"]}],geC],
-    r:geInv(v=>{if(geVide(v,"U","I","lg","se"))return [];const b=geBad(v,"U","se","co");if(b)return b;if(v.co==null)return [["Remplis le cos φ.","w"]];
+  {k:"cab",do:"Chute de tension",d:"Longueur, section et courant → volts perdus",n:"Chute de tension dans le câble",mo:"section longueur cuivre aluminium mm² perte perdue arrivée bout client",eq:[["dm","I","lg","se"],["dm","Ua"]],f:[geTY,["U","Tension au départ",geU[2]],geI,["lg","Longueur du câble (aller)",{un:"m",ex:"50"}],["se","Section par phase",{un:"mm²",ex:"70"}],["dm","Chute de tension",{un:"%",ex:"5",n:2}],["Ua","Tension à l’arrivée",{un:"V",ex:"380"}],["ma","Métal",{opt:["Cuivre","Aluminium"]}],geC],
+    r:geArr(geInv(v=>{if(geVide(v,"U","I","lg","se"))return [];const b=geBad(v,"U","se","co");if(b)return b;if(v.co==null)return [["Remplis le cos φ.","w"]];
       const z=(v.ma==="Cuivre"?.023:.037)*v.lg/v.se*v.co+.00008*v.lg*Math.sqrt(1-v.co*v.co),d=(v.ty==="Monophasé"?2:Math.sqrt(3))*z*v.I;
       if(d>=v.U)return [["Impossible avec ce câble : vérifie la section, la longueur et le courant.","w"]];
-      return [[`|${ccR(d/v.U*100,2)} %|`,"g"],[`Soit ${ccR(d,1)} V perdus : il reste ${ccR(v.U-d,1)} V au bout.`,""]]},"Chute de tension",{
+      return [[`|${ccR(d/v.U*100,2)} %|`,"g"],[`Perdu dans le câble : ${ccR(d,1)} V et ${geWp(v,v.se)}`,""]]},"Chute de tension",{
       /* e = volts qu'on accepte de perdre, ramenés à un seul fil et sans √3 */
-      "Section":v=>{if(geVide(v,"U","I","lg","co","dm"))return;const b=geBad(v,"U","I","lg","co","dm");if(b)return b;const {e,r,x}=geCab(v),d=e/v.I/v.lg-x;if(d<=0)return [["Trop de courant ou trop long pour un seul câble par phase, même très gros.","w"]];
-        const se=r/d,n=GSI.find(g=>g[0]>=se-1e-9);return {v:{se},t:`|${ccR(se,1)} mm²| au minimum`,x:[[n?`Section du commerce au-dessus : ${n[0]} mm²`:"Au-dessus de 300 mm² : mets plusieurs câbles par phase.",""]]}},
+      "Section":v=>{if(geVide(v,"U","I","lg","co","dm"))return;const b=geBad(v,"U","I","lg","co","dm");if(b)return b;const {e,r,x}=geCab(v),d=e/v.I/v.lg-x;if(d<=0)return geMet(v);
+        const se=r/d,n=GSI.find(g=>g[0]>=se-1e-9);return {v:{se},t:`|${ccR(se,1)} mm²| au minimum`,x:v.mes&&n?[[`Section du commerce au-dessus : ${n[0]} mm²`,""]]:geMet(v,se)}},
       "Longueur maxi":v=>{if(geVide(v,"U","I","se","co","dm"))return;const b=geBad(v,"U","I","se","co","dm");if(b)return b;const {e,r,x}=geCab(v),lg=e/v.I/(r/v.se+x);return {v:{lg},t:`|${ccR(lg,1)} m| maxi (aller)`}},
-      "Courant maxi":v=>{if(geVide(v,"U","lg","se","co","dm"))return;const b=geBad(v,"U","lg","se","co","dm");if(b)return b;const {e,r,x}=geCab(v),I=e/v.lg/(r/v.se+x);return {v:{I},t:`|${geA(I)} A| maxi`}}},v=>{const z=geCab({...v,dm:1});return {dm:v.I*v.lg*(z.r/v.se+z.x)/z.e}}),
-    aide:geAU+" Plusieurs câbles par phase : additionne leurs sections. Ce calcul ne dit pas si le câble supporte le courant.",fo:"Triphasé : V perdus = 1,732 × I × (ρ × longueur ÷ section × cos φ + 0,00008 × longueur × sin φ). Monophasé : 2 à la place de 1,732. ρ = 0,023 pour le cuivre, 0,037 pour l’aluminium (câble chaud)."},
+      "Courant maxi":v=>{if(geVide(v,"U","lg","se","co","dm"))return;const b=geBad(v,"U","lg","se","co","dm");if(b)return b;const {e,r,x}=geCab(v),I=e/v.lg/(r/v.se+x);return {v:{I},t:`|${geA(I)} A| maxi`}}},v=>{const z=geCab({...v,dm:1});return {dm:v.I*v.lg*(z.r/v.se+z.x)/z.e}})),
+    aide:geAU+" Chez un client : mesure les volts au départ et à l’arrivée, et les ampères, pendant que ça consomme. Plusieurs câbles par phase : additionne leurs sections. Le courant que supporte le câble est vérifié seulement quand tu cherches la section : sinon, va dans « Dimensionnement du câble ».",fo:"Triphasé : V perdus = 1,732 × I × (ρ × longueur ÷ section × cos φ + 0,00008 × longueur × sin φ). Monophasé : 2 à la place de 1,732. ρ = 0,023 pour le cuivre, 0,037 pour l’aluminium (câble chaud). Tension à l’arrivée = tension au départ − V perdus. W perdus = 3 × ρ × longueur ÷ section × I², avec 2 à la place de 3 en monophasé."},
   {k:"ch",do:"Charge du groupe",d:"U et I → % de la puissance du groupe",n:"Charge du groupe (%)",mo:"taux surcharge pourcentage kva kw",eq:[["pc","S","U","I","co"]],qm:{pc:"",S:"Groupe (kVA)",U:"Tension",I:"Courant",co:"cos φ"},f:[geTY,geS,geCP,geL(geU,"U"),geL(geI,"I"),["co","cos φ de l’installation",{def:"0,8",n:2}],["pc","Charge du moteur diesel",{un:"%",ex:"75",n:0}]],
     r:geInv(v=>{if(geVide(v,"S","U","I"))return [];const b=geBad(v,"S","U","co","cp");if(b)return b;if(geVide(v,"co","cp"))return [["Remplis les deux cos φ.","w"]];
       const s=geK(v)*v.U*v.I/1000,a=s/v.S*100,m=s*v.co/(v.S*v.cp)*100,L=[[`Charge du moteur diesel : |${ccR(m,0)} %|`,"g"],[`Soit ${ccR(s*v.co,1)} kW sur ${ccR(v.S*v.cp,1)} kW`,""],[`Charge de l’alternateur : ${ccR(a,0)} % (${ccR(s,1)} kVA sur ${ccR(v.S,1)} kVA)`,""]];
