@@ -1,12 +1,12 @@
 /* Le site est toujours sombre, même si le téléphone est en mode clair (Gio 30/12) : fond presque noir avec des lueurs bleu pétrole (--glow, choisi par Gio 31/12, d’après son image). Seules les pages du PDF, les signatures et les photos gardent leur fond blanc */
-:root{--bg:#030a10;--card:#172027;--ink:#eceae6;--mut:#9fabb5;--acc:#60a5fa;--accink:#0b1220;--line:#2c3a43;--soft:#121b21;--ok:#4ade80;--bad:#f87171;--boxbg:#172027;--glow:radial-gradient(90% 34% at 50% 0,rgba(20,78,96,.5),transparent),radial-gradient(70% 38% at 108% 62%,rgba(26,92,112,.55),transparent),radial-gradient(60% 30% at -12% 92%,rgba(24,66,96,.4),transparent);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#030a10;--card:#172027;--ink:#eceae6;--mut:#9fabb5;--acc:#60a5fa;--accink:#0b1220;--line:#2c3a43;--soft:#121b21;--ok:#4ade80;--bad:#f87171;--boxbg:#172027;--top:#0a2a35;--glow:linear-gradient(var(--top),rgba(10,42,53,.55) 13%,transparent 32%),radial-gradient(70% 38% at 108% 62%,rgba(26,92,112,.55),transparent),radial-gradient(60% 30% at -12% 92%,rgba(24,66,96,.4),transparent);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10}
-/* lueurs fixes derrière la page ; l’en-tête et le haut de l’iPhone portent les mêmes, au même endroit, pour qu’on ne voie pas de coupure */
-body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--glow)}
-header,body::before{background-color:var(--bg);background-image:var(--glow);background-size:100% 100vh;background-repeat:no-repeat}
-header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background-position:0 calc(-1*env(safe-area-inset-top,0px));padding:0 0 10px}
+body{margin:0;background:var(--top);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--top)}
+/* L’iPhone peint lui-même la zone de l’heure, d’une seule couleur : celle du fond de la page. Elle doit donc être exactement celle du haut des lueurs (--top, aussi dans theme-color de index.html), sinon on voit une coupure (Gio 31/12).
+   Lueurs fixes derrière la page ; l’en-tête porte les mêmes, au même endroit */
+body::after{content:"";position:fixed;inset:env(safe-area-inset-top,0px) 0 0;z-index:-1;pointer-events:none;background:var(--glow),linear-gradient(var(--bg),var(--bg))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:11;background:var(--glow),linear-gradient(var(--bg),var(--bg)) var(--top);background-size:100% calc(100vh - env(safe-area-inset-top,0px));background-repeat:no-repeat;padding:0 0 10px}
 .row{display:flex;gap:8px;align-items:center}
 h1{margin:0 0 8px;font-size:1.25rem;flex:1}
 input,textarea,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font:inherit;background:var(--card);color:var(--ink)}
@@ -125,8 +125,8 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 .nh{margin:0 0 16px}.nh .row{display:none}.nh.on .row{display:flex}.nh.on .nhb{display:none}
 .nhb{background:none;border:0;color:var(--acc);padding:4px 0}
 /* Modifier, aperçu du PDF et photos à placer : page entière, mêmes lueurs que l'accueil ; la barre du haut est pleine pour cacher ce qui défile dessous */
-#ed,#pv,#rsv{--boxbg:transparent;background:var(--glow),var(--bg)}
-#ed .fh,#pv .fh,#rsv .fh{background:#082029;border-radius:14px}
+#ed,#pv,#rsv{--boxbg:transparent;background:var(--glow),linear-gradient(var(--bg),var(--bg)) var(--top)}
+#ed .fh,#pv .fh,#rsv .fh{background:#09252f;border-radius:14px}
 button.p{background:#007aff;border-color:#007aff;color:#fff}
 /* Fiches dans les listes : carte sobre gris foncé avec une fine barre bleue */
 #list .card:not(.fold){background:#1d2830;border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
@@ -176,7 +176,7 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 #qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}
 #big.gal{touch-action:pinch-zoom}#big.gal.zin{touch-action:auto}#bign{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 /* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
-#calc{--ccv:#7cc48b;background:var(--glow),var(--bg)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
+#calc{--ccv:#7cc48b;background:var(--glow),linear-gradient(var(--bg),var(--bg)) var(--top)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
 /* icône « Calculs » : sa couleur à elle */
 #calc .ccge{--ccv:#e58fb4}
 .cch{display:flex;justify-content:space-between;align-items:center}.cch .lk{min-height:44px;color:var(--ccv)}#calcb h2{font-size:1.8rem;font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:10px 4px 14px}

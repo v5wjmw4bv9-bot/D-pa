@@ -641,7 +641,7 @@ ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle,
 const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = getComputedStyle(document.querySelector("#pv")).backgroundColor;
   pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
-ok(dark === "rgb(23, 32, 39)|rgb(236, 234, 230)|rgb(3, 10, 16)|rgb(3, 10, 16)", "site sombre (lueurs bleu pétrole) même si le téléphone est en mode clair : accueil, listes et fenêtre de la fiche (" + dark + ")");
+ok(dark === "rgb(23, 32, 39)|rgb(236, 234, 230)|rgb(10, 42, 53)|rgb(10, 42, 53)" && /theme-color" content="#0a2a35"/.test(html), "site sombre, zone de l'heure de la même couleur que le haut du fond, même si le téléphone est en mode clair : accueil, listes et fenêtre de la fiche (" + dark + ")");
 
 // Barre de recherche : cachée sur l'accueil et dans Clients, visible dans Procédures et Dépannage, et ne cherche que dans ce dossier
 const rq = await pg.evaluate(() => { const p = modelOf("procedure"); p.titre = "Zorglub proc"; const d = modelOf("depannage"); d.titre = "Zorglub dep"; S.fiches.push(p, d);
