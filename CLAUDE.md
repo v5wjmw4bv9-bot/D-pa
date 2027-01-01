@@ -34,13 +34,14 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - Fenêtres (`.ov` dans style.css) : le doigt ne doit jamais faire défiler la page cachée derrière (`overscroll-behavior`), ni rester pris dans une case de texte (`txtGrand` dans editeur.js) : sur l'iPhone, l'écran semble figé jusqu'au retour (Gio 01/01)
 - `classeur/js/demarrage.js` : lancement du classeur (toujours chargé en dernier)
 - `classeur/sw.js` : ouverture sans Internet (la copie du site gardée sur l'appareil s'ouvre toujours en premier ; la nouvelle version est cherchée derrière et s'affiche avec le bouton « Mise à jour appli » de l'accueil, visible seulement dans ce cas, ou à l'ouverture suivante). Il lit la liste des fichiers dans `index.html` ; un fichier chargé autrement (comme `js/pdfjs/`) doit être ajouté à sa liste `EN_PLUS` et à `CODE_PLUS` (code.js). Ne jamais le supprimer ni le renommer : les appareils garderaient l'ancien
+- `calculs/` (à côté de `classeur/`) : page à part avec seulement les calculs, à donner à un collègue (Gio 01/01), avec son icône et son propre `sw.js`. Elle charge `style.css`, `outils.js`, `capteurs.js`, `groupe.js` et `calculs.js` du classeur : ne jamais y recopier un calcul. Ce que ces fichiers prennent ailleurs (`fr`, `nb`, `S`, `procList`) est dans `calculs/page.js` : compléter là si l’un d’eux a besoin d’autre chose. Elle ne lit aucune fiche et n’a aucun lien vers le classeur. Ne pas changer son adresse : les icônes déjà installées ne s’ouvriraient plus
 
 Règles :
 - Les fichiers js/ sont de simples scripts qui partagent les mêmes variables : un nom ne doit être déclaré qu'une fois dans l'ensemble des fichiers. Pas d'outil de compilation.
 - Un nouveau fichier js doit être ajouté dans `index.html` (avant `demarrage.js`).
-- À chaque envoi qui change un fichier css ou js, augmenter le numéro `?v=` de TOUS les liens dans `index.html` (même numéro partout), sinon Safari peut garder d'anciens fichiers.
+- À chaque envoi qui change un fichier css ou js, augmenter le numéro `?v=` de TOUS les liens dans `classeur/index.html` et `calculs/index.html` (même numéro partout), sinon Safari peut garder d'anciens fichiers.
 `_config.yml` (racine) : fichiers que GitHub Pages ne doit pas publier (CLAUDE.md, tests).
-Le `index.html` de la racine sert uniquement de redirection vers `classeur/` (l'ancien « Carnet dépannage » a été retiré) : ne jamais le modifier, toujours travailler dans le dossier `classeur/`.
+Le `index.html` de la racine sert uniquement de redirection vers `classeur/` (l'ancien « Carnet dépannage » a été retiré) : ne jamais le modifier, toujours travailler dans le dossier `classeur/` (ou `calculs/`).
 Les fiches de l'utilisateur sont stockées dans Safari (IndexedDB), pas dans le code : ne jamais changer les noms des bases ou des clés sans migration.
 
 ## Après chaque modification
