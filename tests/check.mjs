@@ -20,7 +20,7 @@ console.log("1. Recherche d'erreurs dans le code");
 // le code est rangé dans classeur/js/ : on lit les fichiers dans l'ordre où la page les charge
 const jsFiles = [...html.matchAll(/<script src="(js\/[^"?]+)/g)].map(m => m[1]).filter(f => !f.includes("jspdf"));/* jsPDF : bibliothèque copiée telle quelle, pas notre code */
 ok(!/<(script|link)[^>]+(src|href)="(https?:)?\/\//.test(html), "la page s'ouvre sans dépendre d'un autre site");
-ok(["index.html", "classeur/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
+ok(["index.html", "classeur/index.html", "calculs/index.html"].every(f => /<meta name="robots" content="noindex/.test(readFileSync(path.join(here, "..", f), "utf8"))), "toutes les pages demandent à Google de ne pas les afficher");
 ok(/rel="apple-touch-icon" href="icone\.png/.test(html) && readFileSync(path.join(here, "..", "classeur", "icone.png")).readUInt32BE(16) >= 180, "icône de l'écran d'accueil présente (180 px ou plus)");
 ok(jsFiles.length > 0 && !/<script>/.test(html), "le code est dans les fichiers js/ (" + jsFiles.join(", ") + ")");
 const js = jsFiles.map(f => readFileSync(path.join(here, "..", "classeur", f), "utf8")).join("\n");
@@ -1636,6 +1636,35 @@ console.log("3. Ouverture sans Internet");
     r.normale = await p.evaluate(async () => { E = modelOf("procedure"); edOpen(); const t = document.getElementById("edok").textContent; await dropDraft(); closeOv("ed"); return t === "Enregistrer" }); return r });
   ok(sl.f && Object.values(sl.f).every(Boolean), "« Terminer » ouvre le PDF en grand, le client touche son cadre et signe (" + JSON.stringify(sl) + ")");
   ok(!err.length, "aucune erreur sans réseau" + (err.length ? " : " + err.join(" | ") : ""));
+  await cx.close(); srv.closeAllConnections(); srv.close();
+}
+
+// Page « Calculs » seule, pour un collègue (calculs/) : mêmes résultats que le classeur, aucune donnée lue, aucun lien vers le classeur, sans réseau
+{
+  const dir = path.join(here, "..", "calculs"), hc = readFileSync(path.join(dir, "index.html"), "utf8"), vs = new Set([...(html + hc).matchAll(/\?v=(\w+)/g)].map(m => m[1]));
+  ok(vs.size === 1, "même numéro ?v= dans le classeur et dans la page « Calculs » (" + [...vs].join(", ") + ")");
+  const es = []; for (const f of ["sw.js", "page.js"]) { const [x] = await eslint.lintText(readFileSync(path.join(dir, f), "utf8"), { filePath: f }); es.push(...x.messages.filter(m => m.severity === 2 && !/'(self|caches|\$|ccIcos)' is not defined/.test(m.message)).map(m => f + " : " + m.message)) }
+  ok(!es.length, "aucune erreur de code dans calculs/" + es.map(x => " | " + x).join(""));
+  const N = { v: "A", coupe: false }, mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png" }, manque = [], err = [];
+  const srv = http.createServer((q, r) => { if (N.coupe) return q.socket.destroy(); let f = q.url.split("?")[0].slice(1), b; if (f.endsWith("/")) f += "index.html";
+    try { b = readFileSync(path.join(here, "..", f)) } catch { manque.push(f); r.writeHead(404); return r.end() }
+    if (f.endsWith(".html")) b = String(b).replace(/\?v=\w+/g, "?v=" + N.v); r.writeHead(200, { "content-type": mime[path.extname(f)] || "application/octet-stream" }); r.end(b) });
+  await new Promise(k => srv.listen(0, k));
+  const base = `http://localhost:${srv.address().port}/`, cx = await browser.newContext({ viewport: { width: 390, height: 760 } });
+  const visite = async f => { const p = await cx.newPage(); p.on("pageerror", e => err.push(String(e))); try { await p.goto(base + "calculs/", { timeout: 8000 }); return await f(p) } catch (e) { return String(e).slice(0, 160) } finally { await p.close() } };
+  /* chaque calcul, rempli avec ses exemples : tout ce qui s'affiche */
+  const tout = () => GEC.map(c => { ccOpen(c.k); ccClr(); for (const [k, , o = {}] of c.f) { const e = document.querySelector(`#calcb [data-c="${k}"]`); if (e && !o.opt && (o.ex || k === "vS")) { e.value = o.ex || "100"; ccIn(e) } } const t = c.n + [...document.querySelectorAll("#calcb input")].map(e => e.value).join("/") + document.getElementById("ccres").textContent; ccClr(); closeOv("calc"); return t }).join("\n");
+  const c0 = await browser.newContext(), p0 = await c0.newPage(); await p0.goto(base + "classeur/"); await p0.waitForFunction(() => typeof db !== "undefined" && db); const attendu = await p0.evaluate(tout); await c0.close(); manque.length = 0;
+  const a = await visite(async p => { const r = {}, B = p.locator("#list .cci button"); r.sept = await B.count() === 7 && await p.evaluate(() => GEC.length === 7);
+    await B.first().click(); r.ouvre = await p.isVisible("#calcb .ccg2"); await p.click("#calcb .hback"); r.retour = !await p.isVisible("#calc") && await B.first().isVisible();
+    r.pareil = await p.evaluate(tout) === attendu; r.large = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth); r.sansLien = await p.evaluate(() => !document.querySelector("a,form,[onclick*=openTst]") && !/classeur|procédure/i.test(document.body.innerText));
+    await p.evaluate(() => navigator.serviceWorker.ready); r.aPart = await p.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).map(x => new URL(x.scope).pathname).join() === "/calculs/" && (await caches.keys()).join() === "calculs-site-1" && !(await indexedDB.databases()).length && !localStorage.length); return r });
+  ok(Object.values(a).every(x => x === true) && !manque.length, "page « Calculs » seule : 7 calculs, mêmes résultats que le classeur, rien lu ni gardé (" + JSON.stringify(a) + manque.join() + ")");
+  const ver = p => p.evaluate(() => document.querySelector("script").src.split("=")[1]);
+  N.coupe = true; const h = await visite(async p => { await p.reload(); return p.evaluate(tout) }); ok(h === attendu, "page « Calculs » : s'ouvre et calcule sans réseau" + (h === attendu ? "" : " " + h));
+  N.coupe = false; N.v = "B"; const b1 = await visite(async p => { const x = await ver(p); await p.waitForFunction(async () => (await (await caches.match(location.href)).text()).includes("?v=B"), null, { timeout: 6000 }); return x }); N.coupe = true; const b2 = await visite(ver);
+  ok(b1 === "A" && b2 === "B", "page « Calculs » : nouvelle version à l'ouverture suivante (" + b1 + ", " + b2 + ")");
+  ok(!err.length, "aucune erreur dans la page « Calculs »" + err.map(x => " | " + x).join(""));
   await cx.close(); srv.closeAllConnections(); srv.close();
 }
 
