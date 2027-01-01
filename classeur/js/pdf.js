@@ -417,13 +417,19 @@ async function toPdf(){
     if(x+tw>M+CW){y+=4.8;need(4.8);x=M}const tl=doc.splitTextToSize(t,CW)[0];doc.setTextColor(0,102,204);doc.text(tl,x,y);doc.setDrawColor(0,102,204);doc.setLineWidth(.2);doc.line(x,y+.8,x+doc.getTextWidth(tl),y+.8);doc.setTextColor(0,0,0);doc.setDrawColor(0);
     PLNK.push({p:doc.internal.getCurrentPageInfo().pageNumber,x:x-2,y:y-5.5,w:doc.getTextWidth(tl)+4,h:8.5,id:pr.id,W:doc.internal.pageSize.getWidth(),H:doc.internal.pageSize.getHeight()});
     const n=anxN(pr);if(n)ALNK.push({p:pgN(),x,y:y-4.5,w:doc.getTextWidth(tl),h:6,n})};
+  /* Légende à gauche et textes courts : la photo est agrandie et se place juste à côté, sans grand vide au milieu (Gio 01/01).
+     X, W, H : place de la photo ; bas : photo sous le titre, quand il dépasse nettement la légende. null = textes longs ou pas de légende : photo de 8 cm à droite, comme d'habitude */
+  const rapp=(lab,sz,t,F,pr)=>{const N=F.filter(x=>annMode(x)==="num").flatMap(x=>(x.shapes||[]).map(q=>String((q.t==="t"?q.s:q.c)||"").trim())).filter(Boolean);if(!N.length)return null;
+    const tw=(x,z)=>{doc.setFont("helvetica","bold");doc.setFontSize(z);return doc.getTextWidth(String(x).replace(/’/g,"'"))},sub=/^\d+\.\d+$/.test(lab)&&t,L=t.split("\n").map(l=>l.trim()),lk=pr?tw(prTxt(pr),10.5)+5:0;
+    let w=Math.max(...N.map(s=>tw(s,11)+6.5),...L.map((l,n)=>tw(sub&&!n?lab+" – "+l:l,11)+7+(sub&&!n?lk:0)));
+    const ti=sub?0:tw(lab,sz)+lk,bas=ti>w+12;if(!bas)w=Math.max(w,ti);const X=M+w+8,W=Math.min(130,M+TW-X);return W>PCW?{X,W,H:80,bas}:null};
   const sblk=async(lab,sz,it,gap,ex=0,pr=null)=>{const F0=(it.files||[]).filter(Boolean);NUMT=F0.filter(f=>["seul","num"].includes(annMode(f))).reduce((n,f)=>{const Q=f.shapes||[];return n+Q.length+Math.max(0,...Q.map(q=>q.t==="n"&&+q.n||0))},0);const F=F0.filter(x=>x.pl!=="g"&&x.pl!=="c"),FG=F0.filter(x=>x.pl==="g"),FC=F0.filter(x=>x.pl==="c"),B=F.length>0;/* pl "c" : côte à côte, 3 par ligne sous le texte (menus, Gio 22/12) *//* pl "g" : photo grande, en dessous (choix photo par photo) */if(B)CW=TW-PCW-6;doc.setFont("helvetica","normal");doc.setFontSize(11);
     const t=String(it.t||"").trim(),th=t?doc.splitTextToSize(t.replace(/’/g,"'"),CW).length*4.73+2.5:0;need(Math.min(th+14+ex,PB-M));
-    if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
-      const m=await fSize(F[0].rid);if(m){const hh=Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
+    const R=B?rapp(lab,sz,t,F,pr):null;if(B){/* l'étape et sa 1re photo restent ensemble : sinon tout passe à la page suivante */
+      const m=await fSize(F[0].rid);if(m){const hh=R?Math.min(R.W/m.w,R.H/m.h)*m.h+gap+16:Math.min(PCW/m.w,60/m.h)*m.h+(String(F[0].cap||"").trim()?6:0)+((F[0].shapes||[]).filter(q=>q.c||(q.t==="t"&&q.s)).length*5)+gap+8;need(Math.min(hh,PB-M))}
       /* « Numéros + légende » : la légende (rond de couleur + nom) s'écrit à gauche, sous le texte de l'étape (idée de Gio 22/12) */
-      const LG=[];for(const x of F)if(annMode(x)==="num"){const P=await prep(x,[PCW,60]);if(P){PRC.set(x,P);LGS.add(x);P.nums.filter(p=>String(p.s).trim()).forEach(p=>LG.push("\u0001"+p.n+"\u0001"+String(p.s).trim()))}}
-      y+=gap;gap=0;const p0=pgN(),y0=y;await stxt(lab,sz,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await picR(x);const pp=pgN(),yp=y;CW=TW;
+      const LG=[];for(const x of F)if(annMode(x)==="num"){const P=await prep(x,R?[R.W,R.H]:[PCW,60]);if(P){PRC.set(x,P);LGS.add(x);P.nums.filter(p=>String(p.s).trim()).forEach(p=>LG.push("\u0001"+p.n+"\u0001"+String(p.s).trim()))}}
+      y+=gap;gap=0;let p0=pgN(),y0=y;if(R)CW=TW;if(R&&R.bas){await stxt(lab,sz,"",pr);p0=pgN();y0=y;if(t)stext(t)}else await stxt(lab,sz,t,pr);if(LG.length){stext(LG.join("\n"))}const pt=pgN(),yt=y;doc.setPage(p0);y=y0+1;for(const x of F)await(R?picR(x,R.W,R.H,0,R.X):picR(x));const pp=pgN(),yp=y;CW=TW;
       if(pt>pp||(pt===pp&&yt>yp)){doc.setPage(pt);y=yt}else{doc.setPage(pp);y=yp}await picRow(FC);for(const x of FG)await picR(x,TW,120,1);return}
     await stxt(lab,sz,t,pr,gap);await picRow(FC);for(const x of FG)await picR(x,TW,120,1)};
   /* photo à droite du texte (option B) : 8 × 6 cm au plus, texte au-dessus, commentaires dessous en rouge avec flèche */
