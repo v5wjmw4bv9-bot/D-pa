@@ -324,7 +324,7 @@ function renderHome(){renderList();
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}
   document.body.classList.toggle("acc",!(back&&h));/* accueil : gros bouton en bas, heure de la sauvegarde */
   /* Mesures et Calculs : pas de « + Nouvelle fiche », ni la place qui lui est gardée en bas (Gio 31/12) */
-  const fi=$("#sheet").style.display!=="none";$("#fab").textContent=fabNom();$("#fab").style.display=S.tst||fi?"none":"";document.body.classList.toggle("sansfab",!!S.tst&&!fi);svtShow()}
+  const fi=$("#sheet").style.display!=="none";$("#fab").textContent=fabNom();$("#fab").style.display=S.tst||fi?"none":"";document.body.classList.toggle("sansfab",!!S.tst&&!fi);document.body.classList.toggle("pgv",S.tst==="v"&&!fi);/* page « Variables » (variables.js) */svtShow()}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
@@ -332,7 +332,8 @@ function renderList(){
   /* Barre de recherche seulement dans Procédures, Procédures de dépannage (choix de Gio 19/12) et Mesures (27/12) : elle cherche dans ce dossier */
   if(S.tst==="w"&&!ccTodo().length)S.tst=true;
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
-  const qm=S.tst===true;if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder=S.tk==="k"?"Rechercher un calcul…":"Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
+  const qm=S.tst===true;if(S.tst==="v"){if(qi){qi.style.display=VAT?"":"none";qi.placeholder="Un défaut, un mot, M1.2.3…"}el.innerHTML=vaHtml();return}
+  if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder=S.tk==="k"?"Rechercher un calcul…":"Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
   if(S.tst==="u"){el.innerHTML=coHtml();return}
   if(S.tst){el.innerHTML=qm?ccList(words):ccTodoH();return}
@@ -379,7 +380,7 @@ function renderList(){
 let PREF=null; /* fiche en cours de modification, utilisée pour l'aperçu avant signature du client */
 const curS=()=>S.fiches.find(x=>same(x.id,S.cur));/* fiche ouverte à l'écran */
 const cur=()=>PREF||curS();/* fiche dont on fabrique le PDF : pendant une sauvegarde, ce n'est pas celle de l'écran. Pour un bouton : toujours curS */
-function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc","sansfab");svtShow();window.scrollTo(0,0)}
+function openSheet(id){S.cur=id;renderSheet();$("#home").style.display="none";$("#sheet").style.display="block";$("#fab").style.display="none";document.body.classList.remove("acc","sansfab","pgv");svtShow();window.scrollTo(0,0)}
 function closeSheet(){while(S.back.length){const b=S.back.pop();if(S.fiches.some(x=>same(x.id,b))){openSheet(b);return}}S.cur=null;$("#sheet").style.display="none";$("#home").style.display="block";renderHome()}
 function secView(s){
   if(s.form==="isodio")return s.data.on==="1"?`<div class="sec"><h3>${esc(s.titre)}</h3><p>${esc(dioBilan(cur())||"À remplir")}</p></div>`:"";

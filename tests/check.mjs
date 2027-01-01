@@ -1130,10 +1130,10 @@ for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 },
   /* tous les éléments visibles, fond compris, et les champs de texte */
   const etat = () => p.evaluate(() => { const vu = e => e.getClientRects().length, T = [document.documentElement, ...document.body.querySelectorAll("*"), document.body].filter(vu);
     return { ta: T.every(e => /^pan-y$|^pan-x pan-y$/.test(getComputedStyle(e).touchAction)), ch: T.filter(e => e.matches("input,select,textarea")).map(e => parseFloat(getComputedStyle(e).fontSize)), fab: !!vu(document.getElementById("fab")), vide: parseFloat(getComputedStyle(document.body).paddingBottom), plein: document.body.getBoundingClientRect().bottom >= innerHeight - 1 } });
-  const V = { accueil: "openAuto(null)", clients: "openClient(ALLC)", client: "openClient(norm(clientOf(S.fiches.find(clientOf))||''))", procedures: "openAuto(0)", depannage: "openAuto(1)", experience: "openAuto(2)", afinir: "openAf()", perso: "openPd(S.listes.dossier.indexOf('Perso'))", mesures: "openTst()", ecrire: "openTst('w')", calculs: "openTst(true,'k')", mesure: "openTst();ccOpen(CALC[0].k)", puissance: "openTst(true,'k');ccOpen(GEC[0].k)", calcul: "ccOpen(GEC[1].k)", cours: "openCours()" };
+  const V = { accueil: "openAuto(null)", clients: "openClient(ALLC)", client: "openClient(norm(clientOf(S.fiches.find(clientOf))||''))", procedures: "openAuto(0)", depannage: "openAuto(1)", experience: "openAuto(2)", afinir: "openAf()", perso: "openPd(S.listes.dossier.indexOf('Perso'))", mesures: "openTst()", ecrire: "openTst('w')", calculs: "openTst(true,'k')", mesure: "openTst();ccOpen(CALC[0].k)", puissance: "openTst(true,'k');ccOpen(GEC[0].k)", calcul: "ccOpen(GEC[1].k)", cours: "openCours()", variables: "openVar()" };
   for (const [n, js] of Object.entries(V)) { await p.evaluate(js); await pause(60); const e = await etat(), z = await pince(); bloque[n] = e.ta && e.plein && z < 1.01; champs.push(...e.ch); bouton[n] = e.fab; if (n === "calculs" || n === "mesures") r["bas_" + n] = e.vide <= 12; await p.evaluate("closeOv('calc')") }
   r.bloque = Object.values(bloque).every(Boolean); r.champs = champs.length > 5 && champs.every(x => x >= 16);
-  r.bouton = Object.entries(bouton).every(([n, v]) => v === !["mesures", "ecrire", "calculs", "mesure", "puissance", "calcul", "cours"].includes(n));
+  r.bouton = Object.entries(bouton).every(([n, v]) => v === !["mesures", "ecrire", "calculs", "mesure", "puissance", "calcul", "cours", "variables"].includes(n));
   await p.evaluate("openAuto(0)"); await p.tap(".eqb button"); await pause(60);
   const q = await p.evaluate(() => { const e = [...document.querySelectorAll(".eqb,.mqs")].find(e => e.scrollWidth > e.clientWidth + 20), b = e && e.getBoundingClientRect(); return b && { c: e.className, y: b.top + b.height / 2 } });
   if (q) await glisse(300, q.y, -150, 0); r.cote = !!q && await p.evaluate(c => document.querySelector("." + c).scrollLeft > 20, q.c);
@@ -1734,6 +1734,44 @@ console.log("3. Ouverture sans Internet");
   await f.click("#e"); await p.waitForTimeout(100); r.ecran = await f.evaluate(() => window.E) === "#ecran2";
   r.rienPerdu = await p.evaluate(async () => { const T = await coTx("readonly", t => t.objectStore("memo").getAll()), g = i => T.find(m => m.id === i).v; return g("c01")["notes-v1"] === "un" && g("c01")["c01-v1"] === "r1" && g("*")["c02-v2"] === "r2" && g("*")["c01-v1"] === "r1" });
   ok(Object.values(r).every(x => x === true), "icône « Cours » : ZIP, cadre isolé, liens, notes gardées, nouvelle version (" + JSON.stringify(r) + ")");
+  await cx.close();
+}
+
+// Page 2 « Variables » : glisser du doigt, import d'un fichier Excel inventé (titres en 1re ligne, plus bas ou absents, cases fusionnées, formats), recherche dans tous les onglets, rien dans les fiches (Gio 01/01)
+{
+  const cx = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true }), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e)));
+  const vas = async () => { await p.goto("file://" + page); await p.waitForTimeout(600); await p.evaluate(() => { porte(""); document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")); renderHome() }) };
+  await vas(); const r = {}, cdp = await cx.newCDPSession(p), ici = () => p.evaluate(() => pgIci());
+  const glisse = async (x, y, dx, dy) => { const ev = (type, t) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: t == null ? [] : [{ x: x + dx * t, y: y + dy * t }] }); await ev("touchStart", 0); for (let i = 1; i <= 8; i++) { await ev("touchMove", i / 8); await p.waitForTimeout(16) } await ev("touchEnd"); await p.waitForTimeout(500) };
+  r.pasLu = await p.evaluate(() => VAT === null);/* jamais lu à l'ouverture du classeur : le site reste léger */
+  await glisse(200, 500, -40, -200); await glisse(100, 300, 200, 0); r.reste = await ici() === 0;
+  await glisse(330, 300, -200, 10); r.page2 = await ici() === 1 && await p.textContent("#htitle") === "Variables" && !await p.isVisible("#q");
+  await glisse(100, 400, 200, 10); r.retour = await ici() === 0 && await p.evaluate(() => $("#home").style.transform === "");
+  await p.tap("#pgs button:last-child"); await p.waitForTimeout(500); r.points = await ici() === 1;
+  const fais = F => p.evaluate(async F => [...new Uint8Array(await zip(Object.entries(F).map(([n, t]) => ({ n, d: new TextEncoder().encode(t) }))).arrayBuffer())], F);
+  const donne = async (F, brut) => { await p.setInputFiles("#vafile", { name: "essai.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from(brut || await fais(F)) }); await p.waitForTimeout(400) }, dit = () => p.textContent("#toast");
+  const C = (r, t) => `<c r="${r}" t="inlineStr"><is><t>${t}</t></is></c>`, L = (n, ...c) => `<row r="${n}">${c.join("")}</row>`, FE = (x, m = "") => `<worksheet><sheetData>${x}</sheetData>${m}</worksheet>`;
+  const X = { "xl/workbook.xml": '<workbook><sheets><sheet name="Entrées" sheetId="1" r:id="a"/><sheet name="Défauts &amp; alarmes" sheetId="2" r:id="b"/><sheet name="Mots" sheetId="3" r:id="c"/></sheets></workbook>',
+    "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="a" Type="x/worksheet" Target="worksheets/s1.xml"/><Relationship Id="b" Type="x/worksheet" Target="/xl/worksheets/s2.xml"/><Relationship Id="c" Type="x/worksheet" Target="worksheets/s3.xml"/><Relationship Id="d" Type="x/sharedStrings" Target="sharedStrings.xml"/><Relationship Id="e" Type="x/styles" Target="styles.xml"/></Relationships>',
+    "xl/sharedStrings.xml": '<sst><si><t>Variable</t></si><si><t>Description</t></si><si><r><t xml:space="preserve">Défaut </t></r><r><t>température &lt;eau&gt;</t></r></si></sst>',
+    "xl/styles.xml": '<styleSheet><numFmts><numFmt numFmtId="170" formatCode="0000"/></numFmts><cellStyleXfs><xf numFmtId="9"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="170"/><xf numFmtId="2"/></cellXfs></styleSheet>',
+    "xl/worksheets/s1.xml": FE(L(1, '<c r="A1" t="s"><v>0</v></c>', '<c r="B1" t="s"><v>1</v></c>') + L(2, C("A2", "M1.2.30"), C("B2", "Pompe")) + L(3, C("A3", "M1.2.3"), '<c r="B3" t="s"><v>2</v></c>') + L(4, '<c r="A4" s="1"/>')),
+    "xl/worksheets/s2.xml": FE(L(1, C("A1", "Liste inventée")) + L(3, C("B3", "Groupe"), C("C3", "Adresse"), C("D3", "Texte")) + L(4, C("B4", "Ventilation"), '<c r="C4" s="1"><v>12</v></c>', C("D4", "Temps de marche")) + L(5, '<c r="C5" s="2"><v>1.5</v></c>', C("D5", "Alarme T° huile")), '<mergeCells count="1"><mergeCell ref="B4:B5"/></mergeCells>'),
+    "xl/worksheets/s3.xml": FE(L(7, C("A7", "%M1.2.3"), C("B7", "Température palier DE"), C("C7", "défaut"))) };
+  await donne({ "a.txt": "a" }); r.autre = /pas un tableau Excel/.test(await dit()); await donne(null, [0xd0, 0xcf, 0x11, 0xe0, 1, 1]); r.ancien = /\.xlsx, sans mot de passe/.test(await dit());
+  await donne(X); r.import = /3 onglets · 8 lignes/.test(await p.textContent("#list")) && await p.isVisible("#q");
+  const ch = async q => { await p.fill("#q", q); return p.evaluate(() => [...document.querySelectorAll("#list .var")].map(e => e.querySelector("small").textContent)) };
+  const E3 = "Entréesligne 3", M7 = "Motsligne 7", D5 = "Défauts & alarmesligne 5";
+  r.numero = (await ch("M1.2.3")).join() === [E3, M7, "Entréesligne 2"].join(); r.numero2 = (await ch("m 1.2.3"))[0] === E3;
+  r.ligne = await p.evaluate(() => { const e = document.querySelector("#list .var"); return e.textContent.includes("VariableM1.2.3DescriptionDéfaut température <eau>") && e.querySelector("mark").textContent });
+  r.ligne = r.ligne === "M1.2.3" || r.ligne === "1.2.3" || r.ligne;
+  r.mots = (await ch("temperature defaut")).join() === [E3, M7, D5].join() && (await ch("défauts de température")).length === 3;/* « Alarme T° » compris, « Temps » non */
+  r.fusion = (await ch("ventilation 1.5")).join() === D5 && /GroupeVentilationAdresse1,50TexteAlarme/.test(await p.textContent("#list .var")); r.format = (await ch("0012")).length === 1; r.rien = (await ch("zzz")).length === 0;
+  await p.evaluate(() => goUp("v")); await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.garde = (await ch("M1.2.3")).length === 3;
+  await donne({ "a.txt": "a" }); r.intact = /n’a pas changé/.test(await dit()) && (await ch("M1.2.3")).length === 3;
+  r.horsFiches = await p.evaluate(async () => !(await DB.keys("fiches")).length && !JSON.stringify(S.listes).includes("M1.2"));
+  await ch(""); await p.evaluate(async () => { await vaDel(); await vaDel() }); r.retire = await p.evaluate(async () => VAT === false && !(await vaTx("readonly", o => o.getAll())).length);
+  ok(Object.values(r).every(x => x === true), "page « Variables » : glisser, tableau Excel, recherche dans tous les onglets (" + JSON.stringify(r) + ")");
   await cx.close();
 }
 
