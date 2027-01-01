@@ -13,6 +13,7 @@
    groupe.js    icône « Calculs » : puissance, courant, groupe électrogène…
    calculs.js   dossier « Mesures » : l'écran des calculs, procédures liées
    accueil.js   liste, recherche, dossiers, affichage d'une fiche
+   variables.js 2e page de l'accueil : recherche dans le tableau Excel des variables d'automate
    experience.js retours d'expérience (« Expérience », « Déjà vécu »)
    editeur.js   modifier une fiche, rubriques, photos annotées
    proposer.js  groupes déjà enregistrés chez le client, proposés dans une nouvelle fiche
