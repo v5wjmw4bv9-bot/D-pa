@@ -1770,7 +1770,18 @@ console.log("3. Ouverture sans Internet");
   await p.evaluate(() => goUp("v")); await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.garde = (await ch("M1.2.3")).length === 3;
   await donne({ "a.txt": "a" }); r.intact = /n’a pas changé/.test(await dit()) && (await ch("M1.2.3")).length === 3;
   r.horsFiches = await p.evaluate(async () => !(await DB.keys("fiches")).length && !JSON.stringify(S.listes).includes("M1.2"));
-  await ch(""); await p.evaluate(async () => { await vaDel(); await vaDel() }); r.retire = await p.evaluate(async () => VAT === false && !(await vaTx("readonly", o => o.getAll())).length);
+  /* programme de l'automate (texte inventé) : nom exact compté, description venant du tableau, comparaison de deux programmes ; rien perdu quand le tableau est retiré */
+  const prog = async (i, buffer) => { await p.evaluate(i => { VPI = i }, i); await p.setInputFiles("#vpfile", { name: `p${i}.txt`, mimeType: "text/plain", buffer }); await p.waitForTimeout(300) }, txt = () => p.textContent("#list");
+  const P1 = ["V 1.0", "IF M1.2.3 AND M1.2.30 THEN", "  M4.0 := M1.2.3 OR %M1.2.3;", "// défaut été M1.2.3.1", "END_IF;", "", "A := 1;"], P2 = ["V 1.1", "  IF M1.2.3 AND M1.2.30 THEN", "  M4.0 := M1.2.3 OR %M1.2.4;", "// défaut été M1.2.3.1", "END_IF;", "NEUF := <b>;"];
+  await p.evaluate(() => vaOng("p")); await prog(1, Buffer.from([80, 75, 3, 4, 0])); r.progRefus = /pas du texte lisible/.test(await dit()) && await p.evaluate(() => !VPR[1]);
+  await prog(1, Buffer.from(P1.join("\r\n"), "latin1")); await prog(2, Buffer.from("\ufeff" + P2.join("\r\n"), "utf16le")); r.accents = await p.evaluate(() => VPR[1].L[3] === VPR[2].L[3] && VPR[1].L[3].includes("défaut été"));
+  await ch("M1.2.3"); const u = await txt(); r.utilisee = u.includes("Utilisée 3 fois, sur 2 lignes") && u.includes("Utilisée 2 fois, sur 2 lignes") && u.includes("Pas comptées : M1.2.30 · M1.2.3.1") && u.includes("Défaut température <eau>") || u;
+  await p.tap(".vp summary"); r.autour = await p.isVisible(".vp pre .on"); await ch("M7.7.7"); r.pasUtilisee = /Pas utilisée/.test(await txt()); await ch(""); r.plusieurs = /Utilisées plusieurs fois \(programme 2\)M1\.2\.32 fois/.test(await txt());
+  await p.evaluate(() => vaOng("c")); const dv = await p.evaluate(() => [...document.querySelectorAll("#list .vd")].map(e => e.textContent)); r.comparer = JSON.stringify(dv) === JSON.stringify(["Modifiée− 1V 1.0+ 1V 1.1", "Modifiée− 3M4.0 := M1.2.3 OR %M1.2.3;+ 3M4.0 := M1.2.3 OR %M1.2.4;", "Enlevée− 7A := 1;", "Ajoutée+ 6NEUF := <b>;"]) || dv;
+  await ch("M1.2.4"); r.compFiltre = /1 modifiée(?!s)/.test(await txt()) && await p.evaluate(() => document.querySelectorAll("#list .vd").length) === 1; await ch("");
+  r.diff = await p.evaluate(() => { let g = 7; const h = n => (g = g * 48271 % 2147483647) % n; for (let t = 0; t < 200; t++) { const A = Array.from({ length: h(25) }, () => "l" + h(t % 2 ? 6 : 50)), B = A.slice(); for (let k = h(6); k--;) B.splice(h(B.length + 1), h(3), "l" + h(50)); const D = vpDiff(A, B), R = new Set(D.flatMap(d => d[0])), P = new Set(D.flatMap(d => d[1])); if (A.filter((x, i) => !R.has(i)).join() !== B.filter((x, i) => !P.has(i)).join()) return false } return vpDiff(["a"], ["a"]).length === 0 });
+  await p.evaluate(() => vpInv()); await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.inverse = await p.evaluate(() => VPR[1].n === "p2.txt" && VPR[2].n === "p1.txt"); await p.evaluate(() => vaOng("t"));
+  await ch(""); await p.evaluate(async () => { await vaDel(); await vaDel() }); r.retire = await p.evaluate(async () => VAT === false && (await vaTx("readonly", o => o.getAll())).map(x => x.id).join() === "p1,p2");
   ok(Object.values(r).every(x => x === true), "page « Variables » : glisser, tableau Excel, recherche dans tous les onglets (" + JSON.stringify(r) + ")");
   await cx.close();
 }

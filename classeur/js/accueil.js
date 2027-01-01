@@ -332,7 +332,7 @@ function renderList(){
   /* Barre de recherche seulement dans Procédures, Procédures de dépannage (choix de Gio 19/12) et Mesures (27/12) : elle cherche dans ce dossier */
   if(S.tst==="w"&&!ccTodo().length)S.tst=true;
   const qa=S.auto!=null&&AUTO.find(x=>x[0]===S.auto),qi=$("#q");
-  const qm=S.tst===true;if(S.tst==="v"){if(qi){qi.style.display=VAT?"":"none";qi.placeholder="Un défaut, un mot, M1.2.3…"}el.innerHTML=vaHtml();return}
+  const qm=S.tst===true;if(S.tst==="v"){if(qi){const c=vaCherche();qi.style.display=c?"":"none";qi.placeholder=VAO==="t"?"Un défaut, un mot, M1.2.3…":VAO==="p"?"Une variable du programme…":"Une variable qui a changé…"}el.innerHTML=vaHtml();return}
   if(qi){qi.style.display=qa||qm?"":"none";if(qm)qi.placeholder=S.tk==="k"?"Rechercher un calcul…":"Rechercher une mesure…";if(!qa&&!qm&&S.q){S.q="";qi.value=""}if(qa)qi.placeholder=qa[0]==="Dépannage"?"Rechercher un dépannage, un défaut…":qa[0]==="Expérience"?"Rechercher un défaut, une cause…":"Rechercher une procédure, un mot…"}
   const words=norm(S.q).split(/\s+/).filter(Boolean),base=S.fiches.filter(f=>!f.afinir&&match(f,words));/* fiche « À finir » : seulement dans le dossier À finir */
   if(S.tst==="u"){el.innerHTML=coHtml();return}

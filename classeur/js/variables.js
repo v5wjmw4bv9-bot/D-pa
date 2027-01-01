@@ -3,6 +3,7 @@
    Le tableau vient de son entreprise : jamais dans le dépôt ni dans le site, seulement sur l'appareil, dans sa propre base (« classeur-variables »), à part des fiches et de la sauvegarde.
    Un seul tableau à la fois : un nouveau fichier prend la place de l'ancien. */
 let VADB=null,VAT=null,VAE="",VAM=0,vaArm=false;/* base ; tableau lu {n: fichier, t: date, f: [{n: onglet, h: titres des colonnes, R: [{l: ligne Excel, c: cases, t: texte cherché, e: ligne de titres}]}]}, null = pas encore lu, false = aucun ; message pendant la lecture ; résultats montrés ; « Retirer » touché une fois */
+let VAO="t";/* onglet ouvert : "t" tableau Excel, "p" programme, "c" comparer (programme.js) */
 const VAP=40;/* résultats montrés d'un coup */
 const vaBase=()=>new Promise((ok,ko)=>{const r=indexedDB.open("classeur-variables",1);r.onupgradeneeded=()=>r.result.createObjectStore("tab",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
 /* comme coTx : terminé seulement quand tout est enregistré ; stockage coupé par l'iPhone : rouvert une fois */
@@ -84,10 +85,14 @@ const vaCarte=(f,r,re)=>`<div class="var"><small>${esc(f.n)}<i>ligne ${r.l}</i><
 /* ---------- Écran ---------- */
 const openVar=()=>{vaArm=false;VAM=VAP;openTst("v","v");if(VAT===null&&!VAE)vaLoad().then(()=>{if(S.tst==="v")renderHome()})};
 const vaPret=x=>({n:x.n,t:x.t,f:x.f.map(f=>({n:f.n,h:f.h<0?[]:f.r[f.h][1],R:f.r.map(([l,c],i)=>({l,c,t:vaN(c.filter(Boolean).join(" | ")),e:i===f.h}))}))});
-async function vaLoad(){VAE="Lecture du tableau…";try{const x=await vaTx("readonly",o=>o.get("1"));VAT=x?vaPret(x):false;VAE=""}catch(e){VAE="";VAT=null;toast("Le tableau n’a pas pu être lu. Reviens sur cette page pour réessayer.")}}
+async function vaLoad(){VAE="Lecture du tableau…";try{const T=await vaTx("readonly",o=>o.getAll()),de=i=>T.find(x=>x.id===i),x=de("1");for(const i of [1,2]){const p=de("p"+i);if(p)VPR[i]=vpPret(p)}VAT=x?vaPret(x):false;VAE=""}catch(e){VAE="";VAT=null;toast("Le tableau n’a pas pu être lu. Reviens sur cette page pour réessayer.")}}
+/* recherche gardée en passant d'un onglet à l'autre : la même variable dans le tableau, puis dans le programme */
+function vaOng(k){VAO=k;VAM=VAP;renderHome();window.scrollTo(0,0)}
+const vaCherche=()=>VAO==="t"?!!VAT:VAO==="p"?!!(VPR[1]||VPR[2]):vpDeux();/* quelque chose à chercher dans cet onglet */
 /* appelée par renderList ; la recherche est la barre du haut (S.q), comme dans Procédures */
-function vaHtml(){const hd='<div class="dh"><button onclick="pgGo(0)">‹ Accueil</button><h2>Variables</h2></div>';
+function vaHtml(){const hd='<div class="dh"><button onclick="pgGo(0)">‹ Accueil</button><h2>Variables</h2></div><div class="seg vas">'+[["t","Tableau"],["p","Programme"],["c","Comparer"]].map(([k,t])=>`<button class="${k===VAO?"on":""}" aria-pressed="${k===VAO}" onclick="vaOng('${k}')">${t}</button>`).join("")+'</div>';
   if(VAE||VAT===null)return hd+`<div class="empty">${esc(VAE||"Le tableau n’a pas encore pu être lu.")}</div>`;
+  if(VAO!=="t")return hd+(VAO==="p"?vpHtml():vcHtml());
   if(!VAT)return hd+'<div class="empty">Aucun tableau sur cet appareil.<br>Importe ton fichier Excel : il reste ici, même sans Internet.</div><div class="acts"><button class="p" onclick="$(\'#vafile\').click()">Importer mon tableau Excel</button></div>';
   if(S.q.trim()){const L=vaTrouve(S.q),W=vaMots(S.q).filter(m=>!m.p&&m.b.length>1)/* surligner chaque « m » n'aiderait pas */,re=W.length?new RegExp(W.map(m=>m.b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+(m.g?"|(?:"+m.g+")(?![a-z0-9°])":"")).join("|"),"g"):null;
     if(!L.length)return hd+'<div class="empty">Aucune variable trouvée.<br>Essaie avec un seul mot, ou le début du numéro.</div>';
@@ -96,7 +101,7 @@ function vaHtml(){const hd='<div class="dh"><button onclick="pgGo(0)">‹ Accuei
     <p class="mut">Tape un défaut, un mot ou un numéro : tous les onglets sont cherchés en même temps. Garde bien ton fichier Excel : il n’est pas dans la sauvegarde de tes fiches.</p>
     <div class="acts"><button onclick="$('#vafile').click()">Remplacer le tableau</button><button class="d" onclick="vaDel()">${vaArm?"Toucher encore pour confirmer":"Retirer de cet appareil"}</button></div>`}
 async function vaDel(){if(!vaArm){vaArm=true;renderHome();setTimeout(()=>{if(vaArm){vaArm=false;if(S.tst==="v")renderHome()}},4000);return}
-  vaArm=false;try{await vaTx("readwrite",o=>o.clear());VAT=false;toast("Tableau retiré de cet appareil.")}catch(e){toast("Impossible de retirer le tableau.")}if(S.tst==="v")renderHome()}
+  vaArm=false;try{await vaTx("readwrite",o=>o.delete("1"));VAT=false;toast("Tableau retiré de cet appareil.")}catch(e){toast("Impossible de retirer le tableau.")}if(S.tst==="v")renderHome()}
 const VAERR={ancien:"Ce fichier est dans un ancien format, ou protégé par un mot de passe. Dans Excel : « Enregistrer sous », format .xlsx, sans mot de passe.",autre:"Ce n’est pas un tableau Excel (.xlsx).",vide:"Ce tableau est vide.","abîmé":"Ce fichier est abîmé."};
 async function vaFile(ev){const f=ev.target.files[0];ev.target.value="";if(!f||VAE)return;
   const dit=(i,n)=>{VAE=`Lecture du tableau… ${i?i+" / "+n:""}`;if(S.tst==="v")renderHome()};dit();
