@@ -340,7 +340,7 @@ async function importFile(e){
   try{
     const z=await unzip(f),
       /* ZIP refait à la main : tout peut être rangé dans un dossier */
-      jn=Object.keys(z).filter(n=>/(^|\/)fiches\.json$/.test(n)&&!n.startsWith("__MACOSX")).sort((a,b)=>a.length-b.length)[0];if(!jn&&Object.keys(z).some(n=>n.endsWith("js/demarrage.js")))throw new Error("code");/* ZIP du bouton « Code » */
+      jn=Object.keys(z).filter(n=>/(^|\/)fiches\.json$/.test(n)&&!n.startsWith("__MACOSX")).sort((a,b)=>a.length-b.length)[0];if(!jn&&Object.keys(z).some(n=>n.endsWith("js/demarrage.js")))throw new Error("code");/* ZIP du bouton « Code » */if(!jn&&Object.keys(z).some(n=>/\.html?$/i.test(n)))throw new Error("cours");
     const pre=jn.slice(0,-11),j=JSON.parse(new TextDecoder().decode(await z[jn]()));
     if(!Array.isArray(j.fiches))throw 0;
     const F=j.fiches.map(fixFiche).filter(Boolean);if(j.fiches.length&&!F.length)throw 0;
@@ -351,7 +351,7 @@ async function importFile(e){
     const d=new Date(j.exportedAt||NaN),le=isNaN(d)?"":" du "+d.toLocaleDateString("fr-FR")+" à "+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});
     $("#impqt").textContent=`La sauvegarde${le} contient ${plural(F.length,"fiche")}. Elle va remplacer ton classeur actuel (${plural(S.fiches.length,"fiche")}).`+(miss?` Attention : dans ce fichier, ${plural(miss,"photo")} ${miss>1?"absentes ou abîmées":"absente ou abîmée"}.`:"");
     openOv("impq");
-  }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":err&&err.message==="code"?"Ce fichier est le code du site, pas tes fiches.":"Fichier non reconnu.")}
+  }catch(err){IMPQ=null;toast(err&&err.message==="abîmé"?"Cette sauvegarde est abîmée : ton classeur n’a pas changé.":err&&err.message==="code"?"Ce fichier est le code du site, pas tes fiches.":err&&err.message==="cours"?"Ce sont tes cours : importe-les avec l’icône « Cours » de l’accueil.":"Fichier non reconnu.")}
   finally{if(PORTE==="vide")porte("vide")}
 }
 function impNo(){IMPQ=null;closeOv("impq")}

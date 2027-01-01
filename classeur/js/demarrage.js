@@ -1,6 +1,7 @@
 /* ---------- Démarrage ---------- */
 (async()=>{
   const lent=setTimeout(()=>{if(PORTE==="attente")porte("lent")},8000);
+  coLoad().catch(()=>{}).then(()=>{if(db&&$("#home").style.display!=="none")renderHome()});/* cours : lus à part, une panne ou une lenteur ici ne bloque jamais les fiches */
   try{db=await openDb();await load();porte(await dejaUtilise()?"":"vide");const m=await DB.get("meta","dirty");S.dirty=!!(m&&m.v);REV=(m&&m.r)||null;await svtLoad();await codeLoad();await cleanup().catch(()=>{});/* le ménage peut attendre la prochaine ouverture */await orgCleanup();
     if(!S.dirty&&!await DB.get("meta","saved"))await sigSave(clSig(S.fiches,S.listes));/* classeur déjà sauvegardé avant l'arrivée des empreintes */
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){db=null;porte("panne")}
