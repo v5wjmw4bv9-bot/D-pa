@@ -109,10 +109,12 @@ button:disabled{opacity:.5}.dh h2{flex:1;margin:0;font-size:1.15rem}
 .hb h1{margin:0;font-size:2rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
 button.lk{background:none;border:0;color:var(--acc);padding:6px 10px;margin-right:-6px;font-weight:600}
 /* badge de sauvegarde : vert « À jour », orange plein et texte blanc « Sauvegarder » (couleur choisie par Gio 22/12) */
-#svb{flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;font-size:.95rem;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
-#svb::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
-#svb.due,#svb.cod,#codeb.cod{background:#d96c00;color:#fff;border-color:#d96c00}
-#svb.due,#svb.cod{box-shadow:0 0 18px rgba(217,108,0,.35)}
+#svb,#svc{flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:20px;font-size:.95rem;color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+#svb::before,#svc::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+#svb.due,#svb.cod,#svc,#codeb.cod{background:#d96c00;color:#fff;border-color:#d96c00}
+#svb.due,#svb.cod,#svc{box-shadow:0 0 18px rgba(217,108,0,.35)}
+/* fiches et code à sauvegarder : les deux boutons côte à côte, à l'accueil seulement (ailleurs le titre n'aurait plus de place) */
+#svc[hidden],body:not(.acc) #svc{display:none}.acc .hb.deux{gap:7px}.acc .deux #svb,.acc .deux #svc{padding:8px 11px;font-size:.88rem}.acc .deux #svb::before,.acc .deux #svc::before{display:none}@media(max-width:359px){.acc .hb.deux h1{font-size:1.5rem}}
 #svt{max-width:620px;margin:-8px auto 0;padding:2px 14px 0;color:var(--mut);font-size:.95rem}
 /* « Mise à jour appli » : à l'accueil seulement, quand une nouvelle version est prête (demarrage.js) */
 #maj{display:none;max-width:620px;margin:0 auto;padding:8px 14px 10px}.maj.acc #maj{display:block}#maj button{display:block;width:100%}
@@ -258,7 +260,7 @@ button.fab{background:linear-gradient(90deg,#3346a8,#4437a0);border-color:#5563c
 /* Mesures et Calculs : pas de bouton, donc pas de place gardée en bas (Gio 31/12) */
 body.sansfab{padding-bottom:12px}.sansfab .cci{margin-bottom:0}
 /* Zoom bloqué (zoom.js met et enlève « fixe ») : accueil, dossiers, Mesures et Calculs, fond vide et boutons compris. Une rangée qui défile de gauche à droite doit être ajoutée à la 2e ligne */
-html.fixe,.fixe *,.fixe #svb{touch-action:pan-y}
+html.fixe,.fixe *,.fixe #svb,.fixe #svc{touch-action:pan-y}
 .fixe .eqb,.fixe .eqb *,.fixe .mqs,.fixe .mqs *{touch-action:pan-x pan-y}
 .fixe body{min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
 
