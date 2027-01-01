@@ -18,12 +18,17 @@ async function coLoad(){COL=((await coTx("readonly",t=>t.objectStore("cours").ge
 const coNb=()=>{if(!COL)return "";const L=COL.filter(c=>!c.s),q=L.filter(c=>/quiz/i.test(c.t)).length,n=L.length-q;return L.length?[n&&n+" cours",q&&q+" quiz"].filter(Boolean).join(" et "):"À importer"};
 /* Même cours d'un ZIP à l'autre : « C01 … » est reconnu à son numéro, même si le titre change ; sinon au titre, sans les numéros de cours (« Quiz C01 à C08 » puis « C01 à C09 ») */
 const coId=t=>{const n=norm(t).trim(),m=/^c\d+\b/.exec(n);return m?m[0]:n.replace(/\bc\d+\b(\s*(a|-)\s*c\d+\b)?/g,"").replace(/[^a-z0-9]+/g," ").trim()||n};
-const openCours=()=>{coArm=false;openTst("u","u")};
-/* liste : appelée par renderList */
-const coHtml=()=>COL?`<div class="dh"><button onclick="goUp('u')">‹ Accueil</button><h2>Cours</h2></div>`
-  +(COL.length?`<div class="ccrows">${COL.map(c=>`<button data-co="${esc(c.id)}" onclick="coOpen(this.dataset.co)">${esc(c.t)}</button>`).join("")}</div>`:'<div class="empty">Aucun cours sur cet appareil.<br>Importe le ZIP de tes cours : ils restent ici, même sans Internet.</div>')
-  +`<div class="acts"><button class="${COL.length?"":"p"}" id="coimp" onclick="$('#cofile').click()">${COL.length?"Importer une nouvelle version":"Importer mes cours"}</button></div>`
-  +(COL.length?`<div class="acts"><button class="d" onclick="coDel()">${coArm?"Toucher encore pour confirmer":"Retirer les cours de cet appareil"}</button></div><p class="mut">Garde bien le ZIP : les cours ne sont pas dans la sauvegarde de tes fiches.</p>`:""):`<div class="dh"><button onclick="goUp('u')">‹ Accueil</button><h2>Cours</h2></div><div class="empty">Les cours n’ont pas encore pu être lus. Reviens dans un instant.</div>`;
+let COG=false;/* ligne « Groupes électrogènes » ouverte */
+const openCours=()=>{coArm=COG=false;openTst("u","u")};
+/* liste : appelée par renderList. Une seule ligne, fermée au départ, qui s'ouvre sur place ; les deux boutons restent en bas de l'écran (Gio 01/01).
+   Le sommaire (s) n'est pas montré, il ferait doublon, mais il reste sur l'appareil : les liens « Tous les cours » s'en servent */
+const coHtml=()=>{const L=COL&&COL.filter(c=>!c.s),n=COL&&COL.length,hd='<div class="dh"><button onclick="goUp(\'u\')">‹ Accueil</button><h2>Cours</h2></div>';
+  if(!COL)return hd+'<div class="empty">Les cours n’ont pas encore pu être lus. Reviens dans un instant.</div>';
+  return hd+(n?`<div class="ccx cox${COG?" on":""}"><button class="cct" id="cogr" aria-expanded="${COG}" onclick="coTit()">Groupes électrogènes<i></i></button><div class="ccrows">${L.map(c=>`<button data-co="${esc(c.id)}" onclick="coOpen(this.dataset.co)">${esc(c.t)}</button>`).join("")}</div></div><p class="mut">Garde bien le ZIP : les cours ne sont pas dans la sauvegarde de tes fiches.</p>`
+      :'<div class="empty">Aucun cours sur cet appareil.<br>Importe le ZIP de tes cours : ils restent ici, même sans Internet.</div>')
+    +`<div id="cobas"><div><button class="${n?"":"p"}" id="coimp" onclick="$('#cofile').click()">${n?"Importer une nouvelle version":"Importer mes cours"}</button>${n?`<button class="d" id="codel" onclick="coDel()">${coArm?"Toucher encore pour confirmer":"Retirer les cours de cet appareil"}</button>`:""}</div></div>`};
+/* sans refaire l'écran : la flèche pivote et la ligne touchée ne bouge pas */
+function coTit(){COG=!COG;const b=$("#cogr");b.parentNode.classList.toggle("on",COG);b.setAttribute("aria-expanded",COG)}
 /* Les réponses et les notes sont gardées : elles reviennent si les cours sont remis */
 async function coDel(){if(!coArm){coArm=true;renderHome();setTimeout(()=>{if(coArm){coArm=false;if(S.tst==="u")renderHome()}},4000);return}
   coArm=false;try{await coTx("readwrite",t=>{t.objectStore("cours").clear()});COL=[];toast("Cours retirés de cet appareil.")}catch(e){toast("Impossible de retirer les cours.")}renderHome()}
