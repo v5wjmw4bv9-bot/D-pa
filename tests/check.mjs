@@ -1079,6 +1079,19 @@ const fg = await pg3.evaluate(async () => { const r = {}, q = s => document.quer
   for (const f of L) await DB.del("fiches", f.id); await load(); renderHome(); return r }).catch(e => ({ erreur: String(e.stack || e), ok: false }));
 ok(Object.values(fg).every(v => v === true), "fiche ouverte dès le toucher, jamais bloquée par une autre, petites images dans Modifier (" + JSON.stringify(fg) + ")");
 
+// fenêtre figée (Gio 01/01) : avec le doigt, la page cachée derrière ne défile jamais, et une case de texte ne retient pas le défilement
+{ const cx = await browser.newContext({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true }), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.goto("file://" + page); await p.waitForTimeout(500);
+  const c = await cx.newCDPSession(p), r = {}, pos = () => p.evaluate(() => [Math.round(scrollY), Math.round((document.querySelector(".ov.on") || {}).scrollTop)]);
+  const doigt = async (y, dy) => { const t = (type, yy) => c.send("Input.dispatchTouchEvent", { type, touchPoints: yy == null ? [] : [{ x: 200, y: yy }] }); await t("touchStart", y); for (let i = 1; i <= 10; i++) { await t("touchMove", y + dy * i / 10); await p.waitForTimeout(16) } await t("touchEnd"); await p.waitForTimeout(300) };
+  await p.evaluate(() => { porte(""); closeOv("restore"); document.getElementById("list").style.height = "3000px"; scrollTo(0, 300); document.getElementById("pvpages").textContent = "Ouverture…"; openOv("pv") });
+  await doigt(600, -250); r.ouverture = (await pos())[0] === 300; await doigt(300, 250); r.ouverture2 = (await pos())[0] === 300;
+  await p.evaluate(() => { closeOv("pv"); E = modelOf("procedure"); E.sections[0].items = [1, 2, 3, 4, 5, 6].map(n => ({ t: "Ligne de texte\n".repeat(9), files: [] })); edOpen() });
+  r.entier = await p.evaluate(() => [...document.querySelectorAll("#edbody .sst textarea")].every(t => t.scrollHeight <= t.clientHeight + 1)); await doigt(300, 250); r.haut = (await pos()).join() === "300,0";
+  await p.evaluate(() => { document.querySelectorAll("#edbody .sst textarea")[2].scrollIntoView({ block: "center" }) }); const a = await pos(); await doigt(400, -150); const b = await pos(); r.surTexte = b[1] > a[1] + 80 && b[0] === 300;
+  const y = b[1]; await p.evaluate(() => addItem(0)); r.place = (await pos())[1] === y; await p.evaluate(() => { document.getElementById("ed").scrollTop = 1e6 }); await doigt(600, -250); r.bas = (await pos())[0] === 300;
+  await p.evaluate(async () => { await dropDraft(); closeOv("ed"); E = null }); await doigt(600, -150); r.accueil = (await pos())[0] > 380;
+  ok(Object.values(r).every(Boolean), "au doigt, une fenêtre ne se fige pas : rien ne défile derrière, texte des étapes entier (" + JSON.stringify(r) + ")"); await cx.close() }
+
 // aperçu net sur ordinateur : un point dessiné = un point de l'écran, aussi après un changement de fenêtre ; au doigt (iPhone), toujours dessiné en grand
 for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 }, deviceScaleFactor: 1.25 }], ["iPhone", { viewport: { width: 393, height: 760 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true }]]) {
   const cx = await browser.newContext(o), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e))); await p.goto("file://" + page); await p.waitForTimeout(500);

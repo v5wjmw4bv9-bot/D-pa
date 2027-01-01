@@ -2,7 +2,7 @@
 let adding=null;
 let eqOn=new Set();/* équipements affichés dans la fiche ouverte (choisis dans le menu, même encore vides) */
 let E0="";
-function edOpen(fromDraft){adding=null;ISOP=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";$("#edok").textContent=E&&E.sections.some(s=>s.form==="sign")?"Terminer":"Enregistrer";edTitle();openOv("ed")}
+function edOpen(fromDraft){adding=null;ISOP=null;eqOn=new Set(EQUIP.map(x=>x[0]).filter(k=>eqVals(E,k).length));edOn=true;E0=fromDraft?"":JSON.stringify(E);edHtml();const ex=E&&S.fiches.some(f=>same(f.id,E.id));$("#edx").style.display=ex?"flex":"none";$("#edok").textContent=E&&E.sections.some(s=>s.form==="sign")?"Terminer":"Enregistrer";edTitle();openOv("ed");txtGrand()}
 /* Brouillon : la fiche en cours est gardée automatiquement tant qu'elle n'est pas enregistrée */
 let edOn=false,draftSnap="";
 async function saveDraft(){if(!edOn||!E||!db)return;const j=JSON.stringify(E);if(j===draftSnap)return;
@@ -241,7 +241,11 @@ function toSimple(){if(!toSimpleOk(E))return;const st=newSection("etapes","Étap
 /* un seul bouton : l'iPhone propose lui-même « Prendre une photo » ou « Photothèque » (choix de Gio 19/12) */
 /* choix de la qualité à chaque ajout de photo (Gio 22/12 : détails d'un schéma ou d'un écran illisibles) */
 function galGo(i,j){PICK={i,j};openOv("qual")}
-function edHtml(){
+/* Texte toujours affiché en entier : une case qui défile dedans retenait le doigt, et la page semblait figée (Gio 01/01) */
+function txtGrand(){const T=[...$("#edbody").querySelectorAll("textarea")];T.map(t=>t.scrollHeight>t.clientHeight+1?t.scrollHeight+t.offsetHeight-t.clientHeight:0).forEach((h,k)=>{if(h)T[k].style.height=h+"px"})}
+$("#edbody").addEventListener("input",txtGrand);window.addEventListener("resize",txtGrand);
+function edHtml(){const e=$("#ed"),y=e.scrollTop;edDraw();txtGrand();if(e.scrollTop!==y)e.scrollTop=y}
+function edDraw(){
   $("#edbody").classList.toggle("isoed",E.iso===2);
   if(E.simple&&E.sections.some(s=>s.type==="etapes")){$("#edbody").innerHTML=simpleHtml();hydrate($("#edbody"));return}
   const cats=[...new Set(S.fiches.map(f=>f.categorie).filter(Boolean))];

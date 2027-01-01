@@ -10,7 +10,7 @@ const zoomRends=()=>{clearTimeout(ZT);ZT=null;ZMETA.content=ZVUE};
 /* Retour d'une fiche zoomée : l'échelle maximale est mise à 1 un court instant, ce qui remet la page à sa taille normale.
    Tant qu'elle est encore agrandie, le zoom n'est PAS bloqué : on peut toujours la réduire avec les doigts, jamais rester coincé en grand */
 function zoomMaj(){const ok=zoomPermis(),grand=!!window.visualViewport&&window.visualViewport.scale>1.01;
-  document.documentElement.classList.toggle("fixe",!ok&&!grand);
+  document.documentElement.classList.toggle("fixe",!ok&&!grand);document.documentElement.classList.toggle("zoome",grand);
   if(ok){if(ZT)zoomRends();ZESSAI=false}
   else if(!grand)ZESSAI=false;
   else if(!ZESSAI){ZESSAI=true;ZMETA.content=ZVUE+", minimum-scale=1, maximum-scale=1";ZT=setTimeout(zoomRends,400)}}
