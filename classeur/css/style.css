@@ -30,6 +30,10 @@ button.d{color:var(--bad)}
 /* fond assombri derrière une fenêtre : rien tout en haut, car l’iPhone ne peut pas assombrir la zone de l’heure (sinon coupure) */
 .ov{display:none;position:fixed;inset:0;z-index:30;background:linear-gradient(transparent,rgba(0,0,0,.6) 90px);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
 .ov.on{display:block}
+/* Le doigt ne fait jamais défiler la page cachée derrière une fenêtre : sur l’iPhone, la fenêtre semblait figée jusqu’au retour (Gio 01/01).
+   Safari ne le respecte que si la fenêtre peut défiler : ::after la rend toujours plus haute d’un point. Page agrandie à deux doigts (« zoome », zoom.js) : laissé libre, pour voir toute la page */
+html:not(.zoome) .ov{overscroll-behavior-y:contain}
+@media (hover:none){.ov::after{content:"";position:absolute;top:100%;left:0;width:1px;height:1px;pointer-events:none}}
 .box{background:var(--boxbg,var(--bg));border-radius:12px;padding:16px;max-width:560px;margin:10px auto}
 .box h2{margin:0 0 4px}
 label{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:14px 0 5px;font-size:.95rem}
