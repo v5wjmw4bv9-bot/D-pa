@@ -4,7 +4,8 @@
    Chiffres lus dans les notices : Stamford (0,3 à 0,9 V en direct, au moins 20 MΩ en inverse, varistance plus de 100 MΩ, jeu de six diodes à changer) ;
    Leroy-Somer et Mecc Alte ne donnent aucune valeur en volts (la diode doit passer dans un seul sens). Entrefer : seule la notice 5382 (LSA 52.3 / 53.2 / 54.2) donne une tolérance. */
 const dioS=f=>f.sections.find(s=>s.form==="isodio"),dioOn=f=>f.iso===2&&!!dioS(f)&&dioS(f).data.on==="1";
-const DIOB=[["","—"],["OL","OL (bloque)"],["P","Passe : court-circuit"],["C","OL dans les 2 sens : coupée"]],DIOV=[["","—"],["OL","OL dans les 2 sens"],["P","Passe : court-circuit"],["B","Brûlée ou abîmée"],["A","Pas de varistance"]],DIOR=[["","—"],["OK","OK"],["HS","HS"]],DIOE=[["","—"],...["Conforme","À surveiller","Non conforme"].map(x=>[x,x])];
+/* choix courts : ils tiennent dans la case de l'iPhone et disent lequel est normal (Gio 01/01) */
+const DIOB=[["","—"],["OL","OL : bon"],["P","Passe : HS"],["C","Coupée : HS"]],DIOV=[["","—"],["OL","OL : bon"],["P","Passe : HS"],["B","Abîmée : HS"],["A","Aucune"]],DIOR=[["","—"],["OK","OK"],["HS","HS"]],DIOE=[["","—"],...["Conforme","À surveiller","Non conforme"].map(x=>[x,x])];
 const DIOPT=["Haut","Droite","Bas","Gauche"],dioTyp=f=>String(isoD(f,"isoident").type||""),dioStam=f=>isoD(f,"isoident").constr==="stam";
 /* 12 diodes (6 + 6) : LSA 49.3, LSA 50.2 et TAL 049 ; 6 (3 + 3) pour les autres */
 const dioNb=f=>+dioS(f).data.nb||(isoD(f,"isoident").constr==="ls"&&/49[.,]3|50[.,]2|tal ?0?49/i.test(dioTyp(f))?12:6);
@@ -12,7 +13,7 @@ const dioTol=f=>isoD(f,"isoident").constr==="ls"&&/5(2[.,]3|3[.,]2|4[.,]2)/.test
 /* résultat calculé ; "" = pas assez de mesures, ou au technicien de juger */
 function dioCalc(D,n){const p=nb(D["p"+n]),b=D["b"+n];if(b==="P"||b==="C"||(p!=null&&p<=0))return "HS";return p==null?"":p<.3||p>.9?"?":b==="OL"?"OK":""}
 const dioAuto=(f,k)=>{const D=dioS(f).data;if(k==="vr")return D.v==="OL"?"OK":D.v==="P"||D.v==="B"?"HS":"";if(k==="ar"||k==="xr"){const e=dioEnt(f,k[0]);return e&&e.n===4&&e.tol!=null?(e.ec<=e.tol+1e-9?"Conforme":"Non conforme"):""}
-  const r=dioCalc(D,k.slice(1));return r==="?"?(dioStam(f)?"HS":""):r};
+  const r=dioCalc(D,k.slice(1));return r==="?"?(dioStam(f)&&nb(D["p"+k.slice(1)])<=3?"HS":""):r/* plus de 3 V : erreur de saisie ou d'unité, jamais un HS automatique */};
 /* moyenne et plus grand écart ; tolérance rotor / stator : courbe de la notice 5382 (20 % jusqu'à 3 mm, 15 % de 4 à 12, 10 % au-dessus de 18, paliers entre) */
 function dioEnt(f,k){const D=dioS(f).data,V=[1,2,3,4].map(n=>nb(D[k+n])).filter(v=>v!=null&&v>0);if(!V.length)return null;const m=V.reduce((a,b)=>a+b,0)/V.length;
   return {n:V.length,m,ec:Math.max(...V.map(v=>Math.abs(v-m))),tol:k==="a"&&dioTol(f)?(m<=3?.2*m:m<4?.6:m<=12?.15*m:m<=18?1.8:.1*m):null}}
@@ -24,17 +25,27 @@ function dioAdd(f){const s=newSection("form","Diodes tournantes et entrefer","is
 function dioSet(el){const s=dioS(E);if(!s)return;s.data.on=el.checked?"1":"";edHtml();if(el.checked){const h=document.getElementById("isodio");if(h)h.scrollIntoView({block:"start"})}}
 /* résultats remplis tout seuls ; un choix à la main est gardé, sauf s'il est meilleur que le calcul */
 function dioMaj(){if(!E||!dioOn(E))return;const D=dioS(E).data;["ar","xr",...dioKeys(E)].forEach(k=>{const a=dioAuto(E,k);if(!D["m"+k]||a==="HS"||a==="Non conforme")D[k]=a||(D["m"+k]?D[k]:"");if(a==="HS"||a==="Non conforme")delete D["m"+k];const e=document.querySelector(`#isodio [data-k="${k}"]`);if(e)e.value=D[k]||""});
-  ["a","x"].forEach(k=>{const e=document.getElementById("dioe-"+k);if(e)e.textContent=dioEntT(E,k)});const b=document.getElementById("diob");if(b)b.innerHTML=dioBilH(E)}
+  ["a","x"].forEach(k=>{const e=document.getElementById("dioe-"+k);if(e)e.textContent=dioEntT(E,k)});dioAideMaj();const b=document.getElementById("diob");if(b)b.innerHTML=dioBilH(E)}
 document.addEventListener("change",e=>{const t=e.target;if(!E||!t.closest||!t.closest("#isodio"))return;const k=t.dataset.k||"",D=dioS(E).data;if(/^([avx]r|r\d+)$/.test(k)){if(t.value)D["m"+k]=1;else delete D["m"+k]}if(k==="nb"){edHtml();return}dioMaj()});
+/* phrase sous chaque diode : ce qui manque pour que le résultat se mette tout seul, ou pourquoi il est mauvais (Gio 01/01) */
+function dioAide(f,n){const D=dioS(f).data,t=String(D["p"+n]||"").trim(),p=nb(t),b=D["b"+n];
+  if(b==="P")return "HS : le courant passe aussi dans le sens bloquant, la diode est en court-circuit.";if(b==="C")return "HS : le courant ne passe dans aucun sens, la diode est coupée.";
+  if(p==null)return b==="OL"?"Il manque le sens passant.":"";if(p<=0)return "HS : court-circuit.";
+  if(p<.3||p>.9)return p<=3&&dioStam(f)?"HS : "+t+" V, la notice Stamford demande 0,3 à 0,9 V.":"⚠ "+t+" V : pas normal, il faut entre 0,3 et 0,9 V. "+(p>=300&&p<=900?"Ton appareil est sans doute en mV : écris "+fr(p/1000)+".":"Vérifie la valeur et refais la mesure.");
+  return b!=="OL"?"Il manque le sens bloquant : inverse les deux pointes, puis choisis ce que tu lis.":D["mr"+n]&&D["r"+n]==="HS"?"Les deux sens sont bons, mais tu as choisi HS. Remets « — » pour revenir au calcul.":"✓ Les deux sens sont bons."}
+const dioCoul=t=>/^(HS|⚠)/.test(t)?"#f87171":t[0]==="✓"?"#4ade80":"#fbbf24";
+function dioAideMaj(){document.querySelectorAll("#isodio [data-aide]").forEach(e=>{const t=dioAide(E,+e.dataset.aide);if(e.textContent!==t){e.textContent=t;e.style.color=dioCoul(t)}})}
+/* réaction dès la frappe, sans attendre la sortie de la case ; « 0 » ou « 0, » = frappe pas finie */
+document.addEventListener("input",e=>{const t=e.target,k=t.dataset&&t.dataset.k||"";if(!E||!/^p\d+$/.test(k)||!t.closest("#isodio")||/^0?[.,]?0*$/.test(t.value.trim())&&t.value.trim())return;if(dioCalc(dioS(E).data,k.slice(1))==="OK")dioMaj();else dioAideMaj()});
 const dioEntT=(f,k)=>{const e=dioEnt(f,k),r=x=>fr(Math.round(x*100)/100);return e?`Moyenne ${r(e.m)} mm, plus grand écart ${r(e.ec)} mm (${fr(Math.round(e.ec/e.m*100))} %)`+(e.tol!=null?`, permis ${r(e.tol)} mm`:"")+(e.n<4?". Il faut 4 points.":""):""};
-function dioBilH(f){const D=dioS(f).data,b=dioBilan(f),h=[...Array(dioNb(f)).keys()].map(n=>n+1).filter(n=>dioCalc(D,n)==="?"),col={"Non conforme":"#b91c1c","À surveiller":"#b45309",Conforme:"#15803d"}[b]||"var(--line)";
-  return `<div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${b?"Résultat de cette page : "+b:"Résultat de cette page : il reste des contrôles à remplir."}</div>`+(h.length&&!dioStam(f)?`<p style="margin:6px 0">⚠ Diode ${h.map(n=>"D"+n).join(", ")} : valeur inhabituelle (hors de 0,3 à 0,9 V). Refais la mesure, puis choisis le résultat.</p>`:"")}
-function dioH(i,D){const N=dioNb(E),L=(k,l,h,w)=>`<div class="fl${w?" w":""}"><span>${l}</span>${h}</div>`,I=k=>`<input inputmode="decimal" data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="ein(this)">`;
+function dioBilH(f){const D=dioS(f).data,b=dioBilan(f),col={"Non conforme":"#b91c1c","À surveiller":"#b45309",Conforme:"#15803d"}[b]||"var(--line)";
+  return `<div style="border-left:5px solid ${col};padding:6px 10px;margin:8px 0;font-weight:600">${b?"Résultat de cette page : "+b:"Résultat de cette page : il reste des contrôles à remplir."}</div>`}
+function dioH(i,D){const N=dioNb(E),L=(k,l,h,w)=>`<div class="fl${w?" w":""}"><span>${l}</span>${h}</div>`,I=(k,ex)=>`<input inputmode="decimal"${ex?` placeholder="${ex}"`:""} data-s="${i}" data-d="1" data-k="${k}" value="${esc(D[k]||"")}" oninput="ein(this)">`;
   const ent=(k,t)=>`<div class="pal"><b>${t}</b><div class="g">${DIOPT.map((p,n)=>L("",p+" (mm)",I(k+(n+1)))).join("")}${L("","Résultat",isoSelH(i,k+"r",D[k+"r"],DIOE),1)}</div><p class="mut" id="dioe-${k}">${esc(dioEntT(E,k))}</p></div>`;
-  return `<div id="isodio" class="isoed"><b>Diodes tournantes et entrefer</b><p class="mut">Machine arrêtée et consignée. Débranche les diodes avant de les mesurer, multimètre sur « test diode ».</p>
+  return `<div id="isodio" class="isoed"><b>Diodes tournantes et entrefer</b><p class="mut">Machine arrêtée et consignée. Débranche les diodes avant de les mesurer, multimètre sur « test diode ».</p><p class="mut">« OK » se met tout seul quand les deux sens sont remplis et bons : <b>0,3 à 0,9 V</b> dans le sens passant, <b>OL</b> dans l’autre sens (le courant ne passe pas).</p>
   <div class="g">${L("","Nombre de diodes",isoSelH(i,"nb",String(N),[["6","6 (3 + et 3 −)"],["12","12 (6 + et 6 −)"]]),1)}</div>`
-  +[...Array(N).keys()].map(n=>{const k=n+1;return `<div class="pal"><b>Diode D${k} (pont ${n<N/2?"+":"−"})</b><div class="g">${L("","Sens passant (V)",I("p"+k))}${L("","Sens bloquant",isoSelH(i,"b"+k,D["b"+k],DIOB))}${L("","Résultat",isoSelH(i,"r"+k,D["r"+k],DIOR),1)}</div></div>`}).join("")
-  +`<div class="pal"><b>Varistance</b><div class="g">${L("","Mesure",isoSelH(i,"v",D.v,DIOV))}${L("","Résultat",isoSelH(i,"vr",D.vr,DIOR))}</div></div>`
+  +[...Array(N).keys()].map(n=>{const k=n+1;return `<div class="pal"><b>Diode D${k} (pont ${n<N/2?"+":"−"})</b><div class="g">${L("","Sens passant (V)",I("p"+k,"ex : 0,5"))}${L("","Sens bloquant",isoSelH(i,"b"+k,D["b"+k],DIOB))}${L("","Résultat",isoSelH(i,"r"+k,D["r"+k],DIOR),1)}</div><p class="mut" data-aide="${k}" style="margin:6px 0 0;color:${dioCoul(dioAide(E,k))}">${esc(dioAide(E,k))}</p></div>`}).join("")
+  +`<div class="pal"><b>Varistance</b><div class="g">${L("","Dans les 2 sens",isoSelH(i,"v",D.v,DIOV))}${L("","Résultat",isoSelH(i,"vr",D.vr,DIOR))}</div></div>`
   +`<p class="mut">Entrefer : facultatif. Mesure 4 points, à 90° l’un de l’autre. ${dioTol(E)?"Tolérance de la notice Leroy-Somer appliquée. Machine à deux paliers : la notice dit que ce contrôle n’est pas nécessaire.":"Je n’ai pas de tolérance pour ce modèle : choisis toi-même le résultat."}</p>`+ent("a","Entrefer alternateur (rotor / stator)")+ent("x","Entrefer excitatrice")
   +`<div class="g">${L("","Observations de cette page",`<textarea data-s="${i}" data-d="1" data-k="obs" oninput="ein(this)" style="min-height:80px" spellcheck="true" lang="fr">${esc(D.obs||"")}</textarea>`,1)}</div><div id="diob">${dioBilH(E)}</div></div>`}
 /* dessin pour le client : alternateur vu de face, entrefer agrandi, points de mesure 1 à 4 */
