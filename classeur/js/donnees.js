@@ -108,16 +108,17 @@ async function setDirty(v){if(v)CHGN++;if(v&&await sigSame())v=false;S.dirty=v;R
 async function tabSync(){if(!db||edOn||(EXP&&EXP.busy))return;
   try{const m=await DB.get("meta","dirty");if(!m||!m.r||m.r===REV||edOn)return;REV=m.r;S.dirty=!!m.v;CHGN++;await svtLoad();await load();if(PORTE==="vide")porte("");/* sauvegarde remise dans un autre onglet */if($("#home").style.display!=="none")renderHome()}catch(e){}}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")tabSync()});
-/* Rappel discret : le badge devient orange tant que des changements ne sont pas exportés (« Sauvegarder »), puis tant que le code d'une nouvelle version du site n'est pas enregistré (« Code », Gio 30/12) */
-function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length)),c=codeDue();b.classList.toggle("due",d);b.classList.toggle("cod",!d&&c);b.textContent=d?"Sauvegarder":c?"Code":"À jour";$("#codeb").classList.toggle("cod",c);svtShow()}
+/* Rappel discret : le badge devient orange tant que des changements ne sont pas exportés (« Sauvegarder »), puis tant que le code d'une nouvelle version du site n'est pas enregistré (« Code », Gio 30/12). Les deux à faire : deux boutons orange côte à côte à l'accueil (#svc, Gio 01/01) */
+function saveMark(){const b=$("#svb"),d=!!(S.dirty&&(S.fiches.length||phIds().length)),c=codeDue();b.classList.toggle("due",d);b.classList.toggle("cod",!d&&c);b.textContent=d?"Sauvegarder":c?"Code":"À jour";$("#codeb").classList.toggle("cod",c);$("#svc").hidden=!(d&&c);b.parentNode.classList.toggle("deux",d&&c);svtShow()}
 /* Badge : toucher l'orange lance la sauvegarde. Appui long ou clic droit, vert ou orange : écran Exporter / Importer (choix de Gio 28/12) */
 let SVL=false;
-function svbGo(){if(SVL){SVL=false;return}if($("#svb").classList.contains("due")){openMenu();exportAll()}else if(codeDue()){openMenu();codeSave()}else toast("Tout est sauvegardé. Appui long ou clic droit pour importer.")}
-(()=>{const b=$("#svb");let T=null,x=0,y=0;const stop=()=>{clearTimeout(T);T=null},go=()=>{stop();SVL=true;openMenu()};
+function svcGo(){if(SVL){SVL=false;return}openMenu();codeSave()}
+function svbGo(){if(SVL){SVL=false;return}if($("#svb").classList.contains("due")){openMenu();exportAll()}else if(codeDue())svcGo();else toast("Tout est sauvegardé. Appui long ou clic droit pour importer.")}
+["#svb","#svc"].forEach(s=>{const b=$(s);let T=null,x=0,y=0;const stop=()=>{clearTimeout(T);T=null},go=()=>{stop();SVL=true;openMenu()};
   b.addEventListener("pointerdown",e=>{SVL=false;stop();if(e.button)return;x=e.clientX;y=e.clientY;T=setTimeout(go,500)});
   b.addEventListener("pointermove",e=>{if(T&&Math.hypot(e.clientX-x,e.clientY-y)>8)stop()});
   ["pointerup","pointercancel","pointerleave"].forEach(n=>b.addEventListener(n,stop));
-  b.addEventListener("contextmenu",e=>{e.preventDefault();if(!SVL)go()})})();
+  b.addEventListener("contextmenu",e=>{e.preventDefault();if(!SVL)go()})});
 /* Heure de la dernière sauvegarde, sous le titre de l'accueil */
 let SVT=null;
 function svtShow(){const e=$("#svt"),on=SVT&&document.body.classList.contains("acc");e.style.display=on?"":"none";if(!on)return;
