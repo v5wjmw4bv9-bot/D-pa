@@ -16,10 +16,10 @@ function edCancel(){const id=E&&E.id;dropDraft();closeOv("ed");
 function edTitle(){const t=$("#edt");if(!t||!E)return;t.textContent=String(E.titre||"").trim()||(Object.values(MODELES).find(m=>m.cat===E.categorie)||{}).nom||"Nouvelle fiche"}
 /* Flèche retour en haut de la fiche : sans modification, on part tout de suite ;
    sinon une fenêtre propose « Enregistrer » ou « Supprimer les modifications » */
-/* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12 */
+/* Nouvelle fiche laissée vide : la flèche retour ramène directement à « Nouvelle fiche » (ou « Fiche client »), demandé par Gio 21/12, ou au dossier d'où elle a été ouverte */
 function edBack(){if(ADDN){toast("Un instant : photos en cours d’ajout…");addEnd().then(()=>{if(edOn)edBack()});return}
   refFlush();
-  if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu&&!isoPrec(E)&&!ccBtns(E).length/* ouverte depuis « À écrire » : retour à cette liste */){openOv("tpl");if(cl){TPLC=true;tplButtons()}}return}
+  if(!(E&&JSON.stringify(E)!==E0)){const neu=E&&!S.fiches.some(f=>same(f.id,E.id)),cl=TPLE;edCancel();if(neu&&!isoPrec(E)&&!ccBtns(E).length/* ouverte depuis « À écrire » : retour à cette liste */){if(cl)tplCl();else if(!TPLP.includes(tplIci())/* ouverte directement depuis son dossier : retour au dossier (Gio 01/01) */)openOv("tpl")}return}
   const neu=!S.fiches.some(f=>same(f.id,E.id));$("#edqd").textContent=neu?"Supprimer la fiche":"Supprimer les modifications";openOv("edq")}
 function edqGo(save){closeOv("edq");if(save)edSave();else edCancel()}
 /* la copie reprend ce qui est à l'écran (même pas encore enregistré) */

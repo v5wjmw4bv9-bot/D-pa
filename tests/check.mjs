@@ -886,6 +886,18 @@ const vb = await pg.evaluate(async () => { const on = i => document.getElementBy
   document.getElementById("tplcl").click(); await useModel("essai"); edBack(); const b = on("tpl") && TPLC && !on("ed");
   closeOv("tpl"); return a && b && S.fiches.length === n });
 ok(vb, "fiche vide + retour : revient à Nouvelle fiche / Fiche client sans rien enregistrer");
+// « + Nouvelle fiche » ouvre directement la bonne fiche selon le dossier (Gio 01/01) ; laissée vide, rien n'est gardé
+const fbd = await pg.evaluate(async () => { const r = {}, on = i => document.getElementById(i).classList.contains("on"), z = () => new Promise(f => setTimeout(f, 60)), fab = async () => { document.getElementById("fab").click(); await z() };
+  const noms = () => [...document.querySelectorAll("#tplbtns .nm")].length, ret = () => document.querySelector("#tplbtns .hback").click(), nom = () => document.getElementById("fab").textContent, n = (await DB.all("fiches")).length;
+  document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")); if ($("#sheet").style.display !== "none") closeSheet();
+  for (const k of ["depannage", "procedure", "experience"]) { openAuto(AUTO.findIndex(a => a[0] === MODELES[k].cat)); r[k + "Nom"] = nom() === { depannage: "+ Nouveau dépannage", procedure: "+ Nouvelle procédure", experience: "+ Nouvelle expérience" }[k]; await fab();
+    r[k] = on("ed") && !on("tpl") && E.categorie === MODELES[k].cat; await saveDraft(); edBack(); await z();
+    r[k + "Retour"] = !on("ed") && !on("tpl") && !on("edq") && S.auto === MODELES[k].cat && !(await DB.get("meta", "draft")) }
+  openClient(ALLC); r.clientsNom = nom() === "+ Nouvelle fiche client"; await fab(); r.clients = on("tpl") && TPLC && noms() > 4; await useModel("essai"); edBack(); r.clientsVide = on("tpl") && TPLC; ret(); r.clientsRetour = !on("tpl") && S.client === ALLC;
+  goUp("c"); r.accueilNom = nom() === "+ Nouvelle fiche"; await fab(); r.accueil = on("tpl") && !TPLC && noms() === 4; document.getElementById("tplcl").click(); ret(); r.accueilClient = on("tpl") && !TPLC && noms() === 4; ret(); r.ferme = !on("tpl");
+  S.af = true; await fab(); r.aFinir = on("tpl") && noms() === 4; closeOv("tpl"); S.af = false; renderHome();
+  r.rien = (await DB.all("fiches")).length === n && S.fiches.length === n; return r });
+ok(Object.values(fbd).every(x => x === true), "« + Nouvelle fiche » : la bonne fiche selon le dossier, rien gardé si elle reste vide (" + JSON.stringify(fbd) + ")");
 // Retours d'expérience : fiche à cinq questions, lien facultatif, « Déjà vécu » à l'écran seulement, export et import
 const xp = await pg.evaluate(async () => { const r = {}, off = () => document.querySelectorAll(".ov.on").forEach(o => o.classList.remove("on")), q = x => document.querySelector(x), n0 = S.fiches.length; off();
   const d = modelOf("depannage"); d.titre = "Zz ne démarre pas"; d.automate = "APM 802"; d.sections[0].items[0].t = "Contrôler"; d.updatedAt = 1; await DB.put("fiches", d); await load(); const avant = JSON.stringify(S.fiches.find(f => f.id === d.id));

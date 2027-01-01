@@ -320,7 +320,7 @@ function renderHome(){renderList();
   else{b.style.display="none";b.onclick=null;t.textContent="Classeur";t.classList.remove("in")}
   document.body.classList.toggle("acc",!(back&&h));/* accueil : gros bouton en bas, heure de la sauvegarde */
   /* Mesures et Calculs : pas de « + Nouvelle fiche », ni la place qui lui est gardée en bas (Gio 31/12) */
-  const fi=$("#sheet").style.display!=="none";$("#fab").style.display=S.tst||fi?"none":"";document.body.classList.toggle("sansfab",!!S.tst&&!fi);svtShow()}
+  const fi=$("#sheet").style.display!=="none";$("#fab").textContent=fabNom();$("#fab").style.display=S.tst||fi?"none":"";document.body.classList.toggle("sansfab",!!S.tst&&!fi);svtShow()}
 function qClear(){S.q="";const q=$("#q");if(q)q.value="";renderHome()}
 function renderList(){
   saveMark();const el=$("#list");el.style.setProperty("--fd",ICOL[topKey()]||"");
@@ -343,7 +343,7 @@ function renderList(){
     const SUB=buildFD(base,k),hasSub=SUB.includes('data-key');
     el.innerHTML=`<div class="dh"><button onclick="goUp('d:'+S.pd)">${upLbl(k)}</button><h2>${esc(S.pd)}</h2></div>
     <div class="row" style="margin-bottom:12px"><input id="dr${i}" value="${esc(S.pd)}" onkeydown="if(event.key==='Enter')dirRen(${i})"><button onclick="dirRen(${i})">Renommer</button><button class="d" onclick="dirDel(${i},this)">Supprimer</button></div>`
-    +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(f=>cardHtml(f)).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « + Nouvelle fiche » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
+    +SUB+newHere(k)+(hasSub&&L.length?'<div class="k">Fiches</div>':"")+(L.length?L.map(f=>cardHtml(f)).join(""):'<div class="empty">Aucune fiche dans ce dossier.<br>Touche « '+fabNom()+' » ici, ou ouvre une fiche, « Modifier », et choisis ce dossier dans le menu « Dossier ».</div>');return}
   /* Procédures / Dépannage / Expérience : équipements sur une rangée, fiches juste dessous sur la même page (choix de Gio 28/12, voir autoHtml) */
   if(S.auto!=null){if(qa){const k="a:"+qa[0],L=base.filter(f=>autoOf(f)===qa&&!inSub(f,k)),X=[".eqb",".mqs"].map(c=>{const e=el.querySelector(c);return e?e.scrollLeft:0});
     el.innerHTML=`<div class="dh"><button onclick="goUp('${esc(k)}')">‹ Accueil</button><h2>${esc(qa[2])}</h2></div>`+buildFD(base,k)/* pas de « + Nouveau dossier ici » : tout se range tout seul avec les équipements (choix de Gio) */+autoHtml(L);
