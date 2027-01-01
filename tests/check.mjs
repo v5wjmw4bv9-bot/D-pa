@@ -1759,8 +1759,8 @@ console.log("3. Ouverture sans Internet");
     "xl/worksheets/s2.xml": FE(L(1, C("A1", "Liste inventée")) + L(3, C("B3", "Groupe"), C("C3", "Adresse"), C("D3", "Texte")) + L(4, C("B4", "Ventilation"), '<c r="C4" s="1"><v>12</v></c>', C("D4", "Temps de marche")) + L(5, '<c r="C5" s="2"><v>1.5</v></c>', C("D5", "Alarme T° huile")), '<mergeCells count="1"><mergeCell ref="B4:B5"/></mergeCells>'),
     "xl/worksheets/s3.xml": FE(L(7, C("A7", "%M1.2.3"), C("B7", "Température palier DE"), C("C7", "défaut"))) };
   await donne({ "a.txt": "a" }); r.autre = /pas un tableau Excel/.test(await dit()); await donne(null, [0xd0, 0xcf, 0x11, 0xe0, 1, 1]); r.ancien = /\.xlsx, sans mot de passe/.test(await dit());
-  await donne(X); r.import = /3 onglets · 8 lignes/.test(await p.textContent("#list")) && await p.isVisible("#q");
-  const ch = async q => { await p.fill("#q", q); return p.evaluate(() => [...document.querySelectorAll("#list .var")].map(e => e.querySelector("small").textContent)) };
+  await donne(X); r.import = /3 onglets/.test(await dit()) && await p.evaluate(() => VAT[0].f.reduce((n, f) => n + f.R.length, 0)) === 8 && await p.isVisible("#q");
+  const ch = async q => { await p.fill("#q", q); return p.evaluate(() => [...document.querySelectorAll("#list .var")].map(e => e.querySelector("small")?.textContent)) };
   const E3 = "Entréesligne 3", M7 = "Motsligne 7", D5 = "Défauts & alarmesligne 5";
   r.numero = (await ch("M1.2.3")).join() === [E3, M7, "Entréesligne 2"].join(); r.numero2 = (await ch("m 1.2.3"))[0] === E3;
   r.ligne = await p.evaluate(() => { const e = document.querySelector("#list .var"); return e.textContent.includes("VariableM1.2.3DescriptionDéfaut température <eau>") && e.querySelector("mark").textContent });
@@ -1768,7 +1768,7 @@ console.log("3. Ouverture sans Internet");
   r.mots = (await ch("temperature defaut")).join() === [E3, M7, D5].join() && (await ch("défauts de température")).length === 3;/* « Alarme T° » compris, « Temps » non */
   r.fusion = (await ch("ventilation 1.5")).join() === D5 && /GroupeVentilationAdresse1,50TexteAlarme/.test(await p.textContent("#list .var")); r.format = (await ch("0012")).length === 1; r.rien = (await ch("zzz")).length === 0;
   await p.evaluate(() => goUp("v")); await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.garde = (await ch("M1.2.3")).length === 3;
-  await donne({ "a.txt": "a" }); r.intact = /n’a pas changé/.test(await dit()) && (await ch("M1.2.3")).length === 3;
+  await donne({ "a.txt": "a" }); r.intact = /n’ont pas changé/.test(await dit()) && (await ch("M1.2.3")).length === 3;
   r.horsFiches = await p.evaluate(async () => !(await DB.keys("fiches")).length && !JSON.stringify(S.listes).includes("M1.2"));
   /* programme de l'automate (texte inventé) : nom exact compté, description venant du tableau, comparaison de deux programmes ; rien perdu quand le tableau est retiré */
   const prog = async (i, buffer) => { await p.evaluate(i => { VPI = i }, i); await p.setInputFiles("#vpfile", { name: `p${i}.txt`, mimeType: "text/plain", buffer }); await p.waitForTimeout(300) }, txt = () => p.textContent("#list");
@@ -1781,7 +1781,16 @@ console.log("3. Ouverture sans Internet");
   await ch("M1.2.4"); r.compFiltre = /1 modifiée(?!s)/.test(await txt()) && await p.evaluate(() => document.querySelectorAll("#list .vd").length) === 1; await ch("");
   r.diff = await p.evaluate(() => { let g = 7; const h = n => (g = g * 48271 % 2147483647) % n; for (let t = 0; t < 200; t++) { const A = Array.from({ length: h(25) }, () => "l" + h(t % 2 ? 6 : 50)), B = A.slice(); for (let k = h(6); k--;) B.splice(h(B.length + 1), h(3), "l" + h(50)); const D = vpDiff(A, B), R = new Set(D.flatMap(d => d[0])), P = new Set(D.flatMap(d => d[1])); if (A.filter((x, i) => !R.has(i)).join() !== B.filter((x, i) => !P.has(i)).join()) return false } return vpDiff(["a"], ["a"]).length === 0 });
   await p.evaluate(() => vpInv()); await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.inverse = await p.evaluate(() => VPR[1].n === "p2.txt" && VPR[2].n === "p1.txt"); await p.evaluate(() => vaOng("t"));
-  await ch(""); await p.evaluate(async () => { await vaDel(); await vaDel() }); r.retire = await p.evaluate(async () => VAT === false && (await vaTx("readonly", o => o.getAll())).map(x => x.id).join() === "p1,p2");
+  await ch(""); 
+  /* plusieurs mappings : même nom gardé deux fois, choix d'un seul ou de tous, remplacement et retrait un par un */
+  await p.evaluate(() => { VAI = "" }); await donne({ ...X, "xl/worksheets/s1.xml": FE(L(1, C("A1", "M1.2.3"), C("B1", "Autre automate"))) });
+  r.deux = await p.evaluate(() => VAT.map(T => T.n).join()) === "essai.xlsx,essai (2).xlsx"; r.tous = (await ch("M1.2.3")).length === 5 && (await txt()).includes("essai (2)");
+  await p.selectOption(".vach", { index: 2 }); await p.waitForTimeout(50); r.unSeul = await p.evaluate(() => [...document.querySelectorAll("#list .var")].every(e => e.textContent.startsWith("essai (2)"))) && (await ch("M1.2.3")).length === 2;
+  await vas(); await p.evaluate(() => openVar()); await p.waitForTimeout(300); r.choixGarde = (await ch("M1.2.3")).length === 2;
+  await p.evaluate(() => { VAI = VAT[0].id }); await donne({ ...X, "xl/worksheets/s1.xml": FE(L(1, C("A1", "M5.5.5"))) }); r.remplace = await p.evaluate(() => { vaSelSet(""); return VAT.length === 2 && vaTrouve("M5.5.5").length === 1 && vaTrouve("M1.2.30").length === 0 });
+  r.noms = await p.evaluate(() => { const V = VAT, n = L => { VAT = L.map(n => ({ n })); const r = VAT.map(vaNom).join("|"); VAT = V; return r }; return [n(["map_V1_13_2.xlsx"]), n(["map_V1_13_2.xlsx", "map_V1_13_3.xlsx", "map V2.4 (2).xlsm"]), n(["V3-1.xlsx", "liste 12.xlsx"])].join(" / ") }); r.noms = r.noms === "map_v1.13 / map_v1.13.2|map_v1.13.3|map_v2.4 (2) / v3.1|liste 12" || r.noms;
+  await ch(""); const del = i => p.evaluate(async i => { const id = VAT[i].id; await vaDel(id); await vaDel(id) }, i); await del(0); r.resteUn = await p.evaluate(() => VAT.length === 1 && vaTrouve("autre automate").length === 1); await del(0);
+  r.retire = await p.evaluate(async () => VAT.length === 0 && (await vaTx("readonly", o => o.getAll())).map(x => x.id).join() === "p1,p2");
   ok(Object.values(r).every(x => x === true), "page « Variables » : glisser, tableau Excel, recherche dans tous les onglets (" + JSON.stringify(r) + ")");
   await cx.close();
 }

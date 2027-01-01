@@ -1,8 +1,8 @@
 /* ---------- VARIABLES : 2e page de l'accueil, en glissant de droite à gauche (demandé par Gio 01/01) ----------
    Son tableau Excel de variables d'automate (16 onglets ou plus) : un mot, un défaut ou un numéro, cherché dans tous les onglets à la fois, sans Internet.
    Le tableau vient de son entreprise : jamais dans le dépôt ni dans le site, seulement sur l'appareil, dans sa propre base (« classeur-variables »), à part des fiches et de la sauvegarde.
-   Un seul tableau à la fois : un nouveau fichier prend la place de l'ancien. */
-let VADB=null,VAT=null,VAE="",VAM=0,vaArm=false;/* base ; tableau lu {n: fichier, t: date, f: [{n: onglet, h: titres des colonnes, R: [{l: ligne Excel, c: cases, t: texte cherché, e: ligne de titres}]}]}, null = pas encore lu, false = aucun ; message pendant la lecture ; résultats montrés ; « Retirer » touché une fois */
+   Plusieurs tableaux (« mappings ») possibles, cherchés un par un ou tous ensemble (Gio 01/01). Ids : « 1 » (le tout premier), puis « t… ». */
+let VADB=null,VAT=null,VAE="",VAM=0,vaArm="",VAI="";/* base ; mappings lus [{id, n: fichier, t: date, f: [{n: onglet, h: titres des colonnes, R: [{l: ligne Excel, c: cases, t: texte cherché, e: ligne de titres}]}]}], null = pas encore lus ; message pendant la lecture ; résultats montrés ; id dont « Retirer » est touché une fois ; id à remplacer par le prochain fichier, vide = en ajouter un */
 let VAO="t";/* onglet ouvert : "t" tableau Excel, "p" programme, "c" comparer (programme.js) */
 const VAP=40;/* résultats montrés d'un coup */
 const vaBase=()=>new Promise((ok,ko)=>{const r=indexedDB.open("classeur-variables",1);r.onupgradeneeded=()=>r.result.createObjectStore("tab",{keyPath:"id"});r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
@@ -64,6 +64,13 @@ const vaN=s=>norm(s).replace(/’/g,"'").replace(/(\d),(?=\d)/g,"$1.");
 /* Mots qui veulent dire pareil, reconnus en entier (« temp. » mais pas « temps »). À compléter d'après le vrai tableau de Gio */
 const VASYN=["defauts?|def|alarmes?|alarms?|alm|faults?","temperatures?|temp|t°c?"];
 const VAPT=["de","du","des","le","la","les","et","au","aux","un","une"];/* petits mots : ne bloquent pas la recherche, mais comptent pour l'ordre (palier DE) */
+/* Nom court d'un mapping (Gio 01/01) : « mapping_V1_13_2.xlsx » s'affiche « mapping_v1.13 » ; si deux mappings donnent le même nom court, la version entière, puis le nom du fichier */
+const vaCourt=(n,tout)=>{const b=n.replace(/\.xls[xm]$/i,""),m=/^(.*?)[\s_-]*\bv(\d+)[. -](\d+)((?:[. -]\d+)*)(.*)$/i.exec(b.replace(/_/g," "));return m?(m[1]?m[1].trim().replace(/ /g,"_")+"_":"")+"v"+m[2]+"."+m[3]+(tout?m[4].replace(/[ _-]/g,"."):"")+m[5]:b};
+const vaNom=T=>{for(const t of [false,true]){const n=vaCourt(T.n,t);if(VAT.filter(x=>vaCourt(x.n,t)===n).length<2)return n}return T.n.replace(/\.xls[xm]$/i,"")};
+/* mapping choisi pour la recherche (gardé sur l'appareil), vide = tous ; celui qui a été retiré ne compte plus */
+const vaSel=()=>{let c="";try{c=localStorage.getItem("mapping")||""}catch(e){}return VAT&&VAT.length>1&&VAT.some(T=>T.id===c)?c:""};
+function vaSelSet(v){try{localStorage.setItem("mapping",v)}catch(e){}VAM=VAP;renderHome()}
+const vaChoix=()=>VAT.length>1?`<select class="vach" aria-label="Chercher dans" onchange="vaSelSet(this.value)"><option value="">Tous les mappings (${VAT.length})</option>${VAT.map(T=>`<option value="${esc(T.id)}"${T.id===vaSel()?" selected":""}>${esc(vaNom(T))}</option>`).join("")}</select>`:"";
 const vaMots=q=>{const L=vaN(q).replace(/(^|\s)[dl]'/g," ").split(/\s+/).filter(Boolean),pl=L.some(w=>!VAPT.includes(w));
   return L.map(w=>{const s=VASYN.find(g=>new RegExp("^(?:"+g+")\\.?$").test(w));
     return {w,b:/^[a-z]{5,}s$/.test(w)?w.slice(0,-1):w,d:/\d/.test(w),p:pl&&VAPT.includes(w),s:s&&new RegExp("(?:^|[^a-z0-9])(?:"+s+")(?![a-z0-9°])"),g:s}})};
@@ -73,41 +80,45 @@ function vaRang(r,W,q){const C=r.c.filter(Boolean).map(vaN),K=C.map(vaColle);if(
   const T=C.flatMap(c=>c.split(/[^a-z0-9._°-]+/)).map(t=>t.replace(/[.-]+$/,"")).concat(K);let n=1;
   for(const {w,b,p} of W){if(T.includes(w))continue;if(p){n++;continue}const S=T.filter(t=>t.startsWith(b));n+=S.some(t=>!/\d/.test(t[b.length]||""))?1:S.length?2:r.t.includes(b)?3:4}
   return n}
-function vaTrouve(q){const W=vaMots(q),k=vaColle(vaN(q)),out=[];if(!W.length||!VAT)return [];
-  for(const f of VAT.f)for(const r of f.R){let col=null;
-    if(W.every(m=>m.p||r.t.includes(m.b)||(m.d&&(col=col||vaColle(r.t)).includes(m.b))||(m.s&&m.s.test(r.t))))out.push([vaRang(r,W,k)+(r.e?1000:0),f,r])}/* la ligne des titres : tout à la fin */
+function vaTrouve(q){const W=vaMots(q),k=vaColle(vaN(q)),out=[];if(!W.length||!VAT)return [];const ch=vaSel();
+  for(const T of VAT)if(!ch||T.id===ch)for(const f of T.f)for(const r of f.R){let col=null;
+    if(W.every(m=>m.p||r.t.includes(m.b)||(m.d&&(col=col||vaColle(r.t)).includes(m.b))||(m.s&&m.s.test(r.t))))out.push([vaRang(r,W,k)+(r.e?1000:0),f,r,T])}/* la ligne des titres : tout à la fin */
   return out.sort((a,b)=>a[0]-b[0])}/* à égalité : l'ordre du tableau */
 /* texte avec les mots cherchés surlignés */
 function vaMarq(v,re){const t=vaN(v);if(!re||t.length!==v.length)return esc(v);let h="",i=0;for(const m of t.matchAll(re)){h+=esc(v.slice(i,m.index))+"<mark>"+esc(v.slice(m.index,m.index+m[0].length))+"</mark>";i=m.index+m[0].length}return h+esc(v.slice(i))}
-/* un résultat : l'onglet et la ligne Excel, puis toutes les cases remplies, sous le titre de leur colonne */
-const vaCarte=(f,r,re)=>`<div class="var"><small>${esc(f.n)}<i>ligne ${r.l}</i></small><div>${r.c.map((v,i)=>v?`<span>${f.h[i]&&!r.e?`<em>${esc(f.h[i])}</em>`:""}${vaMarq(v,re)}</span>`:"").join("")}</div></div>`;
+/* un résultat : le mapping s'il y en a plusieurs, l'onglet et la ligne Excel, puis toutes les cases remplies, sous le titre de leur colonne */
+const vaCarte=([,f,r,T],re)=>`<div class="var">${VAT.length>1?`<p class="mut">${esc(vaNom(T))}</p>`:""}<small>${esc(f.n)}<i>ligne ${r.l}</i></small><div>${r.c.map((v,i)=>v?`<span>${f.h[i]&&!r.e?`<em>${esc(f.h[i])}</em>`:""}${vaMarq(v,re)}</span>`:"").join("")}</div></div>`;
 
 /* ---------- Écran ---------- */
-const openVar=()=>{vaArm=false;VAM=VAP;openTst("v","v");if(VAT===null&&!VAE)vaLoad().then(()=>{if(S.tst==="v")renderHome()})};
-const vaPret=x=>({n:x.n,t:x.t,f:x.f.map(f=>({n:f.n,h:f.h<0?[]:f.r[f.h][1],R:f.r.map(([l,c],i)=>({l,c,t:vaN(c.filter(Boolean).join(" | ")),e:i===f.h}))}))});
-async function vaLoad(){VAE="Lecture du tableau…";try{const T=await vaTx("readonly",o=>o.getAll()),de=i=>T.find(x=>x.id===i),x=de("1");for(const i of [1,2]){const p=de("p"+i);if(p)VPR[i]=vpPret(p)}VAT=x?vaPret(x):false;VAE=""}catch(e){VAE="";VAT=null;toast("Le tableau n’a pas pu être lu. Reviens sur cette page pour réessayer.")}}
+const openVar=()=>{vaArm="";VAM=VAP;openTst("v","v");if(VAT===null&&!VAE)vaLoad().then(()=>{if(S.tst==="v")renderHome()})};
+const vaPret=x=>({id:x.id,n:x.n,t:x.t,f:x.f.map(f=>({n:f.n,h:f.h<0?[]:f.r[f.h][1],R:f.r.map(([l,c],i)=>({l,c,t:vaN(c.filter(Boolean).join(" | ")),e:i===f.h}))}))});
+const vaPos=x=>+x.id.replace("t","");/* ordre d'ajout */
+async function vaLoad(){VAE="Lecture…";try{const T=await vaTx("readonly",o=>o.getAll()),de=i=>T.find(x=>x.id===i);for(const i of [1,2]){const p=de("p"+i);if(p)VPR[i]=vpPret(p)}VAT=T.filter(x=>!/^p/.test(x.id)).sort((a,b)=>vaPos(a)-vaPos(b)).map(vaPret);VAE=""}catch(e){VAE="";VAT=null;toast("Les mappings n’ont pas pu être lus. Reviens sur cette page pour réessayer.")}}
 /* recherche gardée en passant d'un onglet à l'autre : la même variable dans le tableau, puis dans le programme */
 function vaOng(k){VAO=k;VAM=VAP;renderHome();window.scrollTo(0,0)}
-const vaCherche=()=>VAO==="t"?!!VAT:VAO==="p"?!!(VPR[1]||VPR[2]):vpDeux();/* quelque chose à chercher dans cet onglet */
+const vaCherche=()=>VAO==="t"?!!VAT&&VAT.length>0:VAO==="p"?!!(VPR[1]||VPR[2]):vpDeux();/* quelque chose à chercher dans cet onglet */
 /* appelée par renderList ; la recherche est la barre du haut (S.q), comme dans Procédures */
-function vaHtml(){const hd='<div class="dh"><button onclick="pgGo(0)">‹ Accueil</button><h2>Variables</h2></div><div class="seg vas">'+[["t","Tableau"],["p","Programme"],["c","Comparer"]].map(([k,t])=>`<button class="${k===VAO?"on":""}" aria-pressed="${k===VAO}" onclick="vaOng('${k}')">${t}</button>`).join("")+'</div>';
-  if(VAE||VAT===null)return hd+`<div class="empty">${esc(VAE||"Le tableau n’a pas encore pu être lu.")}</div>`;
+function vaHtml(){const hd='<div class="dh"><button onclick="pgGo(0)">‹ Accueil</button><h2>Variables</h2></div><div class="seg vas">'+[["t","Mapping"],["p","Programme"],["c","Comparer"]].map(([k,t])=>`<button class="${k===VAO?"on":""}" aria-pressed="${k===VAO}" onclick="vaOng('${k}')">${t}</button>`).join("")+'</div>';
+  if(VAE||VAT===null)return hd+`<div class="empty">${esc(VAE||"Les mappings n’ont pas encore pu être lus.")}</div>`;
   if(VAO!=="t")return hd+(VAO==="p"?vpHtml():vcHtml());
-  if(!VAT)return hd+'<div class="empty">Aucun tableau sur cet appareil.<br>Importe ton fichier Excel : il reste ici, même sans Internet.</div><div class="acts"><button class="p" onclick="$(\'#vafile\').click()">Importer mon tableau Excel</button></div>';
+  const plus=p=>`<div class="acts"><button${p} onclick="vaPick('')">${VAT.length?"Ajouter un mapping":"Importer mon mapping Excel"}</button></div>`;
+  if(!VAT.length)return hd+'<div class="empty">Aucun mapping sur cet appareil.<br>Importe ton fichier Excel : il reste ici, même sans Internet.</div>'+plus(' class="p"');
   if(S.q.trim()){const L=vaTrouve(S.q),W=vaMots(S.q).filter(m=>!m.p&&m.b.length>1)/* surligner chaque « m » n'aiderait pas */,re=W.length?new RegExp(W.map(m=>m.b.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+(m.g?"|(?:"+m.g+")(?![a-z0-9°])":"")).join("|"),"g"):null;
-    if(!L.length)return hd+'<div class="empty">Aucune variable trouvée.<br>Essaie avec un seul mot, ou le début du numéro.</div>';
-    return hd+`<p class="mut van">${plural(L.length,"ligne")} dans ${plural(new Set(L.map(x=>x[1])).size,"onglet")}</p>`+L.slice(0,VAM).map(x=>vaCarte(x[1],x[2],re)).join("")+(L.length>VAM?`<div class="acts"><button onclick="VAM+=VAP;renderHome()">Voir la suite</button></div>`:"")}
-  return hd+`<div class="var"><small>${esc(VAT.n)}<i>${new Date(VAT.t).toLocaleDateString("fr-FR")}</i></small><b>${plural(VAT.f.length,"onglet")} · ${plural(VAT.f.reduce((n,f)=>n+f.R.length,0),"ligne")}</b><p class="mut">${VAT.f.map(f=>esc(f.n)).join(" · ")}</p></div>
-    <p class="mut">Tape un défaut, un mot ou un numéro : tous les onglets sont cherchés en même temps. Garde bien ton fichier Excel : il n’est pas dans la sauvegarde de tes fiches.</p>
-    <div class="acts"><button onclick="$('#vafile').click()">Remplacer le tableau</button><button class="d" onclick="vaDel()">${vaArm?"Toucher encore pour confirmer":"Retirer de cet appareil"}</button></div>`}
-async function vaDel(){if(!vaArm){vaArm=true;renderHome();setTimeout(()=>{if(vaArm){vaArm=false;if(S.tst==="v")renderHome()}},4000);return}
-  vaArm=false;try{await vaTx("readwrite",o=>o.delete("1"));VAT=false;toast("Tableau retiré de cet appareil.")}catch(e){toast("Impossible de retirer le tableau.")}if(S.tst==="v")renderHome()}
+    if(!L.length)return hd+vaChoix()+'<div class="empty">Aucune variable trouvée.<br>Essaie avec un seul mot, ou le début du numéro.</div>';
+    return hd+vaChoix()+`<p class="mut van">${plural(L.length,"ligne")} dans ${plural(new Set(L.map(x=>x[1])).size,"onglet")}</p>`+L.slice(0,VAM).map(x=>vaCarte(x,re)).join("")+(L.length>VAM?`<div class="acts"><button onclick="VAM+=VAP;renderHome()">Voir la suite</button></div>`:"")}
+  return hd+vaChoix()+VAT.map(T=>`<div class="var"><b>${esc(vaNom(T))}</b>
+    <div class="acts"><button data-t="${esc(T.id)}" onclick="vaPick(this.dataset.t)">Remplacer</button><button class="d" data-t="${esc(T.id)}" onclick="vaDel(this.dataset.t)">${vaArm===T.id?"Confirmer ?":"Retirer"}</button></div></div>`).join("")+plus("")
+    +'<p class="mut">Tape un défaut, un mot ou un numéro : tous les onglets sont cherchés en même temps. Garde bien tes fichiers Excel : ils ne sont pas dans la sauvegarde de tes fiches.</p>'}
+function vaPick(id){VAI=id;$("#vafile").click()}
+async function vaDel(id){if(vaArm!==id){vaArm=id;renderHome();setTimeout(()=>{if(vaArm===id){vaArm="";if(S.tst==="v")renderHome()}},4000);return}
+  vaArm="";try{await vaTx("readwrite",o=>o.delete(id));VAT=VAT.filter(T=>T.id!==id);toast("Mapping retiré de cet appareil.")}catch(e){toast("Impossible de retirer le mapping.")}if(S.tst==="v")renderHome()}
 const VAERR={ancien:"Ce fichier est dans un ancien format, ou protégé par un mot de passe. Dans Excel : « Enregistrer sous », format .xlsx, sans mot de passe.",autre:"Ce n’est pas un tableau Excel (.xlsx).",vide:"Ce tableau est vide.","abîmé":"Ce fichier est abîmé."};
-async function vaFile(ev){const f=ev.target.files[0];ev.target.value="";if(!f||VAE)return;
-  const dit=(i,n)=>{VAE=`Lecture du tableau… ${i?i+" / "+n:""}`;if(S.tst==="v")renderHome()};dit();
-  try{const x={id:"1",n:f.name,t:Date.now(),f:await vaLire(f,dit)};await vaTx("readwrite",o=>o.put(x));VAT=vaPret(x);VAM=VAP;
-    toast(`Tableau importé : ${plural(x.f.length,"onglet")}.`);if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
-  catch(e){toast((e&&VAERR[e.message]||(e&&e.name==="QuotaExceededError"?"Plus assez de place sur l’appareil.":"Ce fichier n’a pas pu être lu."))+(VAT?" Ton tableau n’a pas changé.":""))}
+async function vaFile(ev){const f=ev.target.files[0];ev.target.value="";if(!f||VAE||!VAT)return;const id=VAT.some(T=>T.id===VAI)?VAI:"t"+Date.now();
+  const dit=(i,n)=>{VAE=`Lecture du mapping… ${i?i+" / "+n:""}`;if(S.tst==="v")renderHome()};dit();
+  try{const pris=n=>VAT.some(T=>T.id!==id&&T.n===n);let n=f.name;for(let k=2;pris(n);k++)n=f.name.replace(/(\.\w+)?$/,` (${k})$1`);/* même nom qu'un autre mapping : les deux sont gardés */
+    const x={id,n,t:Date.now(),f:await vaLire(f,dit)};await vaTx("readwrite",o=>o.put(x));{const k=VAT.findIndex(T=>T.id===id);VAT=k<0?VAT.concat(vaPret(x)):VAT.map((T,i)=>i===k?vaPret(x):T)}VAM=VAP;
+    toast(`Mapping importé : ${plural(x.f.length,"onglet")}.`);if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
+  catch(e){toast((e&&VAERR[e.message]||(e&&e.name==="QuotaExceededError"?"Plus assez de place sur l’appareil.":"Ce fichier n’a pas pu être lu."))+(VAT.length?" Tes mappings n’ont pas changé.":""))}
   VAE="";if(S.tst==="v")renderHome()}
 
 /* ---------- Glisser entre l'accueil (page 1) et Variables (page 2) ----------

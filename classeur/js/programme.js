@@ -51,8 +51,8 @@ function vpHtml(){const P=[1,2].filter(i=>VPR[i]),q=S.q.trim();
     return vpChoix()+(T.length?`<div class="k">Utilisées plusieurs fois${P.length>1?" (programme 2)":""}</div><div class="fli">${T.slice(0,VAM).map(([n,k])=>`<button class="flr" data-v="${esc(n)}" onclick="vpAller(this.dataset.v)"><b>${esc(n)}</b><small>${k} fois</small></button>`).join("")}</div>`+vpSuite(T.length):"")}
   const W=vaN(q).split(/\s+/),seul=W.length===1,re=seul?new RegExp(vpEsc(W[0])+"(?![a-z0-9_]|\\.[a-z0-9_])","g"):new RegExp(W.map(vpEsc).join("|"),"g");
   /* sa description, prise dans le tableau Excel : lignes où ce nom est écrit en entier */
-  const D=seul&&VAT?vaTrouve(q).filter(x=>x[0]<=1).slice(0,3):[];
-  const ex=D.map(x=>vaCarte(x[1],x[2],re)).join("")||(seul&&/\d/.test(q)?`<p class="mut van">${VAT?"Pas trouvée dans ton tableau Excel.":"Importe aussi ton tableau Excel pour voir sa description ici."}</p>`:"");
+  const D=seul?vaTrouve(q).filter(x=>x[0]<=1).slice(0,3):[];
+  const ex=D.map(x=>vaCarte(x,re)).join("")||(seul&&/\d/.test(q)?`<p class="mut van">${VAT.length?"Pas trouvée dans "+(vaSel()?"le mapping choisi.":VAT.length>1?"tes mappings.":"ton mapping."):"Importe aussi ton mapping Excel pour voir sa description ici."}</p>`:"");
   return ex+P.map(i=>{const p=VPR[i],{L,k,pr}=vpCherche(p,q),G=[...pr].slice(0,12);
     return `<div class="var vp"><small>${esc(p.n)}${P.length>1?`<i>${VPNOM[i]}</i>`:""}</small><b>${!L.length?"Pas utilisée":seul?`Utilisée ${k} fois`+(L.length!==k||k>1?`, sur ${plural(L.length,"ligne")}`:""):plural(L.length,"ligne")+(L.length>1?" trouvées":" trouvée")}</b>${G.length?`<p class="mut">Pas comptées : ${G.map(esc).join(" · ")}${pr.size>12?"…":""}</p>`:""}${L.slice(0,VAM).map(n=>vpLigne(p,n,re)).join("")}${vpSuite(L.length)}</div>`}).join("")
     +(seul?'<p class="mut">Une variable écrite dans un commentaire est comptée aussi. Touche une ligne pour voir celles autour.</p>':"")}
