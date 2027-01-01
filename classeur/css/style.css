@@ -27,7 +27,8 @@ button.d{color:var(--bad)}
 /* groupes déjà enregistrés chez le client (proposer.js) */
 .gpl{margin:6px 0 12px}.gpl button{display:block;width:100%;text-align:left;margin-top:8px;border-color:var(--acc);overflow-wrap:anywhere}
 .fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;padding:15px 22px;border-radius:40px;box-shadow:0 4px 14px rgba(0,0,0,.3)}
-.ov{display:none;position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.6);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
+/* fond assombri derrière une fenêtre : rien tout en haut, car l’iPhone ne peut pas assombrir la zone de l’heure (sinon coupure) */
+.ov{display:none;position:fixed;inset:0;z-index:30;background:linear-gradient(transparent,rgba(0,0,0,.6) 90px);overflow-y:auto;padding:max(12px,env(safe-area-inset-top,0px)) 12px 12px}
 .ov.on{display:block}
 .box{background:var(--boxbg,var(--bg));border-radius:12px;padding:16px;max-width:560px;margin:10px auto}
 .box h2{margin:0 0 4px}
@@ -151,6 +152,7 @@ button.p{background:var(--btn);border-color:var(--btnl);color:#fff}
 /* Nouvelle fiche : cases des modèles plus compactes (Gio) */
 #tplbtns .acts{margin-top:8px}#tplbtns .th{flex:0 0 48px;min-height:48px;font-size:20px}#tplbtns .th img{max-height:44px}#tplbtns .nm{padding:8px 10px;font-size:.95rem;min-height:0}
 #tplbtns .th svg{width:40px;height:40px;display:block}
+#tplbtns .hi{align-self:center;flex:0 0 52px;height:52px;padding:0;background:color-mix(in srgb,var(--hc) 20%,transparent)}#tplbtns .hi svg{width:34px;height:34px;stroke:var(--hc)}
 #tplbtns .nm{background:#26323b;border-color:transparent;text-align:left;font-weight:600;border-radius:12px}
 .ref{margin:2px 0 4px;padding-left:12px;border-left:3px solid var(--line)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 6px}.chips:empty{display:none}.chip{display:inline-flex;align-items:center;gap:8px;background:var(--acc);color:var(--accink);border-radius:16px;padding:6px 6px 6px 12px;font-weight:600}.chip b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:12px;background:rgba(255,255,255,.25);cursor:pointer}
@@ -164,8 +166,6 @@ button.p{background:var(--btn);border-color:var(--btnl);color:#fff}
 #ppq{display:block;width:100%;box-sizing:border-box;border:0;border-radius:11px;background:color-mix(in srgb,var(--mut) 16%,transparent);padding:10px 12px;margin:0 0 12px;font-size:16px;color:inherit}
 #ppick .fh{background:var(--boxbg,var(--card))}
 .plk{position:absolute;margin:0;padding:0;min-height:0;border:0;border-radius:4px;background:rgba(0,102,204,.08);cursor:pointer}
-/* Icônes des grands dossiers (carré arrondi, une couleur par dossier) */
-.fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
 /* choix de la place d'une photo (fiche simple) */
 .seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--btn);color:#fff;font-weight:600}
 /* correcteur d'orthographe */
@@ -237,7 +237,7 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .fold.hc{display:flex;flex-direction:column;gap:6px;margin:0;min-width:0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--hc) 34%,#26323b);border-radius:20px;background:linear-gradient(135deg,rgba(38,49,58,.72),rgba(30,46,56,.62))}
 .hi{flex:none;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid color-mix(in srgb,var(--hc) 50%,transparent);border-radius:15px;background:color-mix(in srgb,var(--hc) 20%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--hc) 16%,transparent)}
-.hc[data-key="a:Dépannage"] .hi{--card:#443538}/* contour de la clé : couleur du carré */
+.hc[data-key="a:Dépannage"] .hi,.hi[data-key="a:Dépannage"]{--card:#443538}/* contour de la clé : couleur du carré */
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
 .fold.hf{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hf .hn{flex:1}
