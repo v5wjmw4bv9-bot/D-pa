@@ -331,3 +331,4 @@ body.pgv{padding-bottom:64px}.pgv #fabz{position:fixed;left:0;right:0;bottom:0;z
 .var.vd>div{flex-wrap:nowrap;gap:10px;margin:0 -14px;padding:7px 14px}.vd .mo{background:color-mix(in srgb,var(--bad) 13%,transparent)}.vd .pl{background:color-mix(in srgb,var(--ok) 11%,transparent)}.var.vd{overflow:hidden;padding-bottom:0}.vd .mo mark{background:color-mix(in srgb,var(--bad) 42%,transparent)}.vd .pl mark{background:color-mix(in srgb,var(--ok) 36%,transparent)}
 .var>.acts{flex-wrap:nowrap;gap:8px}
 .vach{display:block;margin:0 0 12px;min-height:46px}.var>p:first-child{margin:0 0 2px;font-size:.85rem}
+.vnb{display:block;font-size:1.35rem;line-height:1.3}/* nombre de fois, nombre de différences : en grand (Gio 01/01) */
