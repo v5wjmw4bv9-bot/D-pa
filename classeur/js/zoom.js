@@ -2,7 +2,7 @@
    Bloqué sur l'accueil, dans tous les dossiers et dans Mesures / Calculs (écran d'un calcul compris) ; gardé dans une fiche, une photo, un scan ou un PDF.
    <html class="fixe"> = zoom bloqué : le blocage est fait par touch-action dans style.css (l'iPhone peut ignorer user-scalable=no).
    Une nouvelle fenêtre où il faut pouvoir zoomer s'ajoute dans ZOK. */
-const ZOK=["ed","pv","ann","rsv","scan","sig"],ZMETA=$('meta[name="viewport"]'),ZVUE=ZMETA.content;
+const ZOK=["ed","pv","ann","rsv","scan","sig","cours"],ZMETA=$('meta[name="viewport"]'),ZVUE=ZMETA.content;
 let ZESSAI=false,ZT=null;
 const zoomPermis=()=>{const on=id=>$("#"+id).classList.contains("on");
   return !on("calc")/* un calcul ouvert depuis une fiche reste un calcul */&&($("#sheet").style.display!=="none"||$("#big").style.display==="flex"||ZOK.some(on))};

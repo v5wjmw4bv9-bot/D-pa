@@ -634,10 +634,10 @@ const acc = await pg.evaluate(async () => { S.q = ""; S.listes.dossier = []; S.l
   goUp("d:APM802 test"); r.back = S.auto === "Procédures"; openClient(ALLC); r.cl = document.querySelector(".dh h2").textContent === "Clients";
   goUp("c"); r.home = document.querySelectorAll("#flds [data-fix]").length;
   S.listes.dossier = []; S.listes.parent = {}; await DB.put("meta", { k: "listes", v: S.listes }); renderHome(); return r });
-ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, sans filtres (" + acc.big + ")");
+ok(acc.big === "c,a:Procédures,a:Dépannage,a:Expérience,t,k,u" && !acc.chips, "accueil : Clients, Procédures, Procédures de dépannage, Expérience, Mesures, Calculs, Cours, sans filtres (" + acc.big + ")");
 ok(!acc.btn && acc.sub === "d:APM802 test" && acc.nest, "pas de « + Nouveau dossier ici » dans Procédures ; un ancien sous-dossier reste visible et peut contenir un dossier");
 ok(acc.f && acc.out && acc.in, "une fiche rangée dans le sous-dossier n'apparaît que dedans");
-ok(acc.back && acc.cl && acc.home === 6, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
+ok(acc.back && acc.cl && acc.home === 7, "retour du sous-dossier vers Contrôle, puis Clients, puis accueil");
 const dark = await pg.evaluate(() => { openAuto(0); const c = document.querySelector("#list .fli"), r = c ? getComputedStyle(c) : null;
   const res = (r ? r.backgroundColor + "|" + r.color : "aucune fiche") + "|" + getComputedStyle(document.body).backgroundColor; openFromList(S.fiches[0].id); const sh = getComputedStyle(document.querySelector("#pv")).backgroundColor;
   pdfClose(); goUp("a:Procédures"); return res + "|" + sh });
@@ -1130,10 +1130,10 @@ for (const [nom, o] of [["ordinateur", { viewport: { width: 1536, height: 760 },
   /* tous les éléments visibles, fond compris, et les champs de texte */
   const etat = () => p.evaluate(() => { const vu = e => e.getClientRects().length, T = [document.documentElement, ...document.body.querySelectorAll("*"), document.body].filter(vu);
     return { ta: T.every(e => /^pan-y$|^pan-x pan-y$/.test(getComputedStyle(e).touchAction)), ch: T.filter(e => e.matches("input,select,textarea")).map(e => parseFloat(getComputedStyle(e).fontSize)), fab: !!vu(document.getElementById("fab")), vide: parseFloat(getComputedStyle(document.body).paddingBottom), plein: document.body.getBoundingClientRect().bottom >= innerHeight - 1 } });
-  const V = { accueil: "openAuto(null)", clients: "openClient(ALLC)", client: "openClient(norm(clientOf(S.fiches.find(clientOf))||''))", procedures: "openAuto(0)", depannage: "openAuto(1)", experience: "openAuto(2)", afinir: "openAf()", perso: "openPd(S.listes.dossier.indexOf('Perso'))", mesures: "openTst()", ecrire: "openTst('w')", calculs: "openTst(true,'k')", mesure: "openTst();ccOpen(CALC[0].k)", puissance: "openTst(true,'k');ccOpen(GEC[0].k)", calcul: "ccOpen(GEC[1].k)" };
+  const V = { accueil: "openAuto(null)", clients: "openClient(ALLC)", client: "openClient(norm(clientOf(S.fiches.find(clientOf))||''))", procedures: "openAuto(0)", depannage: "openAuto(1)", experience: "openAuto(2)", afinir: "openAf()", perso: "openPd(S.listes.dossier.indexOf('Perso'))", mesures: "openTst()", ecrire: "openTst('w')", calculs: "openTst(true,'k')", mesure: "openTst();ccOpen(CALC[0].k)", puissance: "openTst(true,'k');ccOpen(GEC[0].k)", calcul: "ccOpen(GEC[1].k)", cours: "openCours()" };
   for (const [n, js] of Object.entries(V)) { await p.evaluate(js); await pause(60); const e = await etat(), z = await pince(); bloque[n] = e.ta && e.plein && z < 1.01; champs.push(...e.ch); bouton[n] = e.fab; if (n === "calculs" || n === "mesures") r["bas_" + n] = e.vide <= 12; await p.evaluate("closeOv('calc')") }
   r.bloque = Object.values(bloque).every(Boolean); r.champs = champs.length > 5 && champs.every(x => x >= 16);
-  r.bouton = Object.entries(bouton).every(([n, v]) => v === !["mesures", "ecrire", "calculs", "mesure", "puissance", "calcul"].includes(n));
+  r.bouton = Object.entries(bouton).every(([n, v]) => v === !["mesures", "ecrire", "calculs", "mesure", "puissance", "calcul", "cours"].includes(n));
   await p.evaluate("openAuto(0)"); await p.tap(".eqb button"); await pause(60);
   const q = await p.evaluate(() => { const e = [...document.querySelectorAll(".eqb,.mqs")].find(e => e.scrollWidth > e.clientWidth + 20), b = e && e.getBoundingClientRect(); return b && { c: e.className, y: b.top + b.height / 2 } });
   if (q) await glisse(300, q.y, -150, 0); r.cote = !!q && await p.evaluate(c => document.querySelector("." + c).scrollLeft > 20, q.c);
@@ -1692,6 +1692,39 @@ console.log("3. Ouverture sans Internet");
   r.attente = !/Aucune|Importer|Sauvegarde|À jour|Nouvelle fiche/.test(await vu(l)); await l.waitForTimeout(8000); r.lent = /plus de temps que prévu\. \| Réessayer$/.test(await vu(l)); await l.waitForTimeout(2500); r.lentFini = ouvert(await vu(l));
   ok(Object.values(r).every(Boolean), "appareil vide : seulement « Importer » ; appareil déjà utilisé toujours ouvert (" + JSON.stringify(r) + ")");
   await c1.close(); await c2.close();
+}
+
+// Icône « Cours » : import d'un ZIP (pages fictives), cadre isolé des fiches, notes gardées, nouvelle version, rien dans la sauvegarde des fiches (Gio 01/01)
+{
+  const cx = await browser.newContext({ viewport: { width: 393, height: 760 } }), p = await cx.newPage(); p.on("pageerror", e => pageErrors.push(String(e)));
+  const vas = async () => { await p.goto("file://" + page); await p.waitForTimeout(600); await p.evaluate(() => { porte(""); document.querySelectorAll(".ov").forEach(o => o.classList.remove("on")); renderHome() }) };
+  await vas(); const r = {};
+  const P1 = v => `<!DOCTYPE html><html><head><title>C01 Essai ${v}</title><link rel="stylesheet" href="../s/a.css"><script defer src="../s/a.js"></script></head><body><a id="l" href="#bas">bas</a><img src="../s/i.svg"><div style="height:3000px"></div><p id="bas">x</p><a id="q" href="quiz.html">quiz</a></body></html>`;
+  const A = { "Cours/s/a.css": "body{background:rgb(1,2,3)}", "Cours/s/a.js": 'let v="";try{v=parent.document.title}catch(e){v="isolé"}window.R={v,avant:localStorage.getItem("n"),b:!!document.getElementById("bas")};localStorage.setItem("n","</script>16")', "Cours/s/i.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="5" height="5"/>',
+    "Cours/p/quiz.html": '<title>Quiz C01 à C08</title><a id="c" href="https://claude.ai/artifact/abc">C01 Essai</a><a id="z" href="https://claude.ai/artifact/abd">C09 Autre</a><form id="f" onsubmit="event.preventDefault();window.ok=1"><input><button>Valider</button></form>', "__MACOSX/Cours/p/._c01.html": "x" };
+  const faire = F => p.evaluate(async F => [...new Uint8Array(await zip(Object.entries(F).map(([n, t]) => ({ n, d: new TextEncoder().encode(t) }))).arrayBuffer())], F);
+  const donne = async (sel, F) => { await p.setInputFiles(sel, { name: "cours.zip", mimeType: "application/zip", buffer: Buffer.from(await faire(F)) }); await p.waitForTimeout(400) };
+  const rows = () => p.evaluate(() => [...document.querySelectorAll("#list .ccrows button")].map(x => x.textContent).join()), dit = () => p.textContent("#toast");
+  const cadre = async () => { await p.waitForTimeout(400); return p.frames()[1] };
+  await p.click('#flds [data-key="u"]'); r.vide = await p.textContent("#htitle") === "Cours" && await rows() === "" && !await p.isVisible("#fab");
+  await donne("#cofile", { "fiches.json": "{}" }); r.fiches = /sauvegarde de tes fiches/.test(await dit()) && await rows() === "";
+  await donne("#cofile", { "a.txt": "a" }); r.rien = /Aucune page/.test(await dit());
+  await donne("#cofile", { ...A, "Cours/p/c01.html": P1("un") }); r.import = await rows() === "C01 Essai un,Quiz C01 à C08";
+  await p.click("#list .ccrows button"); let f = await cadre(); const R = await f.evaluate(() => ({ ...R, f: getComputedStyle(document.body).backgroundColor, i: document.images[0].naturalWidth, s: document.documentElement.dataset.theme }));
+  r.page = R.v === "isolé" && R.avant === null && R.b && R.f === "rgb(1, 2, 3)" && R.i === 5 && R.s === "dark" || R;
+  await f.click("#l"); await p.waitForTimeout(100); r.ancre = await f.evaluate(() => scrollY > 1000);
+  await f.click("#q"); f = await cadre(); r.lien = await f.evaluate(() => document.title) === "Quiz C01 à C08"; await f.click("#f button"); r.valider = await f.evaluate(() => window.ok === 1);
+  await f.click("#z"); await p.waitForTimeout(100); r.absent = /pas sur cet appareil/.test(await dit());
+  await f.click("#c"); f = await cadre(); r.lienArtefact = await f.evaluate(() => R.avant) === "</script>16";
+  await p.click("#cours .hback"); await p.waitForTimeout(400); r.ferme = !await p.isVisible("#cours") && p.frames().length === 1;
+  await vas(); r.tuile = /^Cours1 cours et 1 quiz$/.test(await p.textContent('#flds [data-key="u"]')); await p.click('#flds [data-key="u"]');
+  await donne("#cofile", { "Cours/s/a.css": "", "Cours/s/a.js": A["Cours/s/a.js"], "Cours/p/c01.html": P1("deux") }); r.nouvelle = await rows() === "C01 Essai deux,Quiz C01 à C08";
+  await p.click("#list .ccrows button"); f = await cadre(); r.notes = await f.evaluate(() => R.avant) === "</script>16"; await p.click("#cours .hback");
+  r.horsSauvegarde = await p.evaluate(async () => !(await DB.keys("fiches")).length && !JSON.stringify(S.listes).includes("Essai"));
+  await donne("#imp", { ...A, "Cours/p/c01.html": P1("x") }); r.mauvaisBouton = /icône « Cours »/.test(await dit());
+  await p.click("#list .d"); await p.click("#list .d"); await p.waitForTimeout(200); r.retire = await rows() === "" && await p.evaluate(async () => (await coTx("readonly", t => t.objectStore("memo").getAllKeys())).includes("c01"));
+  ok(Object.values(r).every(x => x === true), "icône « Cours » : ZIP, cadre isolé, liens, notes gardées, nouvelle version (" + JSON.stringify(r) + ")");
+  await cx.close();
 }
 
 ok(pageErrors.length === 0, "aucune erreur dans la page" + (pageErrors.length ? " : " + pageErrors.join(" | ") : ""));
