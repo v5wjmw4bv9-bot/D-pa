@@ -1,5 +1,5 @@
 /* Le site est toujours sombre, même si le téléphone est en mode clair (Gio 30/12) : fond presque noir avec des lueurs bleu pétrole (--glow, choisi par Gio 31/12, d’après son image). Seules les pages du PDF, les signatures et les photos gardent leur fond blanc */
-:root{--bg:#030a10;--card:#172027;--ink:#eceae6;--mut:#9fabb5;--acc:#60a5fa;--accink:#0b1220;--line:#2c3a43;--soft:#121b21;--ok:#4ade80;--bad:#f87171;--boxbg:#172027;--top:#0a2a35;--glow:linear-gradient(var(--top),rgba(10,42,53,.55) 13%,transparent 32%),radial-gradient(70% 38% at 108% 62%,rgba(26,92,112,.55),transparent),radial-gradient(60% 30% at -12% 92%,rgba(24,66,96,.4),transparent);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#030a10;--card:#172027;--ink:#eceae6;--mut:#9fabb5;--acc:#62b3c9;--btn:#1d6478;--btnl:#2f7f95;--accink:#0b1220;--line:#2c3a43;--soft:#121b21;--ok:#4ade80;--bad:#f87171;--boxbg:#172027;--top:#0a2a35;--glow:linear-gradient(var(--top),rgba(10,42,53,.55) 13%,transparent 32%),radial-gradient(70% 38% at 108% 62%,rgba(26,92,112,.55),transparent),radial-gradient(60% 30% at -12% 92%,rgba(24,66,96,.4),transparent);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--top);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--top)}
@@ -45,7 +45,7 @@ label{display:flex;justify-content:space-between;align-items:center;font-weight:
 .mut{color:var(--mut);font-size:.9rem}
 .grow{flex:1}
 #ann{z-index:35}#qual{z-index:37}
-#cvw{overflow:auto;max-height:58vh;border-radius:8px;-webkit-overflow-scrolling:touch}#cv.draw{touch-action:none}#anon.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#cvw{overflow:auto;max-height:58vh;border-radius:8px;-webkit-overflow-scrolling:touch}#cv.draw{touch-action:none}#anon.on{background:var(--btn);color:#fff;border-color:var(--btnl)}
 #cv{width:100%;max-width:none;height:auto;touch-action:pan-x pan-y;border-radius:8px;background:#000;display:block}
 #ct{border:2px solid var(--nc,var(--acc))}#ct:focus{outline:3px solid var(--nc,var(--acc));outline-offset:0}
 .thumbs i{position:absolute;top:60px;left:-4px;background:var(--acc);color:var(--accink);border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-style:normal;cursor:pointer}
@@ -127,9 +127,10 @@ header #q{display:block;width:calc(100% - 28px);max-width:592px;margin:0 auto;bo
 /* Modifier, aperçu du PDF et photos à placer : page entière, mêmes lueurs que l'accueil ; la barre du haut est pleine pour cacher ce qui défile dessous */
 #ed,#pv,#rsv{--boxbg:transparent;background:var(--glow),linear-gradient(var(--bg),var(--bg)) var(--top)}
 #ed .fh,#pv .fh,#rsv .fh{background:#09252f;border-radius:14px}
-button.p{background:#007aff;border-color:#007aff;color:#fff}
+/* boutons principaux : bleu pétrole, le bleu vif d’avant était « trop bleu » (Gio 01/01) ; le bleu vif reste seulement sur les pages blanches (cadres du scan, zone de signature) */
+button.p{background:var(--btn);border-color:var(--btnl);color:#fff}
 /* Fiches dans les listes : carte sobre gris foncé avec une fine barre bleue */
-#list .card:not(.fold){background:#1d2830;border:0;border-left:4px solid #007aff;border-radius:12px;color:var(--ink)}
+#list .card:not(.fold){background:#1d2830;border:0;border-left:4px solid var(--btnl);border-radius:12px;color:var(--ink)}
 #list .card.done:not(.fold){border-left-color:var(--ok)}
 #list [data-fid]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#fmenu{z-index:38}#fmt{font-size:1.1rem;margin-bottom:6px}
 
@@ -159,21 +160,21 @@ button.p{background:#007aff;border-color:#007aff;color:#fff}
 .fh .hback{width:40px;height:40px}.fh #pvBack{margin-right:auto}
 #edq{z-index:39}
 /* Choix d'une procédure à lier (dossiers) */
-#ppick .card.ppc{background:var(--card);border-left:4px solid #007aff;border-radius:12px;cursor:pointer}
+#ppick .card.ppc{background:var(--card);border-left:4px solid var(--btnl);border-radius:12px;cursor:pointer}
 #ppq{display:block;width:100%;box-sizing:border-box;border:0;border-radius:11px;background:color-mix(in srgb,var(--mut) 16%,transparent);padding:10px 12px;margin:0 0 12px;font-size:16px;color:inherit}
 #ppick .fh{background:var(--boxbg,var(--card))}
 .plk{position:absolute;margin:0;padding:0;min-height:0;border:0;border-radius:4px;background:rgba(0,102,204,.08);cursor:pointer}
 /* Icônes des grands dossiers (carré arrondi, une couleur par dossier) */
 .fi svg.ico{width:84px;height:84px;margin:-4px 0 6px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.18))}
 /* choix de la place d'une photo (fiche simple) */
-.seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff;font-weight:600}
+.seg{display:flex;gap:0;margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{flex:1;margin:0;border:0;border-radius:0;padding:9px 4px;font-size:.92rem;background:transparent}.seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--btn);color:#fff;font-weight:600}
 /* correcteur d'orthographe */
 .orc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}.orx{margin:4px 0;line-height:1.4}.orx mark{background:#fde2e2;color:#b91c1c;border-radius:3px;padding:0 2px}.orb{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.orb button{padding:8px 12px}.orok{color:var(--ok);font-weight:600}
 .afc{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:10px 0 4px;font-weight:600}.afc input{width:22px;height:22px;margin:0;flex:none}
 #tplbtns .fh,#menu .fh{background:none;position:static;padding:0 0 4px}#tplbtns .fh h2,#menu .fh h2{font-size:1.6rem;font-weight:800;margin:0}#sheet .fh{background:none;position:static;margin-bottom:8px}
 /* Photos à placer (fiche « À finir ») */
 #rsv{z-index:34}#rsvb{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 12px;margin:14px 0 6px}#rsvb img{width:100%;height:auto;aspect-ratio:1;display:block}#rsvb i{top:auto;bottom:-4px}.afr{display:flex;align-items:center;gap:8px;min-height:46px;margin:10px 0 4px}.afr .afc{flex:1;margin:0}.cam{display:flex;align-items:center;gap:6px;padding:7px 11px;line-height:1;color:var(--acc)}.cam svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
-#qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid #007aff;outline-offset:-1px}#qualr .thumbs b{background:#007aff}
+#qualr .thumbs{margin-bottom:12px}#qualr .thumbs div{cursor:pointer}#qualr .sel img{outline:3px solid var(--acc);outline-offset:-1px}#qualr .thumbs b{background:var(--btn)}
 #big.gal{touch-action:pinch-zoom}#big.gal.zin{touch-action:auto}#bign{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:0;right:0;text-align:center;color:#fff;font-weight:600;text-shadow:0 1px 3px #000;pointer-events:none}
 /* Calculs du dossier « Mesures » : page entière, résultat en très grand en haut, mesures en lignes dans une même carte */
 #calc{--ccv:#7cc48b;background:var(--glow),linear-gradient(var(--bg),var(--bg)) var(--top)}#calcb{background:none;margin:0 auto;padding:4px 4px 40px}#calcb p{margin:8px 14px 20px}
