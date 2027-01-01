@@ -63,21 +63,22 @@ MODELES.iso3={...MODELES.iso2,nom:"Contrôle d’isolement 2",titre:"Contrôle d
 /* Étape « pas à pas » (anciennes fiches de dépannage pas à pas) : ce qu'on contrôle, comment, ce qui est bon, puis si bon / si pas bon */
 const papItem=()=>({t:"",files:[],c:1,b:1,sok:"Étape suivante"});
 const newSection=(type,titre,form)=>({id:uid(),type,titre,texte:"",items:[],files:[],data:{},rows:[],form:form||""});
-/* Icône affichée à gauche de chaque modèle dans « Nouvelle fiche » */
-const TICO={depannage:"🔧",procedure:"📘",experience:"💡",presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️",iso3:"🛡️"};
-/* Petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
+/* Icône affichée à gauche de chaque fiche client, le temps que sa miniature soit prête */
+const TICO={presence:"👥",presence2:"🗂️",pv:"✅",essai:"📈",iso:"🛡️",iso2:"🛡️",iso3:"🛡️"};
+/* Fiches clients, petit carré à gauche : miniature du PDF vierge du modèle (créée une fois, gardée en mémoire). On la touche pour voir le PDF en grand. */
 const THUMB={};
 /* bouton de chaque modèle à la couleur de son dossier : procédures turquoise, dépannage corail, fiches clients bleu (Gio 21/12).
    Premier écran : Dépannage, Procédure, Expérience, Client ; « Client » ouvre ensuite les fiches clients (TPLC).
    Dans le dossier d'un client : seulement Client, Scan document et Photo (Gio 30/12). */
 let TPLC=false,TPLE=false;/* TPLE : la fiche en cours vient de « Fiche client » */
 const TPLP=["depannage","procedure","experience"];
-function tplButtons(){const nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
+/* Premier écran : mêmes icônes que les cartes de l’accueil, plus de feuilles blanches (Gio 01/01) */
+function tplButtons(){const ti=(k,t,go,id,ico)=>`<div class="acts tr"><button class="th hc hi" data-key="${k}" style="--hc:${HCOL[k]}" onclick="${go}" aria-label="${t}">${ico||`<svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]}</svg>`}</button><button class="nm"${id?` id="${id}"`:""} style="background:${ICOL[k]};color:#fff" onclick="${go}">${t}</button></div>`,nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
-  const cl=S.client&&S.client!==ALLC,bt=(id,t,go,ico)=>`<div class="acts tr"><button class="th" onclick="${go}" aria-label="${t}">${ico}</button><button class="nm" id="${id}" style="background:${ICOL.c};color:#fff" onclick="${go}">${t}</button></div>`;
+  const cl=S.client&&S.client!==ALLC;
   const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
   $("#tplbtns").innerHTML=hd+(TPLC?Object.keys(MODELES).filter(k=>!TPLP.includes(k)&&!MODELES[k].anc).map(nm).join("")
-    :(cl?"":TPLP.filter(k=>MODELES[k]).map(nm).join(""))+bt("tplcl","Client","TPLC=true;tplButtons()",icoSvg("c"))+(cl?bt("tplsc","Scan document","scOpen()",SCICO)+bt("tplph","Photo","phNew()",PHICO):""));
+    :(cl?"":TPLP.filter(k=>MODELES[k]).map(k=>ti("a:"+MODELES[k].cat,esc(MODELES[k].nom),`useModel('${k}')`)).join(""))+ti("c","Client","TPLC=true;tplButtons()","tplcl")+(cl?ti("c","Scan document","scOpen()","tplsc",SCICO)+ti("c","Photo","phNew()","tplph",PHICO):""));
   tplThumbs()}
 let THB=false;
 async function tplThumbs(){

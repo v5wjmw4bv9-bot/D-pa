@@ -183,14 +183,9 @@ const ftile=(nm,info,click,attrs,ico)=>`<div class="card fold fi"${attrs||""} on
 const ICOL={c:"#5468D4","a:Procédures":"#35889E","a:Dépannage":"#C95B4B","a:Expérience":"#8A5CB8",t:"#4C8C5A",k:"#B0527C",f:"#C48835"};
 /* les mêmes, plus claires, pour les dessins au trait de l’accueil : sinon ils se voient mal sur le fond bleu pétrole (31/12) */
 const HCOL={c:"#6b80f5","a:Procédures":"#55b4cf","a:Dépannage":"#e87a63","a:Expérience":"#a583ec",t:"#6cc08a",k:"#d873a4",f:"#e0a44e"};
-/* carrés pleins, dessin blanc : hors de l'accueil (Clients dans « + Nouvelle fiche », « À écrire » dans Mesures) */
-const ICO={
-  c:'<circle cx="38" cy="36" r="11" fill="#fff"/><path d="M18 76c0-13 9-22 20-22s20 9 20 22z" fill="#fff"/><circle cx="64" cy="40" r="9" fill="#fff" opacity=".8"/><path d="M52 58c3-3 7-5 12-5 10 0 17 8 17 19H60c0-5-3-10-8-14z" fill="#fff" opacity=".8"/>',
-  f:'<path d="M66 22l12 12-36 36-16 4 4-16z" fill="#fff"/><path d="M60 28l12 12" stroke="#3a4bb0" stroke-width="3"/><path d="M30 64l6 6" stroke="#3a4bb0" stroke-width="2.5"/>'};
 /* Grand dossier de la vue ouverte (pour la couleur des dossiers qu'elle contient) */
 const topKey=()=>{if(S.tst)return S.tk;if(S.auto!=null)return "a:"+S.auto;if(S.client!=null)return "c";if(S.af)return "f";if(S.pd!=null){let k="d:"+S.pd,n=0;while(par(k)&&n++<50)k=par(k);return k}return null};
 const openAf=()=>{S.ph=null;S.af=true;S.tst=false;S.auto=null;S.client=null;S.pd=null;S.eq=null;renderHome();window.scrollTo(0,0)};
-const icoSvg=k=>{const c=ICOL[k]||"#3a4bb0";return `<svg class="ico" viewBox="0 0 100 100" aria-hidden="true"><rect x="2" y="2" width="96" height="96" rx="24" fill="${c}"/>${ICO[k].replaceAll("#3a4bb0",c)}</svg>`};
 /* Accueil en cartes (demandé par Gio 28/12) : dessins au trait dans la couleur du dossier (tracés Lucide, licence ISC). */
 /* Procédures = livre ; Dépannage = le même livre avec une clé devant (choix de Gio 28/12), détourée de la couleur de la carte */
 const LIVRE='<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>';
