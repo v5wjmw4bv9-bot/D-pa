@@ -1729,7 +1729,7 @@ console.log("3. Ouverture sans Internet");
   /* mémoires d'avant (une par cours) réunies, puis retrouvées dans un ZIP d'une seule page ; « notes-v1 » reste à chaque cours ; rien n'est effacé */
   await p.evaluate(async () => { await coTx("readwrite", t => { const o = t.objectStore("memo"); o.clear(); o.put({ id: "c01", v: { "notes-c01-v1": '[{"id":"a","t":1}]', "c01-v1": "r1", "notes-v1": "un" } }); o.put({ id: "groupes", v: { "notes-c01-v1": '[{"id":"b","t":2}]', "notes-v1": "tout" } }) }) });
   await donne("#cofile", { "x/index.html": '<title>Groupes</title><a id="e" href="#ecran2">x</a><script>window.L={...Object.fromEntries(Array.from({length:localStorage.length},(x,i)=>[localStorage.key(i),localStorage.getItem(localStorage.key(i))]))};localStorage.setItem("c02-v2","r2");addEventListener("hashchange",()=>window.E=location.hash)</script>' });
-  r.unePage = await rows() === "Groupes" && await p.evaluate(() => coNb()) === "Groupes"; await p.click("#list .ccrows button"); f = await cadre(); const L = await f.evaluate(() => L);
+  r.unePage = await rows() === "Groupes" && await p.evaluate(() => coNb()) === "1 cours"; await p.click("#list .ccrows button"); f = await cadre(); const L = await f.evaluate(() => L);
   r.reunies = L["notes-c01-v1"] === '[{"id":"a","t":1},{"id":"b","t":2}]' && L["c01-v1"] === "r1" && L["notes-v1"] === "tout" || L;
   await f.click("#e"); await p.waitForTimeout(100); r.ecran = await f.evaluate(() => window.E) === "#ecran2";
   r.rienPerdu = await p.evaluate(async () => { const T = await coTx("readonly", t => t.objectStore("memo").getAll()), g = i => T.find(m => m.id === i).v; return g("c01")["notes-v1"] === "un" && g("c01")["c01-v1"] === "r1" && g("*")["c02-v2"] === "r2" && g("*")["c01-v1"] === "r1" });

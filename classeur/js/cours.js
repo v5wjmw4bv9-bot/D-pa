@@ -13,8 +13,8 @@ async function coTx(mode,fn,re){
   catch(e){if(re||!e||!["InvalidStateError","UnknownError"].includes(e.name))throw e;CODB=null;return coTx(mode,fn,true)}}
 const coTri=(a,b)=>(b.s||0)-(a.s||0)||a.t.localeCompare(b.t,"fr",{numeric:true});
 async function coLoad(){COL=((await coTx("readonly",t=>t.objectStore("cours").getAll()))||[]).map(({id,t,s})=>({id,t,s})).sort(coTri)}
-/* sous le nom de l'icône : « 8 cours et 1 quiz » (le sommaire ne compte pas) ; une seule page : son titre */
-const coNb=()=>{if(!COL)return "";const L=COL.filter(c=>!c.s),q=L.filter(c=>/quiz/i.test(c.t)).length,n=L.length-q;return L.length===1?esc(L[0].t):L.length?[n&&n+" cours",q&&q+" quiz"].filter(Boolean).join(" et "):"À importer"};
+/* sous le nom de l'icône : « 8 cours et 1 quiz » (le sommaire ne compte pas) */
+const coNb=()=>{if(!COL)return "";const L=COL.filter(c=>!c.s),q=L.filter(c=>/quiz/i.test(c.t)).length,n=L.length-q;return L.length?[n&&n+" cours",q&&q+" quiz"].filter(Boolean).join(" et "):"À importer"};
 /* Même cours d'un ZIP à l'autre : « C01 … » est reconnu à son numéro, même si le titre change ; sinon au titre, sans les numéros de cours (« Quiz C01 à C08 » puis « C01 à C09 ») */
 const coId=t=>{const n=norm(t).trim(),m=/^c\d+\b/.exec(n);return m?m[0]:n.replace(/\bc\d+\b(\s*(a|-)\s*c\d+\b)?/g,"").replace(/[^a-z0-9]+/g," ").trim()||n};
 const openCours=()=>{coArm=false;openTst("u","u")};
