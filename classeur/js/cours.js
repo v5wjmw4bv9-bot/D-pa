@@ -3,7 +3,6 @@
    dans leur propre base (« classeur-cours »), à part des fiches et de la sauvegarde.
    Chaque page s'ouvre dans un cadre isolé (sandbox) : elle ne peut pas lire les fiches. Ses réponses et ses notes (« memo ») passent par CO_PONT. */
 let CODB=null,COL=null,COA=null,COY=0,coArm=false;/* base ; liste [{id, t: titre, s: 1 = sommaire}], null = pas encore lue ; cours ouvert ; place dans la liste ; « Retirer » touché une fois */
-const COM={};/* réponses et notes de chaque cours ouvert */
 function coBase(){return new Promise((ok,ko)=>{const r=indexedDB.open("classeur-cours",1);
   r.onupgradeneeded=()=>{r.result.createObjectStore("cours",{keyPath:"id"});r.result.createObjectStore("memo",{keyPath:"id"})};
   r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
@@ -14,21 +13,18 @@ async function coTx(mode,fn,re){
   catch(e){if(re||!e||!["InvalidStateError","UnknownError"].includes(e.name))throw e;CODB=null;return coTx(mode,fn,true)}}
 const coTri=(a,b)=>(b.s||0)-(a.s||0)||a.t.localeCompare(b.t,"fr",{numeric:true});
 async function coLoad(){COL=((await coTx("readonly",t=>t.objectStore("cours").getAll()))||[]).map(({id,t,s})=>({id,t,s})).sort(coTri)}
-/* sous le nom de l'icône : « 8 cours et 1 quiz » (le sommaire ne compte pas) */
-const coNb=()=>{if(!COL)return "";const L=COL.filter(c=>!c.s),q=L.filter(c=>/quiz/i.test(c.t)).length,n=L.length-q;return L.length?[n&&n+" cours",q&&q+" quiz"].filter(Boolean).join(" et "):"À importer"};
+/* sous le nom de l'icône : « 8 cours et 1 quiz » (le sommaire ne compte pas) ; une seule page : son titre */
+const coNb=()=>{if(!COL)return "";const L=COL.filter(c=>!c.s),q=L.filter(c=>/quiz/i.test(c.t)).length,n=L.length-q;return L.length===1?esc(L[0].t):L.length?[n&&n+" cours",q&&q+" quiz"].filter(Boolean).join(" et "):"À importer"};
 /* Même cours d'un ZIP à l'autre : « C01 … » est reconnu à son numéro, même si le titre change ; sinon au titre, sans les numéros de cours (« Quiz C01 à C08 » puis « C01 à C09 ») */
 const coId=t=>{const n=norm(t).trim(),m=/^c\d+\b/.exec(n);return m?m[0]:n.replace(/\bc\d+\b(\s*(a|-)\s*c\d+\b)?/g,"").replace(/[^a-z0-9]+/g," ").trim()||n};
-let COG=false;/* ligne « Groupes électrogènes » ouverte */
-const openCours=()=>{coArm=COG=false;openTst("u","u")};
-/* liste : appelée par renderList. Une seule ligne, fermée au départ, qui s'ouvre sur place ; les deux boutons restent en bas de l'écran (Gio 01/01).
+const openCours=()=>{coArm=false;openTst("u","u")};
+/* liste : appelée par renderList. Les pages du ZIP directement, sans dossier ajouté par le site (Gio 01/01 : le ZIP a déjà le sien) ; les deux boutons restent en bas de l'écran.
    Le sommaire (s) n'est pas montré, il ferait doublon, mais il reste sur l'appareil : les liens « Tous les cours » s'en servent */
-const coHtml=()=>{const L=COL&&COL.filter(c=>!c.s),n=COL&&COL.length,hd='<div class="dh"><button onclick="goUp(\'u\')">‹ Accueil</button><h2>Cours</h2></div>';
+const coHtml=()=>{const n=COL&&COL.length,hd='<div class="dh"><button onclick="goUp(\'u\')">‹ Accueil</button><h2>Cours</h2></div>';
   if(!COL)return hd+'<div class="empty">Les cours n’ont pas encore pu être lus. Reviens dans un instant.</div>';
-  return hd+(n?`<div class="ccx cox${COG?" on":""}"><button class="cct" id="cogr" aria-expanded="${COG}" onclick="coTit()">Groupes électrogènes<i></i></button><div class="ccrows">${L.map(c=>`<button data-co="${esc(c.id)}" onclick="coOpen(this.dataset.co)">${esc(c.t)}</button>`).join("")}</div></div><p class="mut">Garde bien le ZIP : les cours ne sont pas dans la sauvegarde de tes fiches.</p>`
+  return hd+(n?`<div class="ccrows">${COL.filter(c=>!c.s).map(c=>`<button data-co="${esc(c.id)}" onclick="coOpen(this.dataset.co)">${esc(c.t)}</button>`).join("")}</div><p class="mut">Garde bien le ZIP : les cours ne sont pas dans la sauvegarde de tes fiches.</p>`
       :'<div class="empty">Aucun cours sur cet appareil.<br>Importe le ZIP de tes cours : ils restent ici, même sans Internet.</div>')
     +`<div id="cobas"><div><button class="${n?"":"p"}" id="coimp" onclick="$('#cofile').click()">${n?"Importer une nouvelle version":"Importer mes cours"}</button>${n?`<button class="d" id="codel" onclick="coDel()">${coArm?"Toucher encore pour confirmer":"Retirer les cours de cet appareil"}</button>`:""}</div></div>`};
-/* sans refaire l'écran : la flèche pivote et la ligne touchée ne bouge pas */
-function coTit(){COG=!COG;const b=$("#cogr");b.parentNode.classList.toggle("on",COG);b.setAttribute("aria-expanded",COG)}
 /* Les réponses et les notes sont gardées : elles reviennent si les cours sont remis */
 async function coDel(){if(!coArm){coArm=true;renderHome();setTimeout(()=>{if(coArm){coArm=false;if(S.tst==="u")renderHome()}},4000);return}
   coArm=false;try{await coTx("readwrite",t=>{t.objectStore("cours").clear()});COL=[];toast("Cours retirés de cet appareil.")}catch(e){toast("Impossible de retirer les cours.")}renderHome()}
@@ -73,31 +69,44 @@ async function coFile(ev){
   }catch(e){const m=e&&e.message;toast(m==="fiches"?"Ce fichier est la sauvegarde de tes fiches, pas tes cours.":m==="code"?"Ce fichier est le code du site, pas tes cours.":m==="vide"?"Aucune page de cours (.html) dans ce fichier.":m==="abîmé"?"Ce ZIP est abîmé : tes cours n’ont pas changé.":e&&e.name==="QuotaExceededError"?"Plus assez de place sur l’appareil : tes cours n’ont pas changé.":"Fichier non reconnu : tes cours n’ont pas changé.")}
   renderHome()}
 
+/* ---------- Réponses et notes ----------
+   Une seule mémoire (« * ») pour toutes les pages, comme le localStorage d'un vrai site : les notes se retrouvent si le ZIP change de forme (une page par cours, ou tout dans une seule).
+   Exception CO_SEUL : même nom dans chaque cours des anciennes pages, gardé cours par cours. Avant (?v=20270101h), chaque page avait sa mémoire : réunies une fois ici, et jamais effacées. */
+const CO_SEUL="notes-v1",coOu=(id,k)=>k===CO_SEUL?id:"*";
+let COQ=Promise.resolve();/* écritures l'une après l'autre : la dernière gagne toujours */
+/* deux valeurs pour le même nom : listes de notes réunies (par id), sinon la plus complète */
+function coUnir(a,b){try{const x=JSON.parse(a),y=JSON.parse(b);if(Array.isArray(x)&&Array.isArray(y))return JSON.stringify(x.concat(y.filter(n=>!x.some(m=>m&&n&&m.id===n.id))).sort((m,n)=>((m&&m.t)||0)-((n&&n.t)||0)))}catch(e){}
+  return b.length>a.length?b:a}
+async function coMemo(id){await COQ;const T=(await coTx("readonly",t=>t.objectStore("memo").getAll()))||[],un=T.find(m=>m.id===id);let c=T.find(m=>m.id==="*");
+  if(!c){const v={};T.forEach(m=>Object.entries(m.v||{}).forEach(([k,x])=>{if(k!==CO_SEUL)v[k]=k in v?coUnir(v[k],x):x}));c={id:"*",v};if(T.length)await coTx("readwrite",t=>{t.objectStore("memo").put(c)})}
+  const M={...c.v};if(un&&un.v&&CO_SEUL in un.v)M[CO_SEUL]=un.v[CO_SEUL];return M}
+/* un seul changement à la fois, relu et écrit d'un coup : deux onglets ne s'effacent pas leurs notes */
+const coNote=(id,k,x)=>coTx("readwrite",t=>{const o=t.objectStore("memo"),w=coOu(id,k),r=o.get(w);r.onsuccess=()=>{const m=r.result||{id:w,v:{}};if(x==null)delete m.v[k];else m.v[k]=x;o.put(m)}});
+
 /* ---------- Lecture ---------- */
 /* Ajouté au début de chaque cours. Le cadre isolé n'a pas de stockage : localStorage est remplacé par une copie (M), et chaque changement est envoyé au classeur.
    Liens : dans la page = défile ; vers un autre cours (fichier du ZIP, ou artéfact dont le nom commence par C01…) = l'ouvre ici ; Internet = nouvel onglet. */
 function CO_PONT(id,M,n,L){
-  const dire=x=>window.parent.postMessage(Object.assign({cours:id},x),"*"),ecrit=()=>dire({memo:M}),
-    api={getItem:k=>Object.prototype.hasOwnProperty.call(M,k)?M[k]:null,setItem:(k,v)=>{M[k]=String(v);ecrit()},removeItem:k=>{delete M[k];ecrit()},clear:()=>{for(const k in M)delete M[k];ecrit()},key:i=>Object.keys(M)[i]??null,get length(){return Object.keys(M).length}};
+  const dire=x=>window.parent.postMessage(Object.assign({cours:id},x),"*"),ecrit=(k,v)=>dire({k,v}),
+    api={getItem:k=>Object.prototype.hasOwnProperty.call(M,k)?M[k]:null,setItem:(k,v)=>{M[k]=String(v);ecrit(k,M[k])},removeItem:k=>{delete M[k];ecrit(k,null)},clear:()=>{for(const k in M)api.removeItem(k)},key:i=>Object.keys(M)[i]??null,get length(){return Object.keys(M).length}};
   Object.defineProperty(window,"localStorage",{value:api,configurable:true});
   const T={};Object.defineProperty(window,"sessionStorage",{value:{getItem:k=>k in T?T[k]:null,setItem:(k,v)=>{T[k]=String(v)},removeItem:k=>{delete T[k]},clear:()=>{for(const k in T)delete T[k]}},configurable:true});
   document.documentElement.dataset.theme="dark";document.documentElement.style.colorScheme="dark";/* le site est toujours sombre */
   document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a||e.defaultPrevented)return;const h=a.getAttribute("href");
-    if(h[0]==="#"){e.preventDefault();const c=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(c)c.scrollIntoView();else scrollTo(0,0);return}
+    if(h[0]==="#"){e.preventDefault();const c=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));try{location.hash=h}catch(x){}/* page qui change d'écran avec « # » */if(c)c.scrollIntoView();else if(h==="#")scrollTo(0,0);return}
     let p="";try{p=decodeURIComponent(new URL(h,"http://zip/"+n).pathname.slice(1))}catch(x){}
     const c=(!/^[a-z][a-z0-9+.-]*:/i.test(h)&&L[p])||(/claude\.ai\//.test(h)&&(/^\s*(c\d+)\b/i.exec(a.textContent)||[])[1]);
     if(c){e.preventDefault();dire({ouvre:c.toLowerCase()});return}
     if(/^https?:/i.test(h)){a.target="_blank";a.rel="noopener"}else if(!/^(mailto|tel|data|blob):/i.test(h))e.preventDefault()})}
 const coDoc=(c,m)=>{const h=c.h,s="<script>("+CO_PONT+")("+[c.id,m,c.n||"",c.l||{}].map(v=>JSON.stringify(v).replace(/</g,"\\u003c")).join()+")</"+"script>",x=h.replace(/<head[^>]*>/i,t=>t+s);return x===h?s+h:x};
 async function coOpen(id){
-  let c=null;try{c=await coTx("readonly",t=>t.objectStore("cours").get(id));if(!COM[id])COM[id]=((await coTx("readonly",t=>t.objectStore("memo").get(id)))||{}).v||{}}catch(e){}
-  if(!c){toast("Ce cours n’a pas pu être ouvert.");return}
+  let c=null,M=null;try{c=await coTx("readonly",t=>t.objectStore("cours").get(id));M=await coMemo(id)}catch(e){}
+  if(!c||!M){toast("Ce cours n’a pas pu être ouvert.");return}
   if(!$("#cours").classList.contains("on"))COY=window.scrollY;COA=id;$("#cot").textContent=c.t;
   /* cadre refait à chaque fois : rien ne reste du cours d'avant */
-  const i=document.createElement("iframe");i.setAttribute("sandbox","allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox");i.title=c.t;i.srcdoc=coDoc(c,COM[id]);
+  const i=document.createElement("iframe");i.setAttribute("sandbox","allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox");i.title=c.t;i.srcdoc=coDoc(c,M);
   $("#cofr").replaceChildren(i);openOv("cours")}
 function coClose(){closeOv("cours");COA=null;setTimeout(()=>{if(!COA)$("#cofr").replaceChildren()},300);/* une dernière réponse peut encore arriver */window.scrollTo(0,COY)}
-let COQ=Promise.resolve();/* écritures l'une après l'autre : la dernière gagne toujours */
 window.addEventListener("message",e=>{const i=$("#cofr iframe"),x=e.data;if(!i||e.source!==i.contentWindow||!x||typeof x!=="object"||!arr(COL).some(c=>c.id===x.cours))return;
-  if(x.memo&&typeof x.memo==="object"){const id=x.cours,v=COM[id]=x.memo;COQ=COQ.then(()=>coTx("readwrite",t=>{t.objectStore("memo").put({id,v})})).catch(()=>toast("Ta réponse n’a pas pu être enregistrée."));return}
+  if(typeof x.k==="string"&&(x.v==null||typeof x.v==="string")){COQ=COQ.then(()=>coNote(x.cours,x.k,x.v)).catch(()=>toast("Ta réponse n’a pas pu être enregistrée."));return}
   if(typeof x.ouvre==="string"&&COA){if(COL.some(c=>c.id===x.ouvre))coOpen(x.ouvre);else toast("Ce cours n’est pas sur cet appareil.")}});
