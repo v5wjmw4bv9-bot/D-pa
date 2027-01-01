@@ -10,7 +10,7 @@ Le classeur est dans le dossier `classeur/`. Il est publié avec GitHub Pages.
 - `classeur/js/donnees.js` : stockage sur le téléphone (IndexedDB), export / import, badge de sauvegarde (vert « À jour », orange « Sauvegarder », appui long = Exporter / Importer)
   Images des écrans de saisie (`.thumbs`) : toujours en miniature (`mini`), jamais la photo entière, sinon l'iPhone se fige (31/12)
   L'écran d'ouverture y est aussi (`porte`) : sur un appareil sans aucune donnée, seulement « Aucune donnée » et « Importer ». Un appareil déjà utilisé doit toujours s'ouvrir, et une erreur de stockage ne doit jamais passer pour un appareil vide. Garder le titre de la page neutre (« Classeur »)
-- `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs
+- `classeur/js/modeles.js` : modèles de fiches, formulaires, exemples fictifs. « + Nouvelle fiche » (`fabGo`) dépend du dossier ouvert (Gio 01/01) : Dépannage, Procédures et Expérience ouvrent leur fiche vide tout de suite, Clients montre les fiches clients, l'accueil garde le menu complet ; le bouton porte le nom de ce qu'il ouvre (`fabNom`)
 - `classeur/js/isolement.js` : contrôle d'isolement feuille 2 (seuils constructeur, correction à 40 °C, point de rosée, assistant à l'écran)
 - `classeur/js/sondes.js` : sonde PT100 (Ω → °C) pour la température du bobinage du contrôle d'isolement
 - `classeur/js/annexe-isolement.js` : page 2 « Annexe technique » en option du contrôle d'isolement (textes et dessin)

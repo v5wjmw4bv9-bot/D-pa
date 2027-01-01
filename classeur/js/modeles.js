@@ -72,11 +72,18 @@ const THUMB={};
    Dans le dossier d'un client : seulement Client, Scan document et Photo (Gio 30/12). */
 let TPLC=false,TPLE=false;/* TPLE : la fiche en cours vient de « Fiche client » */
 const TPLP=["depannage","procedure","experience"];
+/* « + Nouvelle fiche » selon le dossier ouvert (Gio 01/01) : Dépannage, Procédures, Expérience = la fiche vide tout de suite ; Clients = les fiches clients ;
+   accueil, « À finir » et dossier d'un client = le menu (tplButtons) */
+const tplIci=()=>{const t=topKey();return TPLP.find(k=>"a:"+MODELES[k].cat===t)||(t==="c"&&(!S.client||S.client===ALLC)?"c":"")};
+/* nom du bouton : ce qu'il ouvre (Gio 01/01) */
+const fabNom=()=>"+ "+({procedure:"Nouvelle procédure",depannage:"Nouveau dépannage",experience:"Nouvelle expérience",c:"Nouvelle fiche client"}[tplIci()]||"Nouvelle fiche");
+function tplCl(){openOv("tpl");TPLC=true;tplButtons()}
+function fabGo(){const k=tplIci();if(k==="c")tplCl();else if(k){TPLC=false;useModel(k)}else openOv("tpl")}
 /* Premier écran : mêmes icônes que les cartes de l’accueil, plus de feuilles blanches (Gio 01/01) */
 function tplButtons(){const ti=(k,t,go,id,ico)=>`<div class="acts tr"><button class="th hc hi" data-key="${k}" style="--hc:${HCOL[k]}" onclick="${go}" aria-label="${t}">${ico||`<svg viewBox="0 0 24 24" aria-hidden="true">${LICO[k]}</svg>`}</button><button class="nm"${id?` id="${id}"`:""} style="background:${ICOL[k]};color:#fff" onclick="${go}">${t}</button></div>`,nm=k=>`<div class="acts tr"><button class="th" id="th-${k}" onclick="tplView('${k}')" aria-label="Voir le PDF vierge">${THUMB[k]?`<img src="${THUMB[k]}" alt="">`:TICO[k]||"📄"}</button><button class="nm" style="background:${ICOL["a:"+MODELES[k].cat]||ICOL.c};color:#fff" onclick="useModel('${k}')">${esc(MODELES[k].nom)}</button></div>`;
   /* retour = flèche ronde + titre, comme partout ; plus de bouton Annuler : la flèche ferme la fenêtre (Gio 21/12) */
   const cl=S.client&&S.client!==ALLC;
-  const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
+  const hd=`<div class="fh"><button class="hback" aria-label="Retour" onclick="${TPLC&&tplIci()!=="c"?"TPLC=false;tplButtons()":"closeOv('tpl')"}">${BACKSVG}</button><h2>${TPLC?"Fiche client":"Nouvelle fiche"}</h2></div>`;
   $("#tplbtns").innerHTML=hd+(TPLC?Object.keys(MODELES).filter(k=>!TPLP.includes(k)&&!MODELES[k].anc).map(nm).join("")
     :(cl?"":TPLP.filter(k=>MODELES[k]).map(k=>ti("a:"+MODELES[k].cat,esc(MODELES[k].nom),`useModel('${k}')`)).join(""))+ti("c","Client","TPLC=true;tplButtons()","tplcl")+(cl?ti("c","Scan document","scOpen()","tplsc",SCICO)+ti("c","Photo","phNew()","tplph",PHICO):""));
   tplThumbs()}
