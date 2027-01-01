@@ -246,6 +246,7 @@ details.ccl{margin-top:14px}.ccl summary{padding:15px 18px;font-weight:500;curso
 .hc[data-key="a:Dépannage"] .hi,.hi[data-key="a:Dépannage"]{--card:#443538}/* contour de la clé : couleur du carré */
 .hc svg{fill:none;stroke:var(--hc);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:34px;height:34px}
 .hn{min-width:0}.hn b{display:block;font-size:1.08rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.hn small{font-size:.92rem;color:var(--mut)}
+.fold.hu{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}.hu .hn{flex:1}.hc svg.hv{display:none;flex:none;width:20px;height:20px;stroke:var(--mut)}.hu svg.hv{display:block}/* « Cours » en long quand il serait seul sur sa ligne (Gio 01/01) */
 .fold.hf{position:relative}.hf .ht{position:absolute;top:14px;right:12px}/* « À traiter » dans le coin du carré (Gio 01/01) */
 .ht{flex:none;display:flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid #6b5518;border-radius:20px;font-size:.8rem;font-weight:600;color:#fcd34d;background:#33290f}.ht::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
 .fold.hc.tgt{outline:2px solid var(--acc)}.fold.hc.drag{box-shadow:0 8px 22px rgba(0,0,0,.25)}
